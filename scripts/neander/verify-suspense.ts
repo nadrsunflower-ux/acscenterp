@@ -147,6 +147,8 @@ console.log("③ 안 붙은 장부 거래");
   check("세 건에 나눠 다 붙인 입금은 안 남는다", !book.unattached.some((u) => u.tx.id === "in1"));
   check("아무 건에도 안 붙은 지급만 남는다", book.unattached.map((u) => u.tx.id).join() === "out4", book.unattached.map((u) => u.tx.id).join());
   check("가수금 계정이 아닌 거래는 후보가 아니다", !book.unattached.some((u) => u.tx.id === "pay"));
+  const claimed = buildSuspenseBook(ITEMS, [...LEDGER, tx("claim1", "2026-12-01", "가수금지급", 908_942, { expenseReimbursement: { claimId: "c1", payer: "가" } })]);
+  check("개인경비·대납 상환에 연결된 지급은 안 붙은 거래가 아니다", !claimed.unattached.some((u) => u.tx.id === "claim1"));
 
   const part = buildSuspenseBook([item({ amount: 4_000_000, origins: [{ txId: "in1", amount: 4_000_000 }] })], LEDGER);
   const u = part.unattached.find((x) => x.tx.id === "in1");

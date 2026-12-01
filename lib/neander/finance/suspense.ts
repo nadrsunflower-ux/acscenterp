@@ -153,7 +153,7 @@ export interface SuspensePerson {
   openCount: number;
   /**
    * 명의만 빌린 회사 돈 — 이 사람 명의로 들어온 회사 돈(companyMoney · 받은 돈)을 명의 앞으로 센다.
-   * 갚을 빚은 아니지만, 장부상으로는 이 명의로 뺄 수 있는 돈이다.
+   * 누구 돈인지를 적은 기록일 뿐, 실제로 뺄 수 있는 금액은 세무 장부 잔액이 정한다.
    */
   companyIn: number;
   companyBack: number;
@@ -285,7 +285,8 @@ export function buildSuspenseBook(items: FinSuspenseDoc[], transactions: FinTran
   const pool: FinTransaction[] = [];
   transactions.forEach((t) => {
     const suspense = isSuspenseTx(t);
-    if (suspense) pool.push(t);
+    // 개인경비·대납 상환에 연결된 가수금지급은 이미 갈 곳이 정해진 돈이라 「안 붙은 거래」 가 아니다
+    if (suspense && !t.expenseReimbursement) pool.push(t);
     if (suspense || linked.has(t.id)) txById.set(t.id, t);
   });
 
