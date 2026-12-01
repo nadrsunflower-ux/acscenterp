@@ -136,7 +136,11 @@ export default function SuspensePage() {
   const rows = useMemo(
     () =>
       book.views.filter(
-        (v) => inFilter(v, status) && (!owner || (v.status !== "company" && personKey(v.item.owner) === owner)),
+        (v) =>
+          inFilter(v, status) &&
+          // 사람을 고르면 그 사람의 실제 개인 돈 건과, 그 사람 명의만 빌린 회사 돈 건을 같이 보인다
+          (!owner ||
+            (v.status === "company" ? personKey(v.item.nominee ?? "") === owner : personKey(v.item.owner) === owner)),
       ),
     [book.views, status, owner],
   );
@@ -327,7 +331,7 @@ export default function SuspensePage() {
       <BasisLine
         className="mb-4"
         items={[
-          "잔액은 통장 명의가 아니라 실제 돈 주인 앞으로 셉니다",
+          "실제 개인 돈은 돈 주인 앞으로, 명의만 빌린 회사 돈은 통장 명의 앞으로 셉니다",
           <>
             회사 돈 <b className="font-medium text-nd-fg">{totals.companyCount}건</b>{" "}
             <Money value={totals.companyAmount} unit={false} />원은 갚을 빚이 아니라 잔액에서 뺍니다
@@ -336,7 +340,7 @@ export default function SuspensePage() {
         ]}
       />
 
-      <KpiStrip columns={4} className="mb-5">
+      <KpiStrip columns={5} className="mb-5">
         <StatTile
           label="회사가 갚을 돈"
           value={totals.payable}
@@ -348,6 +352,11 @@ export default function SuspensePage() {
           value={totals.receivable}
           flow="income"
           hint="내준 돈 중 아직 안 돌려받은 것"
+        />
+        <StatTile
+          label="명의만 빌린 회사 돈"
+          value={totals.companyLeft}
+          hint="개인 명의로 들어와 아직 안 돌아간 회사 돈"
         />
         <KpiItem label="남은 건" value={totals.openCount} unit="건" hint={`전체 ${book.views.length}건`} />
         <StatTile
@@ -367,7 +376,7 @@ export default function SuspensePage() {
         <div className="px-5 pt-5">
           <SectionHeader
             title="사람별 남은 돈"
-            hint="이름을 누르면 아래 표가 그 사람 건만 보입니다"
+            hint="이름을 누르면 아래 표가 그 사람 건만 보입니다 (그 사람 명의의 회사 돈 건 포함)"
             action={<TableNote>단위: 원</TableNote>}
           />
         </div>
@@ -381,17 +390,27 @@ export default function SuspensePage() {
           />
         ) : (
           <TableScroll>
-            <Table minWidth={860}>
+            <Table minWidth={1240}>
               <thead>
                 <tr>
-                  <Th className="pl-5">실제 돈 주인</Th>
-                  <Th align="right">받은 돈</Th>
+                  <Th className="pl-5" />
+                  <Th colSpan={3} align="center" className="border-l border-nd-line text-nd-fg">실제 개인 돈 (회사가 받은 돈)</Th>
+                  <Th colSpan={3} align="center" className="border-l border-nd-line text-nd-fg">회사가 내준 돈</Th>
+                  <Th colSpan={3} align="center" className="border-l border-nd-line text-nd-fg">명의만 빌린 회사 돈</Th>
+                  <Th className="border-l border-nd-line pr-5" />
+                </tr>
+                <tr>
+                  <Th className="pl-5">이름</Th>
+                  <Th align="right" className="border-l border-nd-line">받은 돈</Th>
                   <Th align="right">갚음</Th>
                   <Th align="right">회사가 갚을 돈</Th>
-                  <Th align="right">내준 돈</Th>
+                  <Th align="right" className="border-l border-nd-line">내준 돈</Th>
                   <Th align="right">돌려받음</Th>
                   <Th align="right">회사가 받을 돈</Th>
-                  <Th align="right" className="pr-5">남은 건</Th>
+                  <Th align="right" className="border-l border-nd-line">들어옴</Th>
+                  <Th align="right">명의로 돌아감</Th>
+                  <Th align="right">명의 남음</Th>
+                  <Th align="right" className="border-l border-nd-line pr-5">남은 건</Th>
                 </tr>
               </thead>
               <tbody>
@@ -410,13 +429,16 @@ export default function SuspensePage() {
                           {p.owner}
                         </button>
                       </Td>
-                      <Td num>{cell(p.received)}</Td>
+                      <Td num className="border-l border-nd-line">{cell(p.received)}</Td>
                       <Td num>{cell(p.repaid)}</Td>
                       <Td num>{cell(p.payable, true)}</Td>
-                      <Td num>{cell(p.lent)}</Td>
+                      <Td num className="border-l border-nd-line">{cell(p.lent)}</Td>
                       <Td num>{cell(p.recovered)}</Td>
                       <Td num>{cell(p.receivable, true)}</Td>
-                      <Td num muted className="pr-5">{p.openCount || "—"}</Td>
+                      <Td num className="border-l border-nd-line">{cell(p.companyIn)}</Td>
+                      <Td num>{cell(p.companyBack)}</Td>
+                      <Td num>{cell(p.companyLeft, true)}</Td>
+                      <Td num muted className="border-l border-nd-line pr-5">{p.openCount || "—"}</Td>
                     </Tr>
                   );
                 })}
@@ -424,13 +446,16 @@ export default function SuspensePage() {
               <tfoot>
                 <TotalRow>
                   <Td className="pl-5">합계</Td>
-                  <Td num><Money value={book.people.reduce((s, p) => s + p.received, 0)} unit={false} /></Td>
+                  <Td num className="border-l border-nd-line"><Money value={book.people.reduce((s, p) => s + p.received, 0)} unit={false} /></Td>
                   <Td num><Money value={book.people.reduce((s, p) => s + p.repaid, 0)} unit={false} /></Td>
                   <Td num><Money value={totals.payable} unit={false} flow="expense" /></Td>
-                  <Td num><Money value={book.people.reduce((s, p) => s + p.lent, 0)} unit={false} /></Td>
+                  <Td num className="border-l border-nd-line"><Money value={book.people.reduce((s, p) => s + p.lent, 0)} unit={false} /></Td>
                   <Td num><Money value={book.people.reduce((s, p) => s + p.recovered, 0)} unit={false} /></Td>
                   <Td num><Money value={totals.receivable} unit={false} flow="income" /></Td>
-                  <Td num className="pr-5">{totals.openCount}</Td>
+                  <Td num className="border-l border-nd-line"><Money value={book.people.reduce((s, p) => s + p.companyIn, 0)} unit={false} /></Td>
+                  <Td num><Money value={book.people.reduce((s, p) => s + p.companyBack, 0)} unit={false} /></Td>
+                  <Td num><Money value={totals.companyLeft} unit={false} /></Td>
+                  <Td num className="border-l border-nd-line pr-5">{totals.openCount}</Td>
                 </TotalRow>
               </tfoot>
             </Table>
@@ -454,7 +479,7 @@ export default function SuspensePage() {
             ]}
           />
         </FilterField>
-        <FilterField label="돈 주인" htmlFor="suspense-owner">
+        <FilterField label="사람" htmlFor="suspense-owner">
           <Select id="suspense-owner" size="sm" value={owner} onChange={(e) => setOwner(e.target.value)} className="w-40">
             <option value="">모두</option>
             {book.people.map((p) => (
@@ -534,7 +559,20 @@ export default function SuspensePage() {
                         {v.settled === 0 ? dash : <Money value={v.settled} unit={false} flow={isIn ? "expense" : "income"} />}
                       </Td>
                       <Td num className="font-semibold">
-                        {v.status === "company" || v.remaining === 0 ? dash : <Money value={v.remaining} unit={false} />}
+                        {v.status === "company" ? (
+                          // 회사 돈은 갚을 빚이 아니라 남음에 넣지 않는다 — 명의로 아직 안 돌아간 몫만 옅게
+                          v.nomineeLeft > 0 ? (
+                            <span className="whitespace-nowrap font-normal text-nd-fg-2">
+                              명의 <Money value={v.nomineeLeft} unit={false} />
+                            </span>
+                          ) : (
+                            dash
+                          )
+                        ) : v.remaining === 0 ? (
+                          dash
+                        ) : (
+                          <Money value={v.remaining} unit={false} />
+                        )}
                       </Td>
                       <Td>
                         <Badge tone={STATUS_TONE[v.status]}>
@@ -571,7 +609,7 @@ export default function SuspensePage() {
                     <Td className="pl-5" colSpan={5}>
                       {DIRECTION_LABEL[t.direction]} 합계{" "}
                       <span className="font-normal text-nd-fg-3">
-                        {t.count}건{t.direction === "in" && " · 회사 돈은 남음에서 뺌"}
+                        {t.count}건{t.direction === "in" && " · 회사 돈 명의 남음은 빼고 셈"}
                       </span>
                     </Td>
                     <Td num><Money value={t.amount} unit={false} /></Td>

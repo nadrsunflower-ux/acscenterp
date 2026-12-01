@@ -128,6 +128,8 @@ export interface SuspenseView {
   settled: number;
   /** 남은 돈. 회사 돈은 0. 음수면 더 갚은 것 */
   remaining: number;
+  /** 회사 돈 건만 — 명의로 들어와 아직 그 명의로 돌아가지 않은 돈. 사람 건은 0 */
+  nomineeLeft: number;
   status: SuspenseStatus;
   /** 마지막으로 갚은 날 */
   lastSettleDate?: string;
@@ -149,6 +151,13 @@ export interface SuspensePerson {
   net: number;
   /** 남은 건 수 */
   openCount: number;
+  /**
+   * 명의만 빌린 회사 돈 — 이 사람 명의로 들어온 회사 돈(companyMoney · 받은 돈)을 명의 앞으로 센다.
+   * 갚을 빚은 아니지만, 장부상으로는 이 명의로 뺄 수 있는 돈이다.
+   */
+  companyIn: number;
+  companyBack: number;
+  companyLeft: number;
 }
 
 /** 아직 어느 건에도 다 붙지 않은 가수금 거래 */
@@ -173,6 +182,8 @@ export interface SuspenseBook {
     openCount: number;
     companyCount: number;
     companyAmount: number;
+    /** 명의만 빌린 회사 돈 중 아직 그 명의로 돌아가지 않은 것 (명의 있는 건만) */
+    companyLeft: number;
     unattachedAmount: number;
     issueCount: number;
   };
@@ -252,7 +263,9 @@ function viewOf(
     .sort();
   const issues = linkIssues(item, txById, allocated);
   if (status === "over") issues.push(`적은 금액보다 ${won(-remaining)} 더 갚았습니다`);
-  return { item, settled, remaining, status, lastSettleDate: dates[dates.length - 1], issues };
+  const nomineeLeft = item.companyMoney && item.direction === "in" ? item.amount - settled : 0;
+  if (nomineeLeft < 0) issues.push(`회사 돈보다 ${won(-nomineeLeft)} 더 돌아갔습니다`);
+  return { item, settled, remaining, nomineeLeft, status, lastSettleDate: dates[dates.length - 1], issues };
 }
 
 /** 번호 → 발생일 → 만든 순서. 번호 없는 건(새로 적은 것)은 뒤로 간다 */
@@ -279,18 +292,39 @@ export function buildSuspenseBook(items: FinSuspenseDoc[], transactions: FinTran
   const views = [...items].sort(byLedgerOrder).map((it) => viewOf(it, txById, allocated));
 
   const people = new Map<string, SuspensePerson>();
+  const personOf = (owner: string): SuspensePerson =>
+    people.get(owner) ?? {
+      owner,
+      received: 0,
+      repaid: 0,
+      payable: 0,
+      lent: 0,
+      recovered: 0,
+      receivable: 0,
+      net: 0,
+      openCount: 0,
+      companyIn: 0,
+      companyBack: 0,
+      companyLeft: 0,
+    };
   let companyCount = 0;
   let companyAmount = 0;
   views.forEach((v) => {
     if (v.status === "company") {
       companyCount += 1;
       companyAmount += v.item.amount;
+      // 회사 돈은 실제 주인이 회사라 명의 앞으로 센다. 명의가 없거나 내준 돈이면 사람 줄에 넣지 않는다
+      const nominee = personKey(v.item.nominee ?? "");
+      if (!nominee || v.item.direction !== "in") return;
+      const p = personOf(nominee);
+      p.companyIn += v.item.amount;
+      p.companyBack += v.settled;
+      p.companyLeft += v.nomineeLeft;
+      people.set(nominee, p);
       return;
     }
     const owner = personKey(v.item.owner) || "(미정)";
-    const p =
-      people.get(owner) ??
-      { owner, received: 0, repaid: 0, payable: 0, lent: 0, recovered: 0, receivable: 0, net: 0, openCount: 0 };
+    const p = personOf(owner);
     if (v.item.direction === "in") {
       p.received += v.item.amount;
       p.repaid += v.settled;
@@ -313,9 +347,9 @@ export function buildSuspenseBook(items: FinSuspenseDoc[], transactions: FinTran
     .filter((u) => u.rest > 0)
     .sort((a, b) => b.tx.date.localeCompare(a.tx.date));
 
+  const weight = (p: SuspensePerson) => p.payable + p.receivable + p.companyLeft;
   const peopleRows = [...people.values()].sort(
-    (a, b) =>
-      b.payable + b.receivable - (a.payable + a.receivable) || a.owner.localeCompare(b.owner, "ko"),
+    (a, b) => weight(b) - weight(a) || a.owner.localeCompare(b.owner, "ko"),
   );
 
   return {
@@ -328,6 +362,7 @@ export function buildSuspenseBook(items: FinSuspenseDoc[], transactions: FinTran
       openCount: views.filter((v) => v.status === "open" || v.status === "over").length,
       companyCount,
       companyAmount,
+      companyLeft: peopleRows.reduce((s, p) => s + p.companyLeft, 0),
       unattachedAmount: unattached.reduce((s, u) => s + u.rest, 0),
       issueCount: views.filter((v) => v.issues.length > 0).length,
     },

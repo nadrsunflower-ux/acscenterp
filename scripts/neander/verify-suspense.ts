@@ -115,6 +115,30 @@ console.log("② 사람별");
   check("회사 돈은 사람 목록에 없다", !book.people.some((x) => x.owner.includes("회사")));
   check("합계", book.totals.payable === 11_000_000 && book.totals.receivable === 7_392_500 && book.totals.openCount === 3,
     JSON.stringify(book.totals));
+  check("회사 돈은 명의 앞으로 따로 센다 (갚을 돈에는 안 들어감)",
+    p("가")?.companyIn === 3_500_000 && p("가")?.companyLeft === 3_500_000 && p("가")?.payable === 11_000_000
+      && book.totals.companyLeft === 3_500_000, JSON.stringify(p("가")));
+
+  // 명의만 빌린 회사 돈 — 명의로 돌아간 만큼 줄고, 명의 없는 건은 사람 줄을 만들지 않는다
+  const co = buildSuspenseBook([
+    item({ id: "k1", amount: 10_000_000, owner: "회사(0429)", nominee: "다", companyMoney: true,
+      settles: [{ date: "2026-10-20", amount: 5_000_000 }, { date: "2026-10-30", amount: 5_000_000 }] }),
+    item({ id: "k2", amount: 15_000_000, owner: "회사(0429)", nominee: " 다 ", companyMoney: true,
+      settles: [{ date: "2026-11-01", amount: 5_000_000 }] }),
+    item({ id: "k3", amount: 700_000, owner: "다", nominee: "다", settles: [{ date: "2026-09-08", amount: 700_000 }] }),
+    item({ id: "k4", amount: 2_000_000, owner: "회사 현금", companyMoney: true }),
+    item({ id: "k5", amount: 1_000_000, owner: "회사(0429)", nominee: "라", companyMoney: true,
+      settles: [{ date: "2026-01-01", amount: 1_200_000 }] }),
+  ], []);
+  const d = co.people.find((x) => x.owner === "다");
+  check("명의별 회사 돈: 들어옴 · 돌아감 · 남음", d?.companyIn === 25_000_000 && d?.companyBack === 15_000_000 && d?.companyLeft === 10_000_000,
+    JSON.stringify(d));
+  check("같은 사람의 실제 개인 돈과 한 줄", d?.received === 700_000 && d?.payable === 0);
+  check("건마다 명의 남음", co.views.find((v) => v.item.id === "k2")?.nomineeLeft === 10_000_000
+    && co.views.find((v) => v.item.id === "k3")?.nomineeLeft === 0);
+  check("명의 없는 회사 돈은 사람 줄이 없다", co.people.length === 2 && co.totals.companyLeft === 10_000_000 - 200_000,
+    JSON.stringify(co.totals));
+  check("회사 돈이 더 돌아가면 알린다", co.views.find((v) => v.item.id === "k5")!.issues.some((s) => s.includes("더 돌아갔습니다")));
 }
 
 console.log("③ 안 붙은 장부 거래");
