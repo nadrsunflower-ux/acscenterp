@@ -19,7 +19,7 @@ const temp = await mkdtemp(path.join(os.tmpdir(), "erp-project-equip-"));
 await mkdir(out, { recursive: true });
 
 // 이 프로젝트는 12/11~12/12 포토부스 2대. 다른 프로젝트가 12/12 에 1대 — 지금은 3/3 으로 딱 맞는다.
-// 다른 프로젝트는 사주 포토부스(보유 1 · 포토부스 3대와 따로)도 12/12 에 1대 쓴다.
+// 다른 프로젝트는 로봇 부스(보유 1 · 포토부스 3대와 따로)도 12/12 에 1대 쓴다.
 const project = {
   id: "fixture", code: "T-1", name: "가상 프로젝트", status: "planning", entities: ["네안데르"],
   contractAmount: 1_000_000, vatMode: "excluded", revenues: [], lines: [], createdAt: 0,
@@ -136,16 +136,16 @@ createRoot(document.getElementById('root')).render(<div data-app="neander" id="f
   await expect.poll(() => JSON.stringify(saves.at(-1)?.payload?.project?.equipment), { timeout: 6_000 }).toBe(JSON.stringify({ kiosk: 1 }));
   checks.push("0 이면 그 종류는 지움");
 
-  // 3-1. 사주 포토부스는 포토부스 3대와 따로 센다 — 1대 더하면 12/12 사주 2/1 만 겹친다
+  // 3-1. 로봇 부스는 포토부스 3대와 따로 센다 — 1대 더하면 12/12 사주 2/1 만 겹친다
   before = saves.length;
-  await section.getByRole("button", { name: "사주 포토부스 한 대 더하기" }).click();
+  await section.getByRole("button", { name: "로봇 부스 한 대 더하기" }).click();
   const list = section.getByRole("list", { name: "장비가 모자라는 날" });
-  await expect(list).toContainText("12/12(토) 사주 포토부스 2대 필요 · 보유 1대");
+  await expect(list).toContainText("12/12(토) 로봇 부스 2대 필요 · 보유 1대");
   await expect(list).not.toContainText(/(^|[^주 ])포토부스 \d대 필요/);
   await expect(page.getByRole("button", { name: /장비 겹침 1건/ })).toBeVisible();
   await expect.poll(() => JSON.stringify(saves.at(-1)?.payload?.project?.equipment), { timeout: 6_000 }).toBe(JSON.stringify({ sajuBooth: 1, kiosk: 1 }));
   await section.screenshot({ path: path.join(out, "2-saju.png"), animations: "disabled" });
-  checks.push("사주 포토부스 따로 셈");
+  checks.push("로봇 부스 따로 셈");
 
   // 4. 다른 탭에서 저장해도 장비 칸이 빠지지 않는다(toInput)
   before = saves.length;

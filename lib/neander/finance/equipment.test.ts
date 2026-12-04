@@ -57,7 +57,7 @@ test("conflicts: days over the owned count, grouped while the same projects over
 
 test("saju booth is its own kind — not one of the 3 photobooths", () => {
   assert.deepEqual(sanitizeEquipment({ photobooth: 3, sajuBooth: 1 }), { photobooth: 3, sajuBooth: 1 });
-  assert.equal(equipmentText({ kiosk: 1, sajuBooth: 1, photobooth: 2 }), "포토부스 2 · 사주 포토부스 1 · 키오스크 1");
+  assert.equal(equipmentText({ kiosk: 1, sajuBooth: 1, photobooth: 2 }), "포토부스 2 · 로봇 부스 1 · 키오스크 1");
   const byDay = equipmentByDay([
     p("a", { startDate: "2026-12-15", endDate: "2026-12-15", equipment: { photobooth: 3, sajuBooth: 1 } }),
   ]);
@@ -72,7 +72,7 @@ test("saju booth is its own kind — not one of the 3 photobooths", () => {
 
 test("a change of who overlaps splits the warning", () => {
   const byDay = equipmentByDay([
-    p("a", { startDate: "2026-12-01", endDate: "2026-12-03", equipment: { kiosk: 3 } }),
+    p("a", { startDate: "2026-12-01", endDate: "2026-12-03", equipment: { kiosk: 4 } }),
     p("b", { startDate: "2026-12-01", endDate: "2026-12-01", equipment: { kiosk: 2 } }),
     p("c", { startDate: "2026-12-03", endDate: "2026-12-03", equipment: { kiosk: 2 } }),
   ]);
