@@ -37,7 +37,7 @@ import {
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
 import { ProjectCalendar } from "@/components/neander/finance/ProjectCalendar";
 import { mdRange } from "@/components/neander/finance/EquipmentFields";
-import { PROJECT_STATUSES, PROJECT_STATUS_LABEL, isDimmedProjectStatus, isOnProjectCalendar, type ProjectStatus } from "@/lib/neander/finance/project";
+import { PIPELINE_TAB_LABEL, PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, isDimmedProjectStatus, isOnProjectCalendar, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
 import { equipmentText, hasEquipment } from "@/lib/neander/finance/equipment";
 import { patchProjectEquipment } from "@/lib/neander/projects/client";
 import { useProjects } from "@/lib/neander/projects/useProjects";
@@ -75,12 +75,14 @@ export default function ProjectsPage() {
 function ProjectsOps() {
   const router = useRouter();
   const { projects, loading, error, refresh } = useProjects();
-  const [status, setStatus] = useStickyState<ProjectStatus | "all">("projects.status", "planning");
+  const [status, setStatus] = useStickyState<ProjectStatusTab>("projects.status", "pipeline");
   const [q, setQ] = useState("");
 
   const tabs = useMemo(
     () => [
       { key: "all", label: "전체", badge: projects.length },
+      // 심사 중 + 진행 중을 한 번에 — 진행 중이 위(서버 sortProjects)
+      { key: "pipeline", label: PIPELINE_TAB_LABEL, badge: projects.filter((p) => inStatusTab(p.status, "pipeline")).length },
       ...PROJECT_STATUSES.map((st) => ({ key: st, label: PROJECT_STATUS_LABEL[st], badge: projects.filter((p) => p.status === st).length })),
     ],
     [projects],
@@ -89,7 +91,7 @@ function ProjectsOps() {
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return projects
-      .filter((p) => status === "all" || p.status === status)
+      .filter((p) => inStatusTab(p.status, status))
       .filter((p) => !needle || [p.name, p.code, p.client ?? ""].some((s) => s.toLowerCase().includes(needle)));
   }, [projects, status, q]);
   const calendarProjects = useMemo(() => rows.filter((p) => isOnProjectCalendar(p.status)), [rows]);
@@ -111,7 +113,7 @@ function ProjectsOps() {
         <EmptyState icon={FolderOpen} title="아직 프로젝트가 없습니다" description="프로젝트는 재무 › 프로젝트 손익에서 만듭니다." />
       ) : (
         <>
-          <Tabs className="mb-3" ariaLabel="프로젝트 상태" value={status} onChange={(k) => setStatus(k as ProjectStatus | "all")} items={tabs} />
+          <Tabs className="mb-3" ariaLabel="프로젝트 상태" value={status} onChange={(k) => setStatus(k as ProjectStatusTab)} items={tabs} />
           <FilterBar className="mb-4">
             <FilterField label="검색" htmlFor="projects-q" className="w-full max-w-full basis-full sm:w-auto sm:basis-auto">
               <SearchInput id="projects-q" className="w-full sm:w-64" value={q} onValueChange={setQ} placeholder="프로젝트명 · 코드 · 발주처" ariaLabel="프로젝트 검색" />

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyProject, projectSummary, type FinProjectDoc } from "./project";
+import { emptyProject, inStatusTab, projectSummary, type FinProjectDoc } from "./project";
 import { applyProjectFilters, isProjectRangeKey, projectNumberOf, sortProjectRows, type ProjectListRow } from "./project-list";
 
 function row(id: string, patch: Partial<FinProjectDoc>): ProjectListRow {
@@ -53,4 +53,11 @@ test("existing profit filters, stable ties and unsorted views remain unchanged",
   assert.deepEqual(ids(sortProjectRows(rows, { key: "profit", dir: "desc" })), ["c", "b", "a"]);
   assert.deepEqual(ids(applyProjectFilters(rows, { profit: { kind: "range", max: 1_500 } })), ["b", "a"]);
   assert.equal(sortProjectRows(rows, null), rows);
+});
+
+test("「심사·진행」 탭은 심사 중 + 진행 중만 — 정기 · 보류 · 완료 · 취소는 뺀다", () => {
+  const all = ["planning", "hold", "active", "ongoing", "done", "cancelled"] as const;
+  assert.deepEqual(all.filter((s) => inStatusTab(s, "pipeline")), ["planning", "active"]);
+  assert.equal(all.every((s) => inStatusTab(s, "all")), true);
+  assert.deepEqual(all.filter((s) => inStatusTab(s, "hold")), ["hold"]);
 });

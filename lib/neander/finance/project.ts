@@ -1230,6 +1230,16 @@ export const isDimmedProjectStatus = (status: ProjectStatus) => status === "hold
 /** 아직 끝나지 않은 상태 — 대시보드에 올라오는 프로젝트. 보류는 움직이지 않는 건이라 뺀다 */
 export const OPEN_PROJECT_STATUSES: ProjectStatus[] = ["active", "ongoing", "planning"];
 
+/**
+ * 목록 상태 탭 — 「전체」 · 상태 하나 · 「심사·진행」(2026-12-05 사용자 — 심사 중과 진행 중을 한 번에).
+ * 「심사·진행」 은 정기를 넣지 않는다 — 끝나는 날이 없어 달력 · 일정 묶음과 성격이 다르다.
+ */
+export type ProjectStatusTab = ProjectStatus | "all" | "pipeline";
+export const PIPELINE_STATUSES: readonly ProjectStatus[] = ["active", "planning"];
+export const PIPELINE_TAB_LABEL = "심사·진행";
+export const inStatusTab = (status: ProjectStatus, tab: ProjectStatusTab): boolean =>
+  tab === "all" || (tab === "pipeline" ? PIPELINE_STATUSES.includes(status) : status === tab);
+
 /** 납기를 세는 상태 — 끝나는 날이 있는 건만. 정기는 끝나는 날이 없어 뺀다 */
 const DEADLINE_PROJECT_STATUSES: ProjectStatus[] = ["active", "planning"];
 

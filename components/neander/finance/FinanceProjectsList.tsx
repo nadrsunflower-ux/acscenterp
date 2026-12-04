@@ -91,6 +91,9 @@ import { useGrants } from "@/lib/neander/finance/grant-client";
 import {
   ENTITY_SHORT,
   PROJECT_STATUSES,
+  PIPELINE_TAB_LABEL,
+  inStatusTab,
+  type ProjectStatusTab,
   PROJECT_STATUS_LABEL,
   isDimmedProjectStatus,
   isOnProjectCalendar,
@@ -174,7 +177,7 @@ export function FinanceProjectsList({
   const { projects, transactions, docs, loading, refresh } = useFinance();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
-  const [statusFilter, setStatusFilter] = useStickyState<ProjectStatus | "all">("finance.projects.status", "all");
+  const [statusFilter, setStatusFilter] = useStickyState<ProjectStatusTab>("finance.projects.status", "all");
   const [q, setQ] = useStickyState("finance.projects.q", "");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useStickyState("finance.projects.pageSize", 50);
@@ -207,7 +210,7 @@ export function FinanceProjectsList({
   const baseRows = useMemo<ProjectListRow[]>(() => {
     const s = q.trim().toLowerCase();
     return sortProjects(projects)
-      .filter((p) => statusFilter === "all" || p.status === statusFilter)
+      .filter((p) => inStatusTab(p.status, statusFilter))
       .filter((p) => !s || [p.name, p.code, p.client ?? ""].join(" ").toLowerCase().includes(s))
       .map((p) => ({
         p,
@@ -301,8 +304,11 @@ export function FinanceProjectsList({
       st,
       n: projects.filter((p) => p.status === st).length,
     })).filter((x) => x.n > 0);
+    const pipeline = projects.filter((p) => inStatusTab(p.status, "pipeline")).length;
     return [
       { key: "all", label: "전체", hint: projects.length.toLocaleString("ko-KR") },
+      // 심사 중 + 진행 중을 한 번에 — 진행 중이 위(sortProjects), 달력에는 점선 · 파란 막대로 갈린다
+      ...(pipeline > 0 ? [{ key: "pipeline", label: PIPELINE_TAB_LABEL, hint: pipeline.toLocaleString("ko-KR") }] : []),
       ...counted.map((x) => ({
         key: x.st,
         label: PROJECT_STATUS_LABEL[x.st],
@@ -394,7 +400,7 @@ export function FinanceProjectsList({
             ariaLabel="프로젝트 상태"
             value={statusFilter}
             onChange={(k) => {
-              setStatusFilter(k as ProjectStatus | "all");
+              setStatusFilter(k as ProjectStatusTab);
               resetPage();
             }}
             items={statusTabs}
