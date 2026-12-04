@@ -4,13 +4,14 @@
 //  프로젝트 워크스페이스 — 목록 (팀원 모두)
 // ------------------------------------------------------------
 //  행사 · 납품 건을 한곳에서 본다 — 상태 탭 → 검색 → 프로젝트 달력(기간 · 납기 · 장비 겹침) → 표.
-//  금액 · 손익 · 수금은 싣지 않는다. 재무 권한이 있으면 「프로젝트 손익」 으로 가는 단추가 보인다.
+//  재무 권한이 없으면 금액 · 손익 · 수금은 싣지 않는다.
+//  재무 권한이 있으면 재무 › 프로젝트 손익과 같은 목록(계약금액 · 이익 · 수금 · 새 프로젝트)을 띄운다(2026-12-05).
 //  데이터와 권한은 lib/neander/projects/view.ts 머리말.
 // ============================================================
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, ChevronRight, FolderOpen, SearchX } from "lucide-react";
+import { ChevronRight, FolderOpen, SearchX } from "lucide-react";
 import {
   Badge,
   Card,
@@ -30,7 +31,6 @@ import {
   Th,
   type Tone,
   Tr,
-  buttonClass,
   cn,
   useStickyState,
 } from "@/components/neander/ui";
@@ -41,6 +41,8 @@ import { PROJECT_STATUSES, PROJECT_STATUS_LABEL, isDimmedProjectStatus, isOnProj
 import { equipmentText, hasEquipment } from "@/lib/neander/finance/equipment";
 import { patchProjectEquipment } from "@/lib/neander/projects/client";
 import { useProjects } from "@/lib/neander/projects/useProjects";
+import { FinanceProjectsList } from "@/components/neander/finance/FinanceProjectsList";
+import { FinanceView, PROJECTS_BASE } from "@/components/neander/projects/FinanceView";
 
 /** 상태 → 의미 색 (재무 › 프로젝트 손익과 같음) */
 const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = {
@@ -53,8 +55,26 @@ const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = {
 };
 
 export default function ProjectsPage() {
+  const { financeAccess, loading } = useProjects();
+  if (loading) return <LoadingState />;
+  if (financeAccess) {
+    return (
+      <FinanceView>
+        <FinanceProjectsList
+          base={PROJECTS_BASE}
+          title="프로젝트"
+          description="행사 · 납품 건의 일정 · 장비 · 금액 · 손익 · 수금을 한곳에서 봅니다. 금액은 재무 권한이 있는 사람에게만 보입니다."
+        />
+      </FinanceView>
+    );
+  }
+  return <ProjectsOps />;
+}
+
+/** 재무 권한이 없는 팀원의 목록 — 일정 · 장비 · 남은 일만 */
+function ProjectsOps() {
   const router = useRouter();
-  const { projects, financeAccess, loading, error, refresh } = useProjects();
+  const { projects, loading, error, refresh } = useProjects();
   const [status, setStatus] = useStickyState<ProjectStatus | "all">("projects.status", "planning");
   const [q, setQ] = useState("");
 
@@ -83,15 +103,8 @@ export default function ProjectsPage() {
     <PageShell width="wide">
       <PageHeader
         title="프로젝트"
-        description="행사 · 납품 건의 일정 · 장비 · 남은 일 · 메모를 팀이 함께 봅니다. 금액 · 손익은 재무 › 프로젝트 손익에서 봅니다."
+        description="행사 · 납품 건의 일정 · 장비 · 남은 일 · 메모를 팀이 함께 봅니다. 금액 · 손익은 재무 권한이 있는 사람에게만 보입니다."
         className="mb-4"
-        actions={
-          financeAccess ? (
-            <Link href="/neander/finance/projects" className={buttonClass("secondary", "md")}>
-              프로젝트 손익 <Icon icon={ArrowUpRight} size={15} />
-            </Link>
-          ) : undefined
-        }
       />
 
       {projects.length === 0 ? (

@@ -5,13 +5,14 @@
 // ------------------------------------------------------------
 //  일정 · 장비 배정 · 남은 일 · 다음엔 · 메모를 고친다. 저장 버튼 없이 손을 멈추면 저절로 저장한다.
 //  보내는 것은 **바뀐 칸만** — 같은 프로젝트를 다른 사람이 재무 화면에서 고치고 있어도 그 칸을 덮지 않는다.
-//  금액 · 입금 · 지출 · 이익 · 견적 · 계약 문서 · 「자료」는 재무 › 프로젝트 손익(재무 권한)에만 있다.
-//  재무 권한이 없으면 메모의 「■ 원가」 구역이 빠져 보이고, 저장해도 서버가 그 구역을 그대로 둔다.
+//  재무 권한이 있으면 재무 › 프로젝트 손익과 같은 편집기를 띄운다(2026-12-05) — 금액 · 견적 · 계약 ·
+//  「자료」 · 입금 · 지출 · 이익까지 이 워크스페이스에서 보고 고친다 (components/neander/projects/FinanceView).
+//  재무 권한이 없으면 아래 운영 화면만 — 메모의 「■ 원가」 구역이 빠져 보이고, 저장해도 서버가 그 구역을 그대로 둔다.
 // ============================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Check, Lock, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, Lock, Plus, X } from "lucide-react";
 import {
   Badge,
   Button,
@@ -35,6 +36,8 @@ import {
 } from "@/components/neander/ui";
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { ProjectClientButton } from "@/components/neander/clients/parts";
+import { ProjectDetailEditor } from "@/components/neander/finance/ProjectDetailEditor";
+import { FinanceView, PROJECTS_BASE } from "@/components/neander/projects/FinanceView";
 import { RichNoteEditor } from "@/components/neander/finance/RichNoteEditor";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
 import { EquipmentConflictList, EquipmentStepper, mdRange } from "@/components/neander/finance/EquipmentFields";
@@ -79,11 +82,20 @@ function diff(form: OpsForm, base: OpsForm): OpsPatch {
 export default function ProjectPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
+  const { financeAccess, loading } = useProjects();
+  if (loading) return <LoadingState />;
+  if (financeAccess) {
+    return (
+      <FinanceView>
+        <ProjectDetailEditor key={id} id={id} listHref={PROJECTS_BASE} />
+      </FinanceView>
+    );
+  }
   return <ProjectOps key={id} id={id} />;
 }
 
 function ProjectOps({ id }: { id: string }) {
-  const { projects, financeAccess, loading, error, refresh } = useProjects();
+  const { projects, loading, error, refresh } = useProjects();
   const saved = useMemo(() => projects.find((p) => p.id === id) ?? null, [projects, id]);
   useCrumbTail(saved?.name);
 
@@ -194,11 +206,6 @@ function ProjectOps({ id }: { id: string }) {
               onRetry={() => setFailed((f) => (f ? { ...f, count: 0 } : f))}
             />
             <ProjectClientButton projectId={id} clientId={saved.clientId} clientText={saved.client} onChanged={refresh} />
-            {financeAccess && (
-              <Link href={`/neander/finance/projects/${id}`} className={buttonClass("secondary", "md")}>
-                손익 · 수금 <Icon icon={ArrowUpRight} size={15} />
-              </Link>
-            )}
           </div>
         }
       />
