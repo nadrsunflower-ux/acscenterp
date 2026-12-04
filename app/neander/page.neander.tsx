@@ -10,6 +10,9 @@ import { fetchSalesSummary, type SalesMonthSummary } from "@/lib/neander/sales/c
 import { storeLabel } from "@/lib/neander/sales/types";
 import { fetchOpenProjects } from "@/lib/neander/finance/client";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
+import { DueBadge } from "@/components/neander/clients/parts";
+import { fetchClientDue } from "@/lib/neander/clients/client";
+import type { DueRow } from "@/lib/neander/clients/server/service";
 import {
   PROJECT_STATUS_LABEL,
   formatMargin,
@@ -247,6 +250,9 @@ export default function DashboardPage() {
       {/* 진행 중 프로젝트 — 재무 권한이 있는 사람에게만 */}
       <OpenProjects />
 
+      {/* 이번 주 연락할 발주처 — 정기 연락 · 작년 행사 · 견적 답 기다림 (팀원 모두) */}
+      <DueClients />
+
       {/* 주간 업무 (모두의 이번 주 일일업무) */}
       <WeeklyTasks tasks={tasks} members={members} today={today} />
 
@@ -349,6 +355,54 @@ const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = {
 };
 
 /** 대시보드에 펼쳐 두는 줄 수 — 나머지는 「외 N건」으로 목록에 넘긴다 */
+/** 이번 주 연락할 발주처 — 정기 연락 · 작년 행사 · 견적 답 기다림. 불러오지 못하면 카드를 숨긴다 */
+function DueClients() {
+  const { user } = useAuth();
+  const [due, setDue] = useState<DueRow[] | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    fetchClientDue()
+      .then((r) => {
+        if (alive) setDue(r.due);
+      })
+      .catch(() => {
+        // 일시 오류면 카드를 숨긴다 — 대시보드는 그대로
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user]);
+  if (!due || due.length === 0) return null;
+  const shown = due.slice(0, 6);
+  return (
+    <Card padding="none" className="mb-6 overflow-hidden">
+      <div className="px-5 pt-5">
+        <SectionHeader
+          title="이번 주 연락할 발주처"
+          hint={`${due.length.toLocaleString("ko-KR")}곳`}
+          action={
+            <Link href="/neander/clients#due" className="text-nd-caption font-medium text-nd-accent-strong hover:underline">
+              {due.length > shown.length ? `외 ${due.length - shown.length}곳 · 전체 →` : "전체 →"}
+            </Link>
+          }
+        />
+      </div>
+      <ul className="divide-y divide-nd-line">
+        {shown.map((d, i) => (
+          <li key={`${d.clientId}-${i}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+            <DueBadge item={d.item} />
+            <Link href={`/neander/clients/${d.clientId}`} className="font-medium text-nd-fg hover:underline">
+              {d.clientName}
+            </Link>
+            <span className="min-w-0 flex-1 truncate text-[14px] text-nd-fg-2">{d.item.label}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 const OPEN_PROJECT_ROWS = 5;
 
 /**

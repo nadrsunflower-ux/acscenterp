@@ -571,8 +571,13 @@ export interface FinProjectDoc {
   /** 원장의 projectCode 와 맞춘다 — 대소문자 무시 */
   code: string;
   name: string;
-  /** 발주처 · 주최 */
+  /** 발주처 · 주최 — 화면에 보이는 글자 */
   client?: string;
+  /**
+   * 발주처 문서 id (neander_clients · lib/neander/clients). 「-」 는 발주처 없음(사내 일).
+   * 발주처 화면 · 프로젝트 워크스페이스가 고친다 — 재무 통째 저장(project.save)은 저장본을 지킨다.
+   */
+  clientId?: string;
   status: ProjectStatus;
   /** 진행 기간 `YYYY-MM-DD` — 일을 시작해 정산까지 걸리는 동안 */
   startDate?: string;

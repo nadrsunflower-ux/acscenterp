@@ -53,6 +53,7 @@
     "finance:verify-project-report": "tsx scripts/neander/verify-project-report.ts",
     "finance:test-project-list": "tsx --test lib/neander/finance/project-list.test.ts",
     "projects:test-view": "tsx --test lib/neander/projects/view.test.ts",
+    "clients:test": "tsx --test lib/neander/clients/model.test.ts",
     "finance:verify-project-amounts-ui": "node e2e/project-amounts-ui.mjs",
     "finance:verify-focus": "tsx --conditions react-server scripts/neander/verify-assistant-focus.ts",
     "finance:verify-slots": "tsx scripts/neander/verify-import-slots.ts",

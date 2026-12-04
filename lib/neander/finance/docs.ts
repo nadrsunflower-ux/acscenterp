@@ -139,6 +139,8 @@ export interface FinQuoteDoc extends FinDocBase {
   /** 대표자 칸에 찍을 인감 (seal.ts 의 id). 「none」 은 찍지 않음, 없으면 기본 인감 */
   sealId?: string;
   status: QuoteStatus;
+  /** 「작성 중」 에서 처음 벗어난 때(ms) — 보낸 날. 서버(doc.save)가 찍는다 · 발주처 소통 기록이 쓴다 */
+  sentAt?: number;
 }
 
 // ---- 계약서 ------------------------------------------------------

@@ -156,7 +156,15 @@ export default function ProjectsPage() {
                             </Link>
                             <span className="text-nd-caption text-nd-fg-3">{p.code}</span>
                           </Td>
-                          <Td className="max-w-[14rem] truncate py-3 text-nd-fg-2">{p.client || "—"}</Td>
+                          <Td className="max-w-[14rem] truncate py-3 text-nd-fg-2">
+                            {p.clientId && p.clientId !== "-" ? (
+                              <Link href={`/neander/clients/${p.clientId}`} className="hover:underline" title="발주처 화면으로">
+                                {p.client || "발주처"}
+                              </Link>
+                            ) : (
+                              p.client || "—"
+                            )}
+                          </Td>
                           <Td className="whitespace-nowrap py-3">
                             <Badge tone={PROJECT_STATUS_TONE[p.status]} dot>{PROJECT_STATUS_LABEL[p.status]}</Badge>
                           </Td>

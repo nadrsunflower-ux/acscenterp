@@ -34,6 +34,7 @@ import {
   cn,
 } from "@/components/neander/ui";
 import { useCrumbTail } from "@/components/neander/shell/context";
+import { ProjectClientButton } from "@/components/neander/clients/parts";
 import { RichNoteEditor } from "@/components/neander/finance/RichNoteEditor";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
 import { EquipmentConflictList, EquipmentStepper, mdRange } from "@/components/neander/finance/EquipmentFields";
@@ -82,7 +83,7 @@ export default function ProjectPage() {
 }
 
 function ProjectOps({ id }: { id: string }) {
-  const { projects, financeAccess, loading, error } = useProjects();
+  const { projects, financeAccess, loading, error, refresh } = useProjects();
   const saved = useMemo(() => projects.find((p) => p.id === id) ?? null, [projects, id]);
   useCrumbTail(saved?.name);
 
@@ -192,6 +193,7 @@ function ProjectOps({ id }: { id: string }) {
               failed={failed && failed.count >= 2 ? failed.message : null}
               onRetry={() => setFailed((f) => (f ? { ...f, count: 0 } : f))}
             />
+            <ProjectClientButton projectId={id} clientId={saved.clientId} clientText={saved.client} onChanged={refresh} />
             {financeAccess && (
               <Link href={`/neander/finance/projects/${id}`} className={buttonClass("secondary", "md")}>
                 손익 · 수금 <Icon icon={ArrowUpRight} size={15} />

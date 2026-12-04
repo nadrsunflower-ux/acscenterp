@@ -986,6 +986,8 @@ export async function POST(req: Request) {
             clean({
               ...parsed.value,
               ...opsFromServer,
+              // 발주처 연결은 발주처 화면 · 프로젝트 워크스페이스가 고친다 — 통째 저장이 지우지 않게 저장본을 지킨다
+              clientId: typeof keep.clientId === "string" ? keep.clientId : undefined,
               createdAt: keep.createdAt ?? now,
               createdBy: keep.createdBy,
               opsUpdatedAt: keep.opsUpdatedAt,
@@ -1029,9 +1031,16 @@ export async function POST(req: Request) {
           const prev = await col.doc(id).get();
           if (!prev.exists) return NextResponse.json({ error: "문서가 없습니다." }, { status: 404 });
           const keep = prev.data() ?? {};
+          // 견적을 「보냄」 으로 바꾼 날 — 발주처 소통 기록 · 「견적 답 기다림」 이 이 날부터 센다
+          const status = (parsed.value as { status?: string }).status;
+          const sentAt =
+            parsed.value.kind === "quote" && status && status !== "draft"
+              ? typeof keep.sentAt === "number" ? keep.sentAt : now
+              : undefined;
           await col.doc(id).set(
             clean({
               ...parsed.value,
+              sentAt,
               files: sanitizeFiles(keep.files),
               createdAt: keep.createdAt ?? now,
               createdBy: keep.createdBy,
@@ -1045,6 +1054,7 @@ export async function POST(req: Request) {
         const ref = await col.add(
           clean({
             ...parsed.value,
+            sentAt: parsed.value.kind === "quote" && (parsed.value as { status?: string }).status !== "draft" ? now : undefined,
             files: [],
             createdAt: now,
             createdBy: user.email,

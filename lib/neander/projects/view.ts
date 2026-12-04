@@ -29,6 +29,8 @@ export interface ProjectView {
   code: string;
   name: string;
   client?: string;
+  /** 발주처 문서 id · 「-」 = 발주처 없음 (lib/neander/clients) — 바꾸는 길은 발주처 API 의 link */
+  clientId?: string;
   status: ProjectStatus;
   startDate?: string;
   endDate?: string;
@@ -151,6 +153,7 @@ export function toProjectView(p: FinProjectDoc & { opsUpdatedAt?: number }, fina
     code: p.code,
     name: p.name,
     client: p.client,
+    clientId: p.clientId,
     status: p.status,
     startDate: p.startDate,
     endDate: p.endDate,

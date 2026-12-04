@@ -76,6 +76,17 @@ export const NEANDER_COL = {
   finChats: "neander_fin_chats",
   /** 프로젝트 손익 (문서 1개 = 프로젝트 1개, 체크리스트 줄은 문서 안 배열) */
   finProjects: "neander_fin_projects",
+  // ---- 발주처 (/neander/clients · lib/neander/clients) — 서버(Admin SDK)만 접근 ----
+  /** 발주처 한 곳 = 문서 1개 — 사명 · 도메인 · 담당자 · 메모 · 손으로 적은 소통 기록 · 정기 연락. 프로젝트는 clientId 로 이 문서를 가리킨다 */
+  clients: "neander_clients",
+  /** 발주처 소통 기록용 메일 색인 — 모든 메일 계정의 받은 · 보낸 메일 한 통 = 문서 1개 (주소 · 도메인 peers 로 찾는다) */
+  clientMail: "neander_client_mail",
+  /** 메일 색인이 어디까지 읽었는가 — 메일 계정 하나 = 문서 1개 */
+  clientMailCursor: "neander_client_mail_cursor",
+  /** 연락 서식 — 제목 · 본문 · 첨부(메일 첨부 조각 저장소에 「client-templates」 주인으로 둔다) */
+  clientTemplates: "neander_client_templates",
+  /** 발주처 화면 설정 — 「새 발주처 후보」 에서 넘긴 주소 (문서 dismissed) */
+  clientMeta: "neander_client_meta",
   /** 프로젝트 문서 — 견적서·계약서 (문서 1개 = 서류 1개, kind 로 구분, 파일은 Storage 경로, 만든 계약서는 본문 body 를 문서 안에) */
   finDocs: "neander_fin_docs",
   /**

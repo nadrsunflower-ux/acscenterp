@@ -680,6 +680,13 @@ function Mailbox({ account }: { account: MailAccountView }) {
     jumped.current = true;
     window.history.replaceState(null, "", "/neander/mail");
     if (acct && acct !== activeKey && accounts.some((a) => a.key === acct)) setActive(acct);
+    // 발주처 「연락하기」 가 만든 초안 — 읽지 않고 바로 이어 쓴다 (lib/neander/clients/server/outreach.ts)
+    if (box === "drafts") {
+      void fetchMailMessage("drafts", id, { acct })
+        .then(({ message }) => setCompose({ ...(message.compose ?? {}), draftId: id, acct: acct ?? activeKey }))
+        .catch((e) => toast.error(errText(e)));
+      return;
+    }
     const label = SYSTEM_BOXES.includes(box as SystemBox)
       ? BOX_LABEL[box as SystemBox]
       : accounts.find((a) => a.key === (acct ?? activeKey))?.folders?.find((f) => f.id === box)?.name ?? "메일함";

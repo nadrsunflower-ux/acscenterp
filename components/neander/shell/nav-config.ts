@@ -88,6 +88,7 @@ export const GLOBAL_NAV: NavGroup[] = [
       // 프로젝트 워크스페이스 — 행사 · 납품 건의 일정 · 장비 · 남은 일 · 메모를 팀원 모두가 본다.
       // 금액 · 손익은 재무 › 프로젝트 손익(재무 권한)에만 있다 (lib/neander/projects/view.ts)
       { href: "/neander/projects", label: "프로젝트", icon: FolderOpen },
+      { href: "/neander/clients", label: "발주처", icon: Building2 },
     ],
   },
   {
@@ -290,6 +291,8 @@ export interface Workspace {
   /** 스위처에 쓰는 아이콘 */
   icon: LucideIcon;
   nav: NavGroup[];
+  /** href 말고도 이 워크스페이스로 치는 경로 (프로젝트 워크스페이스의 발주처 /neander/clients) */
+  also?: string[];
 }
 
 /**
@@ -299,12 +302,17 @@ export interface Workspace {
 export const PROJECTS_NAV: NavGroup[] = [
   {
     label: "프로젝트",
-    items: [{ href: "/neander/projects", label: "전체 프로젝트", icon: FolderOpen }],
+    items: [
+      { href: "/neander/projects", label: "전체 프로젝트", icon: FolderOpen },
+      // 발주처 — 회사(개인 기획자 포함) 한 곳 = 한 기록. 소통 기록 · 정기 연락 · 연락 서식 (lib/neander/clients/model.ts)
+      { href: "/neander/clients", label: "발주처", icon: Building2 },
+      { href: "/neander/client-templates", label: "연락 서식", icon: FileText },
+    ],
   },
 ];
 
 export const WORKSPACES: Workspace[] = [
-  { key: "projects", label: "프로젝트", href: "/neander/projects", icon: FolderOpen, nav: PROJECTS_NAV },
+  { key: "projects", label: "프로젝트", href: "/neander/projects", icon: FolderOpen, nav: PROJECTS_NAV, also: ["/neander/clients", "/neander/client-templates"] },
   { key: "finance", label: "재무", href: "/neander/finance", icon: Wallet, nav: FINANCE_NAV },
   { key: "sales", label: "매출", href: "/neander/sales", icon: TrendingUp, nav: SALES_NAV },
   { key: "shorts", label: "AI STUDIO", href: "/neander/shorts", icon: Clapperboard, nav: SHORTS_NAV },
@@ -312,7 +320,8 @@ export const WORKSPACES: Workspace[] = [
 
 /** 이 경로가 어느 워크스페이스인가 (아니면 undefined) */
 export function workspaceOf(pathname: string): Workspace | undefined {
-  return WORKSPACES.find((w) => pathname === w.href || pathname.startsWith(w.href + "/"));
+  const under = (base: string) => pathname === base || pathname.startsWith(base + "/");
+  return WORKSPACES.find((w) => under(w.href) || (w.also ?? []).some(under));
 }
 
 /** 개발 허브 하위 탭 — 브레드크럼용 (탭 자체는 dev/layout 이 그린다) */
