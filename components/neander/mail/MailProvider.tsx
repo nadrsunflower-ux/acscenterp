@@ -163,6 +163,13 @@ export function MailProvider({ children }: { children: ReactNode }) {
   const listeners = useRef(new Set<Listener>());
   const channel = useRef<BroadcastChannel | null>(null);
   const inFlight = useRef<Promise<Syncs | null> | null>(null);
+  /** 지난 확인의 서버 시각 — 다음 확인이 함께 보는 메일함에서 그 뒤에 생긴 메일을 찾는다 */
+  const lastSyncAt = useRef<number>();
+  /**
+   * 이미 받은 새 메일 (계정/메일함/id) — 함께 보는 메일함은 확인 구간이 겹치게 찾아 같은 메일이
+   * 다시 올 수 있다. 알림 · 스팸 수가 두 번 오르지 않게 한 번 본 것은 거른다.
+   */
+  const seenAdded = useRef(new Set<string>());
   const contactsLoaded = useRef(false);
   const onMailPage = useRef(false);
   onMailPage.current = pathname?.startsWith("/neander/mail") ?? false;
@@ -232,7 +239,17 @@ export function MailProvider({ children }: { children: ReactNode }) {
 
   /** 확인 결과를 이 탭에 반영한다 (다른 탭에서 온 결과도 같은 길) */
   const apply = useCallback(
-    (syncs: Syncs, local: boolean) => {
+    (raw: Syncs, local: boolean) => {
+      const syncs: Syncs = {};
+      for (const [key, r] of Object.entries(raw)) {
+        const added = r.added.filter((m) => {
+          const k = `${m.acct ?? key}/${m.box}/${m.id}`;
+          if (seenAdded.current.has(k)) return false;
+          seenAdded.current.add(k);
+          return true;
+        });
+        syncs[key] = { ...r, added };
+      }
       setAccounts((list) =>
         list.map((a) => {
           const r = syncs[a.key];
@@ -290,7 +307,9 @@ export function MailProvider({ children }: { children: ReactNode }) {
         store.set(LAST_POLL_KEY, String(Date.now()));
         setChecking(true);
         try {
-          const { syncs } = await syncMail(force);
+          const { syncs } = await syncMail(force, lastSyncAt.current);
+          const at = Math.max(0, ...Object.values(syncs).map((r) => r.checkedAt));
+          if (at) lastSyncAt.current = Math.max(lastSyncAt.current ?? 0, at);
           apply(syncs, true);
           channel.current?.postMessage({ type: "sync", syncs });
           return syncs;
@@ -348,7 +367,12 @@ export function MailProvider({ children }: { children: ReactNode }) {
     const ch = new BroadcastChannel(CHANNEL);
     channel.current = ch;
     ch.onmessage = (ev: MessageEvent<{ type: string; syncs?: Syncs; added?: MailSummary[] }>) => {
-      if (ev.data?.type === "sync" && ev.data.syncs) apply(ev.data.syncs, false);
+      if (ev.data?.type === "sync" && ev.data.syncs) {
+        // 다른 탭이 확인한 결과도 이 탭이 받은 셈이다 — 이 탭이 확인을 넘겨받을 때 그 뒤부터 찾는다
+        const at = Math.max(0, ...Object.values(ev.data.syncs).map((r) => r.checkedAt));
+        if (at) lastSyncAt.current = Math.max(lastSyncAt.current ?? 0, at);
+        apply(ev.data.syncs, false);
+      }
       if (ev.data?.type === "added" && ev.data.added) emit(ev.data.added);
     };
     return () => {

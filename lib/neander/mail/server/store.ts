@@ -112,6 +112,19 @@ export interface MailAccountDoc {
    * 여럿이 함께 보는 메일함을 한 사람이 앱 비밀번호로 한 번 연결해 두면 끝이다.
    */
   team?: boolean;
+  /**
+   * 같은 메일함을 함께 쓰는 ERP 사용자 — 이미 연결된 주소를 다른 사람이 비밀번호로 다시
+   * 연결하면 새 메일함을 만들지 않고 여기에 이름을 올린다. 받은·보낸·임시·예약·읽음·폴더를
+   * 모두 한 메일함에서 함께 쓴다 (팀 공용과 달리 비밀번호를 아는 사람만).
+   */
+  members?: string[];
+  /** 함께 쓰는 사람마다의 「보내는 사람 이름」 — 없으면 name */
+  memberNames?: Record<string, string>;
+  /**
+   * 이 계정은 다른 계정(문서 키)으로 합쳐졌다 — 같은 주소를 따로 연결해 메일함이 둘이던 것을
+   * 하나로 모은 흔적. 옛 키로 온 요청(메일 칩 링크 · 화면이 기억한 키)을 그쪽으로 넘긴다.
+   */
+  mergedInto?: string;
   /** 메일 서비스 — 없으면 카페24 (예전 문서) */
   provider?: MailProvider;
   /** IMAP 계정(네이버·Gmail)의 접속 · 가져온 자리 */
@@ -272,7 +285,14 @@ export const hashUid = (uid: string) => createHash("sha256").update(uid).digest(
 
 export async function readAccount(db: Firestore, owner: string): Promise<MailAccountDoc | null> {
   const snap = await accountRef(db, owner).get();
-  return snap.exists ? (snap.data() as MailAccountDoc) : null;
+  if (!snap.exists) return null;
+  const a = snap.data() as MailAccountDoc;
+  // 합쳐진 계정의 옛 키 — 합친 쪽을 돌려준다 (한 번만 따라간다)
+  if (a.mergedInto && a.mergedInto !== owner) {
+    const to = await accountRef(db, a.mergedInto).get();
+    return to.exists ? (to.data() as MailAccountDoc) : null;
+  }
+  return a;
 }
 
 /** 이 메일 계정을 가진 ERP 사용자 */
@@ -281,21 +301,41 @@ export const userOf = (a: MailAccountDoc) => a.user ?? a.owner;
 /** 새로 붙이는 메일 계정의 키 */
 export const newAccountKey = (me: string) => `${me}#${createHash("sha256").update(`${me}${Date.now()}${Math.random()}`).digest("hex").slice(0, 8)}`;
 
-/** 이 계정을 쓸 수 있는가 — 내가 연결했거나 팀 공용이다 */
-export const canUse = (a: MailAccountDoc, me: string) => userOf(a) === me || !!a.team;
+/** 같은 메일함을 함께 쓰는 사람인가 (연결한 사람 말고, 비밀번호로 함께 연결한 사람) */
+export const isMember = (a: MailAccountDoc, me: string) => !!a.members?.includes(me);
+
+/** 이 계정을 쓸 수 있는가 — 내가 연결했거나, 함께 쓰거나, 팀 공용이다 */
+export const canUse = (a: MailAccountDoc, me: string) => userOf(a) === me || isMember(a, me) || !!a.team;
+
+/** 비밀번호를 아는 사람 — 연결한 사람과 함께 쓰는 사람 (비밀번호 바꾸기 · 다시 연결) */
+export const canManage = (a: MailAccountDoc, me: string) => userOf(a) === me || isMember(a, me);
+
+/** 여러 사람이 함께 보는 메일함인가 — 남이 받은·보낸 메일도 내 화면에 끼워 줘야 한다 */
+export const isSharedMailbox = (a: MailAccountDoc) => !!a.team || !!a.members?.length;
+
+/** 이 사람이 보낼 때 쓰는 「보내는 사람 이름」 */
+export const senderName = (a: MailAccountDoc, who?: string) => (who && a.memberNames?.[who]) || a.name;
 
 /**
  * 한 사람이 쓰는 메일 계정들 — 내가 연결한 것(첫 계정이 앞, 나머지는 붙인 순서) 다음에
  * 팀 공용 계정. 예전 문서에는 user 필드가 없어 질의에 안 잡힌다 — 이때 한 번 채워 둔다.
  */
 export async function listUserAccounts(db: Firestore, me: string): Promise<MailAccountDoc[]> {
-  const [snap, legacy, team] = await Promise.all([
+  const [snap, legacy, team, joined] = await Promise.all([
     db.collection(NEANDER_COL.mailAccounts).where("user", "==", me).get(),
     accountRef(db, me).get(),
     db.collection(NEANDER_COL.mailAccounts).where("team", "==", true).get(),
+    db.collection(NEANDER_COL.mailAccounts).where("members", "array-contains", me).get(),
   ]);
-  const map = new Map(snap.docs.map((d) => [d.id, d.data() as MailAccountDoc]));
-  if (legacy.exists && !map.has(me)) {
+  // 합쳐진 옛 계정은 목록에 안 낸다 — 합친 쪽이 내 목록에 들어온다 (members)
+  const map = new Map(
+    [...snap.docs, ...joined.docs]
+      .filter((d) => !d.get("mergedInto"))
+      .map((d) => [d.id, d.data() as MailAccountDoc]),
+  );
+  // 키가 내 이메일이어도 연결을 넘겨받은 다른 사람(user)의 계정일 수 있다 — 주인이 없거나 나일 때만
+  const legacyUser = legacy.get("user") as string | undefined;
+  if (legacy.exists && !map.has(me) && !legacy.get("mergedInto") && (!legacyUser || legacyUser === me)) {
     const a = legacy.data() as MailAccountDoc;
     if (!a.user) await legacy.ref.update({ user: me });
     map.set(me, { ...a, user: me });
@@ -310,18 +350,21 @@ export async function listUserAccounts(db: Firestore, me: string): Promise<MailA
   return [...mine, ...shared];
 }
 
-export function accountView(a: MailAccountDoc): MailAccountView {
+/** viewer: 보는 사람 — 함께 쓰는 계정에서 그 사람의 「보내는 사람 이름」을 보여 준다 */
+export function accountView(a: MailAccountDoc, viewer?: string): MailAccountView {
+  const people = [userOf(a), ...(a.members ?? [])];
   return {
     key: a.owner,
     provider: a.provider ?? "cafe24",
     team: a.team || undefined,
-    connectedBy: a.team ? userOf(a) : undefined,
+    connectedBy: a.team || a.members?.length ? userOf(a) : undefined,
+    sharedWith: a.members?.length ? people : undefined,
     label: a.label || undefined,
     avatarPhoto: a.avatarPhoto || undefined,
     avatarEmoji: a.avatarEmoji || undefined,
     avatarColor: a.avatarColor || undefined,
     address: a.address,
-    name: a.name,
+    name: senderName(a, viewer),
     signature: a.signature ?? "",
     keepSentCopy: a.keepSentCopy !== false,
     trackOpens: a.trackOpens !== false,
@@ -456,7 +499,7 @@ export async function listSharedFolders(db: Firestore, viewer: string): Promise<
   for (const d of snap.docs) {
     const a = d.data() as MailAccountDoc;
     // 내 계정 · 팀 공용 계정의 폴더는 계정째 열리므로 공유메일함에 따로 두지 않는다
-    if ((a.user ?? d.id) === viewer || a.team) continue;
+    if ((a.user ?? d.id) === viewer || a.team || a.mergedInto || isMember(a, viewer)) continue;
     for (const f of a.folders ?? []) {
       if (f.shared) out.push({ owner: d.id, ownerName: a.name || a.address, address: a.address, id: f.id, name: f.name });
     }

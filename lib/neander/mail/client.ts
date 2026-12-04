@@ -141,7 +141,7 @@ export function fetchMailMessage(view: MailView, id: string, opts: { full?: bool
 
 /** add: 계정을 하나 더 붙인다. 아니면 지금 계정을 (다시) 연결. provider: 카페24 · 네이버 · Gmail */
 export const connectMail = (address: string, password: string, name: string, add = false, provider: MailProvider = "cafe24") =>
-  act<{ key: string; accounts: MailAccountView[]; sync: MailSyncResult }>("connect", { address, password, name, add, provider });
+  act<{ key: string; accounts: MailAccountView[]; sync: MailSyncResult; joined?: string }>("connect", { address, password, name, add, provider });
 
 /** acct 를 주면 그 계정 (계정 목록에서 별칭을 고칠 때) */
 export const updateMail = (
@@ -171,8 +171,9 @@ export const saveSignatures = (set: MailSignatureSet) =>
   act<{ account: MailAccountView }>("signatures", { list: set.list, sigNew: set.sigNew ?? null, sigReply: set.sigReply ?? null });
 
 /** 모든 계정을 확인한다 — 결과는 계정 키별 */
-export const syncMail = (force = false) =>
-  post<{ syncs: Record<string, MailSyncResult> }>(BASE, { action: "sync", force }, undefined);
+/** since: 이 화면의 지난 확인 시각(서버 시각) — 여럿이 함께 보는 메일함에서 그 뒤 동료가 들여온 메일까지 받는다 */
+export const syncMail = (force = false, since?: number) =>
+  post<{ syncs: Record<string, MailSyncResult> }>(BASE, { action: "sync", force, since }, undefined);
 
 /** box: 보낸메일함은 네이버·Gmail 계정만 (서버 보낸메일함을 바로 읽는다) */
 export const importOlderMail = (box: "inbox" | "sent" = "inbox") => act<{ sync: MailSyncResult; counts: MailCounts }>("older", { box });

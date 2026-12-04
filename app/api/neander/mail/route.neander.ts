@@ -48,7 +48,10 @@ import {
   accountRef,
   accountView,
   boxRef,
+  canManage,
   countUnread,
+  isMember,
+  isSharedMailbox,
   listSharedFolders,
   listUserAccounts,
   newAccountKey,
@@ -129,16 +132,62 @@ async function accountViews(db: Firestore, me: string) {
   return Promise.all(
     list.map(async (a) => {
       const [counts, signatures] = await Promise.all([countsOf(db, a.owner), readSignatures(db, a)]);
-      return { ...accountView(a), mine: userOf(a) === me, counts, signatures };
+      return { ...accountView(a, me), mine: userOf(a) === me, manage: canManage(a, me), counts, signatures };
     }),
   );
 }
 
-/** 공용 계정의 주인 전용 동작 (연결 끊기 · 비밀번호 · 공용 켜고 끄기) */
+/** 공용 계정의 주인 전용 동작 (공용 켜고 끄기) */
 function ownerOnly(acc: MailAccountDoc, me: string) {
   if (userOf(acc) !== me) {
     throw new MailAccessError(`공용 계정은 연결한 사람(${userOf(acc)})만 이 설정을 바꿀 수 있습니다.`);
   }
+}
+
+/** 비밀번호를 아는 사람 전용 동작 (비밀번호 바꾸기 · 다시 연결) — 연결한 사람 + 함께 쓰는 사람 */
+function manageOnly(acc: MailAccountDoc, me: string) {
+  if (!canManage(acc, me)) {
+    throw new MailAccessError(`공용 계정은 연결한 사람(${userOf(acc)})만 이 설정을 바꿀 수 있습니다.`);
+  }
+}
+
+/** 확인 사이에 다른 사람이 받거나 보낸 메일을 찾아볼 메일함 */
+const SHARED_BOXES: MailBox[] = ["inbox", "spam", "sent", "self"];
+/** 지난 확인 시각에서 이만큼 앞부터 찾는다 — 확인이 겹쳐 빠지는 메일이 없게 (화면이 id 로 겹침을 거른다) */
+const SHARED_OVERLAP_MS = 60_000;
+/** 화면이 오래 닫혀 있었으면 다시 열 때 목록을 새로 받는다 — 그보다 오래된 것은 찾지 않는다 */
+const SHARED_LOOKBACK_MS = 15 * 60_000;
+
+/**
+ * 여러 사람이 함께 보는 메일함 — 내 확인이 아니라 **동료의 확인이나 보내기**로 들어온 메일도
+ * 내 화면에 끼워 준다. 내 확인은 이미 본 메일이라며 건너뛰므로(서버 STAT · UID 가 같다),
+ * 지난 확인 뒤 메일함에 생긴 문서(createdAt — 단일 필드 자동 색인)를 따로 찾는다.
+ */
+async function sharedArrivals(db: Firestore, acc: MailAccountDoc, since: number): Promise<MailSummary[]> {
+  const from = Math.max(since - SHARED_OVERLAP_MS, Date.now() - SHARED_LOOKBACK_MS);
+  const snaps = await Promise.all(
+    SHARED_BOXES.map((box) =>
+      boxRef(db, acc.owner, box)
+        .where("createdAt", ">", from)
+        .orderBy("createdAt", "desc")
+        .limit(30)
+        .select(...SUMMARY_FIELDS)
+        .get(),
+    ),
+  );
+  return snaps.flatMap((snap, i) => snap.docs.map((d) => snapSummary(d, SHARED_BOXES[i], acc.externals)));
+}
+
+/** 계정 하나 확인 — 함께 보는 메일함이면 동료가 들여온 메일 · 읽은 수까지 맞춘다 */
+async function syncOne(db: Firestore, acc: MailAccountDoc, opts: { force: boolean; since?: number }): Promise<MailSyncResult> {
+  const r = await syncMailbox(db, acc.owner, { force: opts.force });
+  if (!isSharedMailbox(acc)) return tag(db, acc.owner, r);
+  const extra = opts.since ? await sharedArrivals(db, acc, opts.since) : [];
+  const ids = new Set(r.added.map((m) => `${m.box}/${m.id}`));
+  const added = [...r.added, ...extra.filter((m) => !ids.has(`${m.box}/${m.id}`))].sort((a, b) => b.date - a.date);
+  // 동료가 읽은 메일도 내 배지에서 빠지게 — 안 읽은 수는 늘 다시 센다 (집계 질의 한 번)
+  const unread = r.unread ?? (await countUnread(db, acc.owner));
+  return tag(db, acc.owner, { ...r, added, unread });
 }
 
 /** 서명 저장 — 크기를 막고 id 를 다듬는다 */
@@ -292,6 +341,19 @@ interface Body {
   provider?: MailProvider;
   /** team: 팀 공용 켜고 끄기 */
   team?: boolean;
+  /** sync: 이 화면의 지난 확인 시각 — 함께 보는 메일함에서 그 뒤 동료가 들여온 메일을 찾는다 */
+  since?: number;
+}
+
+/**
+ * 함께 쓰는 사람마다의 「보내는 사람 이름」 표를 고친다 — 통째로 다시 쓴다
+ * (이메일의 「.」이 Firestore 필드 경로 구분자라 한 칸만 고칠 수 없다). 빈 이름은 뺀다.
+ */
+function withMemberName(acc: MailAccountDoc, who: string, name: string | null): Record<string, string> {
+  const next = { ...(acc.memberNames ?? {}) };
+  if (name) next[who] = name;
+  else delete next[who];
+  return next;
 }
 
 const isDocId = (s: unknown): s is string => typeof s === "string" && /^[\w-]{1,80}$/.test(s);
@@ -318,14 +380,19 @@ export async function POST(req: Request) {
       if (!password) return bad("메일 비밀번호를 넣어 주세요.");
       if (!mailKeyConfigured()) return bad("서버에 NEANDER_MAIL_KEY 가 없어 비밀번호를 보관할 수 없습니다.");
       const visible = await listUserAccounts(db, me);
-      // 팀 공용 계정은 목록에 보이지만 내 자리가 아니다 — 키를 정할 때는 내 계정만 센다
+      // 팀 공용 · 함께 쓰는 계정은 목록에 보이지만 내 자리가 아니다 — 키를 정할 때는 내가 연결한 계정만 센다
       const mine = visible.filter((a) => userOf(a) === me);
-      const teamDup = visible.find((a) => a.address === address && userOf(a) !== me);
-      if (teamDup) return bad(`${address} 은(는) 이미 팀 공용 계정으로 연결돼 있습니다. 메일 계정 목록에서 바로 쓰면 됩니다.`);
-      const dup = mine.find((a) => a.address === address);
-      if (body.add && dup) return bad(`${address} 은(는) 이미 연결한 계정입니다.`);
-
       const provider: MailProvider = body.provider === "naver" || body.provider === "gmail" ? body.provider : "cafe24";
+      // 같은 주소가 이미 ERP 에 연결돼 있으면 (누가 연결했든) 메일함을 새로 만들지 않고 그 메일함을 함께 쓴다
+      const sameAddress = (await db.collection(NEANDER_COL.mailAccounts).where("address", "==", address).get()).docs
+        .map((d) => d.data() as MailAccountDoc)
+        .filter((a) => !a.mergedInto && (a.provider ?? "cafe24") === provider);
+      const teamDup = sameAddress.find((a) => a.team && !canManage(a, me));
+      if (teamDup) return bad(`${address} 은(는) 이미 팀 공용 계정으로 연결돼 있습니다. 메일 계정 목록에서 바로 쓰면 됩니다.`);
+      const dup = sameAddress.find((a) => canManage(a, me));
+      if (body.add && dup) return bad(`${address} 은(는) 이미 연결한 계정입니다.`);
+      const join = dup ? undefined : sameAddress.find((a) => !canManage(a, me));
+
       // 저장하기 전에 받기·보내기 둘 다 로그인해 본다
       let server: Pick<MailAccountDoc, "popHost" | "smtpHost" | "imapHost" | "imapPort" | "smtpPort" | "smtpSecure" | "loginUser">;
       if (provider === "cafe24") {
@@ -347,12 +414,32 @@ export async function POST(req: Request) {
         };
       }
 
+      // 동료가 이미 연결한 메일함 — 비밀번호가 맞았으니 함께 쓰는 사람으로 올린다.
+      // 방금 확인한 비밀번호로 암호문을 갈아 둔다 (멈춰 있던 계정도 다시 돈다).
+      if (join) {
+        const key = join.owner;
+        const name = body.name?.trim();
+        await accountRef(db, key).update({
+          members: FieldValue.arrayUnion(me),
+          ...(name ? { memberNames: withMemberName(join, me, name) } : {}),
+          secret: sealSecret(password, key),
+          ...(provider === "cafe24" ? { smtpHost: server.smtpHost } : {}),
+          authFailed: false,
+          authFailCount: 0,
+          lastError: null,
+          errorSince: null,
+        });
+        const sync = await tag(db, key, await syncMailbox(db, key, { force: true }));
+        const accounts = await accountViews(db, me);
+        return NextResponse.json({ key, accounts, sync, joined: userOf(join) });
+      }
+
       // 키: 첫 계정은 ERP 이메일, 더 붙이면 새 키, 다시 연결이면 그 계정
       let key: string;
       if (body.add) key = mine.length ? newAccountKey(me) : me;
       else if (body.acct) {
         const target = await resolveAccount(db, me, body.acct);
-        ownerOnly(target, me);
+        manageOnly(target, me);
         key = target.owner;
       }
       else key = mine[0]?.owner ?? me;
@@ -393,10 +480,11 @@ export async function POST(req: Request) {
     if (body.action === "sync" && !body.acct) {
       const started = Date.now();
       const syncs: Record<string, MailSyncResult> = {};
+      const since = typeof body.since === "number" && body.since > 0 ? body.since : undefined;
       for (const a of await listUserAccounts(db, me)) {
         if (Date.now() - started > SYNC_ALL_BUDGET_MS) break;
         try {
-          syncs[a.owner] = await tag(db, a.owner, await syncMailbox(db, a.owner, { force: !!body.force }));
+          syncs[a.owner] = await syncOne(db, a, { force: !!body.force, since });
         } catch (e) {
           syncs[a.owner] = { status: "error", added: [], unread: null, olderCount: a.olderCount ?? 0, checkedAt: Date.now(), error: e instanceof Error ? e.message : String(e) };
         }
@@ -412,7 +500,7 @@ export async function POST(req: Request) {
     const withCounts = async (extra: object = {}) => NextResponse.json({ ...extra, counts: await countsOf(db, key) });
     const view = async () => {
       const a = await readAccount(db, key);
-      return a && { ...accountView(a), mine: userOf(a) === me };
+      return a && { ...accountView(a, me), mine: userOf(a) === me, manage: canManage(a, me) };
     };
 
     switch (body.action) {
@@ -431,7 +519,7 @@ export async function POST(req: Request) {
         // 옛 글자 서명은 서명 문서로 옮겨졌다 — 다시 「기본 서명」으로 살아나지 않게 비운다
         if (acc.signature) await accountRef(db, key).update({ signature: "" });
         const a = await readAccount(db, key);
-        return NextResponse.json({ account: a && { ...accountView(a), signatures: await readSignatures(db, a) } });
+        return NextResponse.json({ account: a && { ...accountView(a, me), signatures: await readSignatures(db, a) } });
       }
 
       case "update": {
@@ -450,13 +538,17 @@ export async function POST(req: Request) {
         if (typeof body.avatarColor === "string") {
           patch.avatarColor = /^#[0-9a-f]{6}$/i.test(body.avatarColor) ? body.avatarColor : FieldValue.delete();
         }
-        if (typeof body.name === "string") patch.name = body.name.trim();
+        if (typeof body.name === "string") {
+          // 함께 쓰는 메일함에서는 보내는 사람 이름이 사람마다다 — 연결한 사람 것은 name, 나머지는 memberNames
+          if (isMember(acc, me) && userOf(acc) !== me) patch.memberNames = withMemberName(acc, me, body.name.trim() || null);
+          else patch.name = body.name.trim();
+        }
         if (typeof body.signature === "string") patch.signature = body.signature;
         if (typeof body.keepSentCopy === "boolean") patch.keepSentCopy = body.keepSentCopy;
         if (typeof body.trackOpens === "boolean") patch.trackOpens = body.trackOpens;
         if (typeof body.quotaMB === "number" && body.quotaMB > 0) patch.quotaBytes = Math.round(body.quotaMB * 1024 * 1024);
         if (body.password) {
-          ownerOnly(acc, me);
+          manageOnly(acc, me);
           if (acc.provider && acc.provider !== "cafe24") {
             const pw = acc.provider === "gmail" ? body.password.replace(/\s+/g, "") : body.password;
             await testImap(acc.imapHost!, acc.imapPort ?? 993, acc.loginUser || acc.address, pw);
@@ -473,7 +565,26 @@ export async function POST(req: Request) {
       }
 
       case "disconnect": {
+        // 함께 쓰는 사람 — 내 목록에서만 빠진다. 메일함은 남은 사람들이 그대로 쓴다.
+        if (isMember(acc, me) && userOf(acc) !== me) {
+          await accountRef(db, key).update({
+            members: FieldValue.arrayRemove(me),
+            memberNames: withMemberName(acc, me, null),
+          });
+          return NextResponse.json({ ok: true });
+        }
         ownerOnly(acc, me);
+        // 연결한 사람이 빠져도 함께 쓰는 사람이 있으면 메일함을 지우지 않고 넘긴다
+        if (acc.members?.length) {
+          const [next, ...rest] = acc.members;
+          await accountRef(db, key).update({
+            user: next,
+            members: rest,
+            name: acc.memberNames?.[next] || acc.name,
+            memberNames: withMemberName(acc, next, null),
+          });
+          return NextResponse.json({ ok: true });
+        }
         // 암호문·ERP 메일함·예약·수신확인을 통째로 지운다. 카페24 의 메일은 그대로다.
         await deleteScheduledOf(db, key, userOf(acc));
         await deleteReceipts(db, key);
@@ -482,7 +593,8 @@ export async function POST(req: Request) {
       }
 
       case "sync": {
-        const sync = await tag(db, key, await syncMailbox(db, key, { force: !!body.force }));
+        const since = typeof body.since === "number" && body.since > 0 ? body.since : undefined;
+        const sync = await syncOne(db, acc, { force: !!body.force, since });
         // 보낼 때가 된 예약 — 누구의 확인이든 대신 보낸다 (compose.ts)
         await dispatchDue(db).catch((e) => console.error("[mail] 예약 발송", e instanceof Error ? e.message : e));
         return NextResponse.json({ syncs: { [key]: sync } });

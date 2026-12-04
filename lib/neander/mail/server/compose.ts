@@ -21,7 +21,7 @@ import type { MailAttachmentMeta, MailComposeState, MailSendInput, MailSummary }
 import { cleanupBlobs, deleteBlobs, setPinned } from "./blobs";
 import { normalizeRecipients, sendComposed, validateRecipients } from "./send";
 import { snippetOf } from "./parse";
-import { boxRef, cleanAddrs, readAccount, sortKeys, stripUndefined, toSummary, userOf, type MailDoc } from "./store";
+import { boxRef, cleanAddrs, readAccount, senderName, sortKeys, stripUndefined, toSummary, userOf, type MailDoc } from "./store";
 
 const LEASE_MS = 3 * 60_000;
 /** 한 번의 확인에서 보내는 예약 수 — 확인 응답이 늦어지지 않게 */
@@ -93,7 +93,7 @@ export async function saveDraft(
   await setPinned(db, by, [...keep], true);
 
   const base = {
-    from: stripUndefined({ name: acc.name || undefined, address: acc.address }),
+    from: stripUndefined({ name: senderName(acc, by) || undefined, address: acc.address }),
     to: c.self ? [{ address: acc.address }] : c.to,
     cc: c.cc,
     subject: c.subject || "(제목 없음)",
@@ -165,14 +165,19 @@ export async function scheduleMail(
   const ref = scheduledCol(db).doc();
   await ref.set(doc);
   if (input.draftId) await boxRef(db, owner, "drafts").doc(input.draftId).delete().catch(() => undefined);
-  return scheduledSummary(ref.id, doc, { name: acc.name || undefined, address: acc.address });
+  return scheduledSummary(ref.id, doc, { name: senderName(acc, by) || undefined, address: acc.address });
 }
 
 export async function listScheduled(db: Firestore, owner: string): Promise<MailSummary[]> {
   const acc = await readAccount(db, owner);
-  const from = { name: acc?.name || undefined, address: acc?.address ?? "" };
   const snap = await scheduledCol(db).where("owner", "==", owner).get();
-  return snap.docs.map((d) => scheduledSummary(d.id, d.data() as ScheduledDoc, from)).sort((a, b) => a.date - b.date);
+  return snap.docs
+    .map((d) => {
+      const v = d.data() as ScheduledDoc;
+      // 함께 쓰는 메일함 — 예약한 사람의 보내는 이름으로 보인다
+      return scheduledSummary(d.id, v, { name: (acc && senderName(acc, v.by)) || undefined, address: acc?.address ?? "" });
+    })
+    .sort((a, b) => a.date - b.date);
 }
 
 export async function countScheduled(db: Firestore, owner: string): Promise<number> {

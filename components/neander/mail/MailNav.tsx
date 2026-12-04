@@ -366,6 +366,15 @@ function AccountLine({ a, active }: { a: MailAccountView; active: boolean }) {
               공용
             </span>
           )}
+          {!a.team && (a.sharedWith?.length ?? 0) > 1 && (
+            <span
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-nd-sunken px-1.5 font-medium text-nd-fg-2"
+              title={`함께 쓰는 메일함 — ${a.sharedWith!.join(" · ")}`}
+            >
+              <Icon icon={Users} size={10} />
+              함께
+            </span>
+          )}
           <span className="truncate">{a.label ? a.address : `@${a.address.split("@")[1]}`}</span>
         </span>
       </span>

@@ -71,14 +71,16 @@ function ConnectForm({ add, onDone }: { add: boolean; onDone?: () => void }) {
     setBusy(true);
     setError(undefined);
     try {
-      const { key, accounts, sync } = await connectMail(address.trim(), password, name.trim(), add, provider);
+      const { key, accounts, sync, joined } = await connectMail(address.trim(), password, name.trim(), add, provider);
       setPassword("");
       // 새로 붙인 계정으로 바로 간다
       accountsChanged(accounts, key);
       publish(sync.added);
       const acc = accounts.find((a) => a.key === key);
       toast.success(
-        acc?.olderCount
+        joined
+          ? `${joined} 가 먼저 연결한 메일함을 함께 써요. 받은·보낸·임시보관 메일과 읽음 표시가 모두 같이 보여요.`
+          : acc?.olderCount
           ? `최근 메일 ${sync.added.length}통을 가져왔어요. 예전 메일 ${acc.olderCount}통은 목록 아래에서 더 가져올 수 있어요.`
           : `메일 ${sync.added.length}통을 가져왔어요.`,
         { title: `${acc?.address ?? "메일"} 연결 완료` },
@@ -266,8 +268,12 @@ function BasicSettings({ onDone }: { onDone: () => void }) {
   const [teamBusy, setTeamBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!account) return null;
-  // 팀 공용 계정의 비밀번호 · 공용 여부 · 연결 끊기는 연결한 사람만 (서버도 막는다)
+  // 공용 여부는 연결한 사람만, 비밀번호 · 연결 끊기는 비밀번호를 아는 사람(연결한 사람 · 함께 쓰는 사람)만 (서버도 막는다)
   const owner = account.mine !== false;
+  const manage = account.manage ?? owner;
+  // 함께 쓰는 사람 — 연결 끊기는 내 목록에서만 빠진다
+  const member = manage && !owner;
+  const others = (account.sharedWith ?? []).length - 1;
 
   const toggleTeam = async (team: boolean) => {
     if (team) {
@@ -300,7 +306,7 @@ function BasicSettings({ onDone }: { onDone: () => void }) {
         keepSentCopy,
         trackOpens,
         quotaMB: isCafe24 ? Number(quotaMB) || undefined : undefined,
-        ...(password && owner ? { password } : {}),
+        ...(password && manage ? { password } : {}),
       });
       setAccount(next);
       toast.success(password ? "비밀번호를 바꾸고 다시 확인을 시작했어요." : "메일 설정을 저장했어요.");
@@ -315,7 +321,10 @@ function BasicSettings({ onDone }: { onDone: () => void }) {
   const disconnect = async () => {
     const ok = await confirm({
       title: "메일 연결을 끊을까요?",
-      message: `${account.address} 의 비밀번호와 ERP 메일 목록·임시저장·예약 메일을 지웁니다. 카페24 메일함의 메일은 그대로 남습니다. 다른 계정은 그대로입니다.`,
+      message:
+        member || others > 0
+          ? `${account.address} 를 내 계정 목록에서만 뺍니다. 함께 쓰는 사람들은 메일함을 그대로 씁니다.`
+          : `${account.address} 의 비밀번호와 ERP 메일 목록·임시저장·예약 메일을 지웁니다. 카페24 메일함의 메일은 그대로 남습니다. 다른 계정은 그대로입니다.`,
       confirmLabel: "연결 끊기",
       tone: "danger",
     });
@@ -334,12 +343,18 @@ function BasicSettings({ onDone }: { onDone: () => void }) {
     <div className="flex flex-1 flex-col gap-4">
       {account.authFailed && (
         <InlineNotice tone="danger" icon={KeyRound}>
-          {owner
+          {manage
             ? "메일 비밀번호가 맞지 않아 새 메일 확인을 멈췄습니다. 비밀번호를 바꿨다면 아래에 새 비밀번호를 넣어 주세요."
             : `메일 비밀번호가 맞지 않아 새 메일 확인을 멈췄습니다. 연결한 ${account.connectedBy} 에게 새 비밀번호를 넣어 달라고 해 주세요.`}
         </InlineNotice>
       )}
-      {owner ? (
+      {(account.sharedWith?.length ?? 0) > 1 && (
+        <InlineNotice icon={Users}>
+          이 메일함을 {account.sharedWith!.join(" · ")} 가 함께 씁니다 — 받은·보낸·임시보관·예약 메일과 읽음 표시가 모두에게
+          같이 보입니다. 보내는 사람 이름은 사람마다 따로입니다.
+        </InlineNotice>
+      )}
+      {member ? null : owner ? (
         <div className="flex flex-col gap-1.5">
           <Switch
             checked={!!account.team}
@@ -382,7 +397,7 @@ function BasicSettings({ onDone }: { onDone: () => void }) {
           <NumberInput value={quotaMB} onValueChange={setQuotaMB} />
         </Field>
       )}
-      {owner && (
+      {manage && (
         <Field
           label={isCafe24 ? "메일 비밀번호 바꾸기" : "앱 비밀번호 바꾸기"}
           hint="바꿀 때만 넣으세요. 받기·보내기 로그인을 확인한 뒤 저장합니다."
@@ -392,7 +407,7 @@ function BasicSettings({ onDone }: { onDone: () => void }) {
       )}
       {error && <InlineNotice tone="danger">{error}</InlineNotice>}
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-nd-line pt-4">
-        {owner ? (
+        {manage ? (
           <Button variant="danger" icon={Unplug} className="mr-auto" onClick={disconnect}>
             연결 끊기
           </Button>

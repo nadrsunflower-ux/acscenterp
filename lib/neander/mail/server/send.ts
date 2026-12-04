@@ -44,6 +44,7 @@ import {
   sortKeys,
   stripUndefined,
   toSummary,
+  senderName,
   userOf,
   type MailAccountDoc,
   type MailDoc,
@@ -223,8 +224,10 @@ export async function sendComposed(
   origin?: string,
   actor?: string,
 ): Promise<SendOutcome> {
-  const acc = await readAccount(db, owner);
-  if (!acc) throw new Error("연결된 메일 계정이 없습니다.");
+  const stored = await readAccount(db, owner);
+  if (!stored) throw new Error("연결된 메일 계정이 없습니다.");
+  // 함께 쓰는 메일함 — 보내는 사람 이름은 실제로 보내는 사람의 것
+  const acc = { ...stored, name: senderName(stored, actor ?? userOf(stored)) };
   if (acc.authFailed) throw new Error("메일 비밀번호가 맞지 않아 멈춰 있습니다. 메일 설정에서 비밀번호를 다시 넣어 주세요.");
   const input = normalizeRecipients(raw, acc);
   validateRecipients(input);
