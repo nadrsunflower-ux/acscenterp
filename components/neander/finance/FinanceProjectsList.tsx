@@ -169,16 +169,24 @@ export function FinanceProjectsList({
   base = "/neander/finance/projects",
   title = "프로젝트 손익",
   description = "프로젝트별 잠정 손익과 수금 현황을 확인합니다. 거래금액은 공급가액과 부가세 포함액을 함께 표시합니다.",
+  embedded,
 }: {
   base?: string;
   title?: string;
   description?: string;
+  /**
+   * 프로젝트 워크스페이스 「표」 보기 안에 들어갈 때 — 상태 탭 · 검색은 바깥 것을 쓰고,
+   * 머리글 · 탭 · 검색칸 · 달력 · 「새 프로젝트」 는 그리지 않는다(바깥에 있다).
+   */
+  embedded?: { status: ProjectStatusTab; q: string };
 }) {
   const { projects, transactions, docs, loading, refresh } = useFinance();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
-  const [statusFilter, setStatusFilter] = useStickyState<ProjectStatusTab>("finance.projects.status", "all");
-  const [q, setQ] = useStickyState("finance.projects.q", "");
+  const [ownStatus, setStatusFilter] = useStickyState<ProjectStatusTab>("finance.projects.status", "all");
+  const [ownQ, setQ] = useStickyState("finance.projects.q", "");
+  const statusFilter = embedded?.status ?? ownStatus;
+  const q = embedded?.q ?? ownQ;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useStickyState("finance.projects.pageSize", 50);
   const [filters, setFilters] = useStickyState<ProjectListFilters>("finance.projects.filters", {});
@@ -357,9 +365,10 @@ export function FinanceProjectsList({
 
   if (loading) return <LoadingState />;
 
+  const Shell = embedded ? EmbeddedShell : PageShell;
   return (
-    <PageShell width="wide">
-      <PageHeader
+    <Shell width="wide">
+      {!embedded && <PageHeader
         title={title}
         description={description}
         className="mb-4"
@@ -368,7 +377,7 @@ export function FinanceProjectsList({
             새 프로젝트
           </Button>
         }
-      />
+      />}
 
       {creating && (
         <NewProjectDialog
@@ -395,7 +404,7 @@ export function FinanceProjectsList({
       ) : (
         <>
           {/* 상태는 「다른 목록을 본다」라 탭 — 건수가 붙어 어디에 몇 건인지 먼저 보인다 */}
-          <Tabs
+          {!embedded && <Tabs
             className="mb-3"
             ariaLabel="프로젝트 상태"
             value={statusFilter}
@@ -404,9 +413,17 @@ export function FinanceProjectsList({
               resetPage();
             }}
             items={statusTabs}
-          />
+          />}
 
-          <FilterBar className="mb-4" actions={<span className="rounded-nd-md bg-nd-accent-soft px-3 py-1.5 text-nd-caption text-nd-accent-strong">금액 표시: 공급가액 · 부가세 포함</span>}>
+          {embedded ? (
+            (filterCount > 0 || sort) && (
+              <div className="mb-3">
+                <Button variant="ghost" size="sm" icon={FilterX} onClick={() => { setFilters({}); setSort(null); resetPage(); }}>
+                  {[filterCount > 0 && `열 필터 ${filterCount}개`, sort && "정렬"].filter(Boolean).join(" · ")} 해제
+                </Button>
+              </div>
+            )
+          ) : <FilterBar className="mb-4" actions={<span className="rounded-nd-md bg-nd-accent-soft px-3 py-1.5 text-nd-caption text-nd-accent-strong">금액 표시: 공급가액 · 부가세 포함</span>}>
             <FilterField label="검색" htmlFor="proj-q" className="w-full max-w-full basis-full sm:w-auto sm:basis-auto">
               <SearchInput
                 id="proj-q"
@@ -434,7 +451,7 @@ export function FinanceProjectsList({
                 {[filterCount > 0 && `열 필터 ${filterCount}개`, sort && "정렬"].filter(Boolean).join(" · ")} 해제
               </Button>
             )}
-          </FilterBar>
+          </FilterBar>}
 
           {(activeFilters.length > 0 || sort) && (
             <div className="mb-4 flex flex-wrap gap-2" aria-label="프로젝트 적용 조건">
@@ -449,7 +466,7 @@ export function FinanceProjectsList({
 
           {/* 표와 같은 묶음(탭 · 검색 · 열 필터)을 달력에 — 취소는 뺀다.
               장비 겹침은 거름과 상관없이 모든 프로젝트로 센다 */}
-          <ProjectCalendar className="mb-4" projects={calendarProjects} allProjects={projects} onChanged={refresh} detailHref={(id) => `${base}/${id}`} />
+          {!embedded && <ProjectCalendar className="mb-4" projects={calendarProjects} allProjects={projects} onChanged={refresh} detailHref={(id) => `${base}/${id}`} />}
 
           <div className="mb-4 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(270px,1fr)]">
             <Card as="section" aria-label="프로젝트 손익" padding="none" className="min-w-0">
@@ -626,7 +643,7 @@ export function FinanceProjectsList({
           </Card>
         </>
       )}
-    </PageShell>
+    </Shell>
   );
 }
 
@@ -664,7 +681,12 @@ function contractHint(amount: number, mode: VatMode): string {
 }
 
 /** 새 프로젝트 — 이름·코드·계약금액만 받고 나머지는 상세에서 채운다 */
-function NewProjectDialog({
+/** 「표」 보기 안에서는 페이지 껍데기 없이 — 바깥 화면이 PageShell 이다 */
+function EmbeddedShell({ children }: { children: React.ReactNode; width?: string }) {
+  return <>{children}</>;
+}
+
+export function NewProjectDialog({
   onCancel,
   onCreated,
 }: {

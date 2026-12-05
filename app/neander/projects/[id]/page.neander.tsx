@@ -37,6 +37,7 @@ import {
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { ProjectClientButton } from "@/components/neander/clients/parts";
 import { ProjectDetailEditor } from "@/components/neander/finance/ProjectDetailEditor";
+import { ProjectFacts } from "@/components/neander/projects/ProjectGlance";
 import { FinanceView, PROJECTS_BASE } from "@/components/neander/projects/FinanceView";
 import { RichNoteEditor } from "@/components/neander/finance/RichNoteEditor";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
@@ -87,7 +88,7 @@ export default function ProjectPage() {
   if (financeAccess) {
     return (
       <FinanceView>
-        <ProjectDetailEditor key={id} id={id} listHref={PROJECTS_BASE} />
+        <ProjectDetailEditor key={id} id={id} listHref={PROJECTS_BASE} glance />
       </FinanceView>
     );
   }
@@ -209,6 +210,8 @@ function ProjectOps({ id }: { id: string }) {
           </div>
         }
       />
+
+      <ProjectFacts className="mb-5" project={{ ...form, client: saved.client, clientId: saved.clientId }} />
 
       {/* ---- 일정 ---- */}
       <Card as="section" aria-label="일정" padding="sm" className="mb-5">

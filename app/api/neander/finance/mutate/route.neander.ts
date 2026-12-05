@@ -9,7 +9,7 @@ import { matchMemos, patchFromMemo, type FinCardMemo } from "@/lib/neander/finan
 import type { FinTransaction } from "@/lib/neander/finance/types";
 import type { FinAccountDoc, FinPaymentMethodDoc } from "@/lib/neander/finance/db-types";
 import { normalizeClassRule, sameCondition, type FinClassRuleDoc } from "@/lib/neander/finance/class-rules";
-import { isInstallmentReceived, sanitizeInstallment, sanitizeProject, type FinProjectDoc } from "@/lib/neander/finance/project";
+import { PROJECT_STATUSES, isInstallmentReceived, sanitizeInstallment, sanitizeProject, type FinProjectDoc } from "@/lib/neander/finance/project";
 import { sanitizeFinDoc, sanitizeFiles } from "@/lib/neander/finance/docs";
 import { allocatedByTx, checkNewLinks, sanitizeSuspense, type FinSuspenseDoc } from "@/lib/neander/finance/suspense";
 import { deleteFiles } from "@/lib/neander/server/storage";
@@ -949,6 +949,19 @@ export async function POST(req: Request) {
         });
         if ("error" in out) return NextResponse.json({ error: out.error }, { status: out.status });
         return NextResponse.json({ ok: true, equipment: next ?? null });
+      }
+
+      case "project.setStatus": {
+        // 상태만 고친다 — 프로젝트 워크스페이스 「보드」 에서 카드를 다른 기둥으로 옮길 때.
+        // 통째 저장이 아니라 이 칸 하나만 바꾼다(setEquipment 와 같은 이유).
+        const { id, status } = payload as { id?: string; status?: string };
+        if (!id) return NextResponse.json({ error: "id 가 필요합니다." }, { status: 400 });
+        if (!(PROJECT_STATUSES as readonly string[]).includes(String(status))) return NextResponse.json({ error: "모르는 상태입니다." }, { status: 400 });
+        const ref = db.collection(NEANDER_COL.finProjects).doc(id);
+        const snap = await ref.get();
+        if (!snap.exists) return NextResponse.json({ error: "프로젝트가 없습니다." }, { status: 404 });
+        await ref.update({ status, updatedAt: now, updatedBy: user.email });
+        return NextResponse.json({ ok: true, status });
       }
 
       case "project.save": {

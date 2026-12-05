@@ -3,46 +3,29 @@
 // ============================================================
 //  프로젝트 워크스페이스 — 목록 (팀원 모두)
 // ------------------------------------------------------------
-//  행사 · 납품 건을 한곳에서 본다 — 상태 탭 → 검색 → 프로젝트 달력(기간 · 납기 · 장비 겹침) → 표.
-//  재무 권한이 없으면 금액 · 손익 · 수금은 싣지 않는다.
-//  재무 권한이 있으면 재무 › 프로젝트 손익과 같은 목록(계약금액 · 이익 · 수금 · 새 프로젝트)을 띄운다(2026-12-05).
+//  행사 · 납품 건을 한곳에서 본다 — 상태 탭 · 검색 · 보기(일정 · 보드 · 달력 · 표), 큰 글씨 (2026-12-05 개편).
+//  화면은 components/neander/projects/ProjectBoard.tsx.
+//  재무 권한이 없으면 금액 · 손익 · 수금은 싣지 않는다 — 「표」 는 운영 표(일정 · 장비 · 남은 일).
+//  재무 권한이 있으면 금액 칸을 채우고, 「표」 는 재무 › 프로젝트 손익과 같은 표, 보드에서 끌어 상태를 바꾼다.
 //  데이터와 권한은 lib/neander/projects/view.ts 머리말.
 // ============================================================
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, FolderOpen, SearchX } from "lucide-react";
-import {
-  Badge,
-  Card,
-  EmptyState,
-  ErrorState,
-  FilterBar,
-  FilterField,
-  Icon,
-  LoadingState,
-  PageHeader,
-  PageShell,
-  SearchInput,
-  Table,
-  TableScroll,
-  Tabs,
-  Td,
-  Th,
-  type Tone,
-  Tr,
-  cn,
-  useStickyState,
-} from "@/components/neander/ui";
+import { ChevronRight, Plus, SearchX } from "lucide-react";
+import { Badge, Button, Card, EmptyState, ErrorState, Icon, LoadingState, Table, TableScroll, Td, Th, type Tone, Tr, cn } from "@/components/neander/ui";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
-import { ProjectCalendar } from "@/components/neander/finance/ProjectCalendar";
 import { mdRange } from "@/components/neander/finance/EquipmentFields";
-import { PIPELINE_TAB_LABEL, PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, isDimmedProjectStatus, isOnProjectCalendar, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
+import { PROJECT_STATUS_LABEL, inStatusTab, isDimmedProjectStatus, projectSummary, sortProjects, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
 import { equipmentText, hasEquipment } from "@/lib/neander/finance/equipment";
-import { patchProjectEquipment } from "@/lib/neander/projects/client";
+import { setFinProjectStatus } from "@/lib/neander/finance/client";
 import { useProjects } from "@/lib/neander/projects/useProjects";
-import { FinanceProjectsList } from "@/components/neander/finance/FinanceProjectsList";
+import type { ProjectView } from "@/lib/neander/projects/view";
+import type { BoardItem } from "@/lib/neander/projects/board";
+import { useFinance } from "@/components/neander/finance/FinanceProvider";
+import { FinanceProjectsList, NewProjectDialog } from "@/components/neander/finance/FinanceProjectsList";
 import { FinanceView, PROJECTS_BASE } from "@/components/neander/projects/FinanceView";
+import { ProjectBoard } from "@/components/neander/projects/ProjectBoard";
 
 /** 상태 → 의미 색 (재무 › 프로젝트 손익과 같음) */
 const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = {
@@ -60,75 +43,120 @@ export default function ProjectsPage() {
   if (financeAccess) {
     return (
       <FinanceView>
-        <FinanceProjectsList
-          base={PROJECTS_BASE}
-          title="프로젝트"
-          description="행사 · 납품 건의 일정 · 장비 · 금액 · 손익 · 수금을 한곳에서 봅니다. 금액은 재무 권한이 있는 사람에게만 보입니다."
-        />
+        <ProjectsFinance />
       </FinanceView>
     );
   }
   return <ProjectsOps />;
 }
 
+const detailHref = (id: string) => `${PROJECTS_BASE}/${id}`;
+const todosLeft = (p: { todos?: { done?: boolean }[] }) => (p.todos ?? []).filter((t) => !t.done).length;
+
+/** 재무 권한자 — 금액 칸 · 보드 끌어 놓기 · 새 프로젝트 · 재무와 같은 표 */
+function ProjectsFinance() {
+  const router = useRouter();
+  const { projects, transactions, loading, refresh } = useFinance();
+  const [creating, setCreating] = useState(false);
+  const items = useMemo<BoardItem[]>(
+    () =>
+      sortProjects(projects).map((p) => {
+        const s = projectSummary(p, transactions);
+        return {
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          client: p.client,
+          clientId: p.clientId,
+          status: p.status,
+          startDate: p.startDate,
+          endDate: p.endDate,
+          deliveryDate: p.deliveryDate,
+          equipment: p.equipment,
+          todosLeft: todosLeft(p),
+          money: { revenue: s.revenue, received: s.received, unpaid: s.unpaid, profit: s.profitActual, margin: s.marginActual },
+        };
+      }),
+    [projects, transactions],
+  );
+  if (loading) return <LoadingState />;
+  return (
+    <>
+      <ProjectBoard
+        items={items}
+        money
+        detailHref={detailHref}
+        description="행사 · 납품 건의 일정 · 장비 · 금액을 한눈에 봅니다. 금액은 재무 권한이 있는 사람에게만 보입니다."
+        onStatusChange={async (id, status) => {
+          await setFinProjectStatus(id, status);
+          await refresh();
+        }}
+        actions={
+          <Button icon={Plus} size="lg" onClick={() => setCreating(true)} disabled={creating}>
+            새 프로젝트
+          </Button>
+        }
+        renderTable={(status, q) => <FinanceProjectsList base={PROJECTS_BASE} embedded={{ status, q }} />}
+      />
+      {creating && (
+        <NewProjectDialog
+          onCancel={() => setCreating(false)}
+          onCreated={async (id) => {
+            setCreating(false);
+            await refresh();
+            router.push(detailHref(id));
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 /** 재무 권한이 없는 팀원의 목록 — 일정 · 장비 · 남은 일만 */
 function ProjectsOps() {
-  const router = useRouter();
-  const { projects, loading, error, refresh } = useProjects();
-  const [status, setStatus] = useStickyState<ProjectStatusTab>("projects.status", "pipeline");
-  const [q, setQ] = useState("");
-
-  const tabs = useMemo(
-    () => [
-      { key: "all", label: "전체", badge: projects.length },
-      // 심사 중 + 진행 중을 한 번에 — 진행 중이 위(서버 sortProjects)
-      { key: "pipeline", label: PIPELINE_TAB_LABEL, badge: projects.filter((p) => inStatusTab(p.status, "pipeline")).length },
-      ...PROJECT_STATUSES.map((st) => ({ key: st, label: PROJECT_STATUS_LABEL[st], badge: projects.filter((p) => p.status === st).length })),
-    ],
+  const { projects, loading, error } = useProjects();
+  const items = useMemo<BoardItem[]>(
+    () =>
+      projects.map((p) => ({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        client: p.client,
+        clientId: p.clientId,
+        status: p.status,
+        startDate: p.startDate,
+        endDate: p.endDate,
+        deliveryDate: p.deliveryDate,
+        equipment: p.equipment,
+        todosLeft: todosLeft(p),
+      })),
     [projects],
   );
+  if (loading) return <LoadingState />;
+  if (error) return <ErrorState description={error} />;
+  return (
+    <ProjectBoard
+      items={items}
+      money={false}
+      detailHref={detailHref}
+      description="행사 · 납품 건의 일정 · 장비 · 남은 일을 팀이 함께 봅니다. 금액 · 손익은 재무 권한이 있는 사람에게만 보입니다."
+      renderTable={(status, q) => <OpsTable projects={projects} status={status} q={q} />}
+    />
+  );
+}
 
+/** 팀원 「표」 보기 — 예전 목록 표 그대로 */
+function OpsTable({ projects, status, q }: { projects: ProjectView[]; status: ProjectStatusTab; q: string }) {
+  const router = useRouter();
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return projects
       .filter((p) => inStatusTab(p.status, status))
       .filter((p) => !needle || [p.name, p.code, p.client ?? ""].some((s) => s.toLowerCase().includes(needle)));
   }, [projects, status, q]);
-  const calendarProjects = useMemo(() => rows.filter((p) => isOnProjectCalendar(p.status)), [rows]);
-
-  if (loading) return <LoadingState />;
-  if (error) return <ErrorState description={error} />;
-
-  const open = (id: string) => router.push(`/neander/projects/${id}`);
+  const open = (id: string) => router.push(detailHref(id));
 
   return (
-    <PageShell width="wide">
-      <PageHeader
-        title="프로젝트"
-        description="행사 · 납품 건의 일정 · 장비 · 남은 일 · 메모를 팀이 함께 봅니다. 금액 · 손익은 재무 권한이 있는 사람에게만 보입니다."
-        className="mb-4"
-      />
-
-      {projects.length === 0 ? (
-        <EmptyState icon={FolderOpen} title="아직 프로젝트가 없습니다" description="프로젝트는 재무 › 프로젝트 손익에서 만듭니다." />
-      ) : (
-        <>
-          <Tabs className="mb-3" ariaLabel="프로젝트 상태" value={status} onChange={(k) => setStatus(k as ProjectStatusTab)} items={tabs} />
-          <FilterBar className="mb-4">
-            <FilterField label="검색" htmlFor="projects-q" className="w-full max-w-full basis-full sm:w-auto sm:basis-auto">
-              <SearchInput id="projects-q" className="w-full sm:w-64" value={q} onValueChange={setQ} placeholder="프로젝트명 · 코드 · 발주처" ariaLabel="프로젝트 검색" />
-            </FilterField>
-          </FilterBar>
-
-          <ProjectCalendar
-            className="mb-4"
-            projects={calendarProjects}
-            allProjects={projects}
-            onChanged={refresh}
-            saveEquipment={patchProjectEquipment}
-            detailHref={(id) => `/neander/projects/${id}`}
-          />
-
           <Card as="section" aria-label="프로젝트 목록" padding="none" className="min-w-0">
             {rows.length === 0 ? (
               <EmptyState icon={SearchX} title="조건에 맞는 프로젝트가 없습니다" className="py-10" />
@@ -166,7 +194,7 @@ function ProjectsOps() {
                           className={cn("cursor-pointer focus:bg-nd-accent-soft/60 focus:outline-none", isDimmedProjectStatus(p.status) && "opacity-45 transition-opacity hover:opacity-90 focus:opacity-100")}
                         >
                           <Td sticky="left" className="py-3 pl-5">
-                            <Link href={`/neander/projects/${p.id}`} className="block max-w-[28rem] truncate font-medium text-nd-fg hover:underline">
+                            <Link href={detailHref(p.id)} className="block max-w-[28rem] truncate font-medium text-nd-fg hover:underline">
                               {p.name}
                             </Link>
                             <span className="text-nd-caption text-nd-fg-3">{p.code}</span>
@@ -202,8 +230,5 @@ function ProjectsOps() {
               </TableScroll>
             )}
           </Card>
-        </>
-      )}
-    </PageShell>
   );
 }

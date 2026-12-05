@@ -118,6 +118,7 @@ import {
 import { useFinance } from "@/components/neander/finance/FinanceProvider";
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { ProjectClientButton } from "@/components/neander/clients/parts";
+import { ProjectFacts, ProjectGlance } from "@/components/neander/projects/ProjectGlance";
 import {
   deleteFinProject,
   saveFinProject,
@@ -215,8 +216,9 @@ const INSTALLMENT_STATUS_TONE: Record<InstallmentStatus, Tone> = {
  * 탭 → 주소 해시. 새로고침·뒤로가기·남에게 보낸 링크가 같은 탭을 연다.
  * 값이 화면 이름이라 한글 대신 영문 키를 쓴다 (주소창에 인코딩되면 못 읽는다).
  */
-type TabKey = "overview" | "expense" | "revenue" | "docs" | "ledger";
+type TabKey = "glance" | "overview" | "expense" | "revenue" | "docs" | "ledger";
 const TAB_HASHES: Record<TabKey, string> = {
+  glance: "#glance",
   overview: "#overview",
   expense: "#expense",
   revenue: "#revenue",
@@ -333,11 +335,20 @@ const AUTOSAVE_RETRY_MS = 3000;
  * listHref 는 목록 주소 — 「프로젝트 목록」 · 삭제 뒤 돌아갈 곳. 보고서는 재무 쪽 주소 하나뿐이다.
  * 프로젝트가 바뀌면 key 로 새로 띄운다 — 초안 · 되돌리기 · 저장 대기가 앞 프로젝트 것과 섞이지 않는다.
  */
-export function ProjectDetailEditor({ id, listHref = "/neander/finance/projects" }: { id: string; listHref?: string }) {
+export function ProjectDetailEditor({
+  id,
+  listHref = "/neander/finance/projects",
+  glance = false,
+}: {
+  id: string;
+  listHref?: string;
+  /** 프로젝트 워크스페이스 — 맨 위 띠(남은 날 · 기간 · 설치 · 발주처)와 첫 탭 「한눈에」 (components/neander/projects/ProjectGlance) */
+  glance?: boolean;
+}) {
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
-  const { projects, transactions, accounts, paymentMethods, loading, refresh } = useFinance();
+  const { projects, transactions, accounts, paymentMethods, docs, loading, refresh } = useFinance();
 
   const saved = useMemo(() => projects.find((p) => p.id === id) ?? null, [projects, id]);
   // 상단 경로 끝에 프로젝트 이름 — 저장된 이름을 쓴다(고치는 중인 글자는 아직 위치가 아니다)
@@ -366,24 +377,25 @@ export function ProjectDetailEditor({ id, listHref = "/neander/finance/projects"
   const sheetLayout = useSheetLayout(CHECKLIST_LAYOUT_KEY);
 
   // ---- 탭 ------------------------------------------------------
-  const [tab, setTab] = useState<TabKey>("overview");
+  const homeTab: TabKey = glance ? "glance" : "overview";
+  const [tab, setTab] = useState<TabKey>(homeTab);
   useEffect(() => {
     // 우리가 여는 것은 replaceState 라 hashchange 를 일으키지 않는다 —
     // 여기 걸리는 것은 밖에서 들어온 링크뿐이다. 모르는 해시는 무시한다
     // (다른 화면에서 쓰는 앵커가 붙어 들어와도 탭이 튀지 않게).
     const apply = () => {
       const hit = TAB_KEYS.find((k) => TAB_HASHES[k] === window.location.hash);
-      if (hit) setTab(hit);
+      if (hit && (hit !== "glance" || glance)) setTab(hit);
     };
     apply();
     window.addEventListener("hashchange", apply);
     return () => window.removeEventListener("hashchange", apply);
-  }, []);
+  }, [glance]);
   const goTab = useCallback((key: string) => {
-    const next = (TAB_KEYS as string[]).includes(key) ? (key as TabKey) : "overview";
+    const next = (TAB_KEYS as string[]).includes(key) && (key !== "glance" || glance) ? (key as TabKey) : homeTab;
     setTab(next);
     window.history.replaceState(null, "", TAB_HASHES[next]);
-  }, []);
+  }, [glance, homeTab]);
 
   /** 결과 알림 — 예전 띠 대신 토스트. 하위 부품(문서 칸)도 같은 경로를 쓴다 */
   const notify = useCallback(
@@ -907,7 +919,8 @@ export function ProjectDetailEditor({ id, listHref = "/neander/finance/projects"
   // 순서는 일이 흘러가는 순서 — 견적·계약을 맺고, 돈을 받고, 준비물을
   // 사고, 마지막에 원장과 맞춘다
   const tabs = [
-    { key: "overview", label: "개요" },
+    ...(glance ? [{ key: "glance", label: "한눈에" }] : []),
+    { key: "overview", label: glance ? "개요 · 고치기" : "개요" },
     { key: "docs", label: "견적 · 계약 · 자료" },
     {
       key: "revenue",
@@ -1078,7 +1091,27 @@ export function ProjectDetailEditor({ id, listHref = "/neander/finance/projects"
         }}
       />
 
+      {glance && <ProjectFacts className="mb-5" project={{ ...form, clientId: saved.clientId }} />}
+
       <Tabs className="mb-4" ariaLabel="프로젝트 상세" value={tab} onChange={goTab} items={tabs} />
+
+      {/* ================= 한눈에 (프로젝트 워크스페이스) ================= */}
+      {tab === "glance" && glance && (
+        <ProjectGlance
+          id={id}
+          summary={summary}
+          equipment={form.equipment}
+          range={equipRange}
+          conflicts={equipConflicts}
+          todos={form.todos ?? []}
+          docs={docs.filter((d) => d.projectId === id)}
+          onEquipment={(equipment) => edit((f) => ({ ...f, equipment }))}
+          onTodo={updateTodo}
+          onTodoRemove={removeTodo}
+          onTodoAdd={(text) => edit((f) => ({ ...f, todos: [...(f.todos ?? []), newTodo(text)] }))}
+          goTab={goTab}
+        />
+      )}
 
       {/* ================= 개요 ================= */}
       {tab === "overview" && (
