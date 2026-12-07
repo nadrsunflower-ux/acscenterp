@@ -31,6 +31,18 @@ import type { UsageSnapshot } from "@/lib/neander/shorts/ai-usage";
 import { DEFAULT_SPACE, DEFAULT_SPACE_ID } from "@/lib/neander/shorts/spaces";
 import { sanitizeLine, shortId, type FinProjectDoc } from "@/lib/neander/finance/project";
 import { BIZ_MAJORS } from "@/lib/neander/finance/sheet";
+import type { FinTransaction } from "@/lib/neander/finance/types";
+import {
+  isLedgerGroup,
+  isMonth,
+  ledgerRows,
+  monthEnd,
+  planLedgerMonth,
+  type ApiLedgerGroup,
+  type LedgerPlan,
+} from "@/lib/neander/finance/api-cost-ledger";
+import { writeLog } from "./tx-log";
+import { FieldValue } from "firebase-admin/firestore";
 import {
   addDays,
   apiCostLine,
@@ -455,4 +467,78 @@ export async function pushProjectCost(
     { merge: true },
   );
   return { usd: cost.usd, krw, rate, removed, through: cost.through };
+}
+
+// ---- 장부 나누기 (api-cost-ledger.ts) -------------------------------------
+
+/** 재무 프로젝트의 장부 묶음 (R&D · AI STUDIO · B2B 행사) */
+export async function setLedgerGroup(db: Firestore, by: string, input: { projectId?: unknown; group?: unknown }): Promise<ApiCostSettings> {
+  const projectId = typeof input.projectId === "string" ? input.projectId.trim() : "";
+  if (!projectId) throw new ApiCostInputError("프로젝트가 필요합니다.");
+  if (!isLedgerGroup(input.group)) throw new ApiCostInputError("묶음은 R&D · AI STUDIO · B2B 행사 중 하나입니다.");
+  const group: ApiLedgerGroup = input.group;
+  await settingsRef(db).set({ ledgerGroups: { [projectId]: group }, updatedAt: Date.now(), updatedBy: by }, { merge: true });
+  return sanitizeSettings((await settingsRef(db).get()).data());
+}
+
+/**
+ * 그달 오픈라우터 결제를 키별 사용 비율로 나눈 짝 줄을 장부에 넣는다 (있던 짝 줄은 지우고 새로).
+ * remove 면 짝 줄만 지운다. 숫자는 서버가 지금 장부 · 지금 붙일 곳으로 다시 센다.
+ */
+export async function applyLedgerMonth(
+  db: Firestore,
+  by: string,
+  input: { month?: unknown; remove?: unknown },
+): Promise<{ plan: LedgerPlan; written: number; removed: number }> {
+  const month = input.month;
+  if (!isMonth(month)) throw new ApiCostInputError("달을 `YYYY-MM` 으로 주세요.");
+  const remove = input.remove === true;
+  const thisMonth = kstDate(Date.now()).slice(0, 7);
+  if (!remove && month >= thisMonth) throw new ApiCostInputError("끝난 달만 장부에 나눠 넣을 수 있습니다.");
+
+  const [daySnap, allocSnap, settingsSnap, projSnap, txSnap] = await Promise.all([
+    daysCol(db).where("date", ">=", `${month}-01`).where("date", "<=", monthEnd(month)).get(),
+    allocCol(db).get(),
+    settingsRef(db).get(),
+    db.collection(NEANDER_COL.finProjects).get(),
+    db.collection(NEANDER_COL.finTransactions).where("date", ">=", `${month}-01`).where("date", "<=", monthEnd(month)).get(),
+  ]);
+  const days = daySnap.docs.map((d) => d.data() as ApiDayDoc);
+  const allocs: Record<string, ApiKeyAlloc> = {};
+  for (const d of allocSnap.docs) allocs[d.id] = readAlloc(d.id, d.data());
+  const settings = sanitizeSettings(settingsSnap.data());
+  const codes = new Map(projSnap.docs.map((d) => [d.id, String((d.data() as Partial<FinProjectDoc>).code ?? "")]));
+  const txs = txSnap.docs.map((d) => ({ ...(d.data() as FinTransaction), id: d.id }));
+
+  const plan = planLedgerMonth(month, costRows(days, allocs), txs, {
+    projectCode: (id) => codes.get(id) || undefined,
+    groups: settings.ledgerGroups,
+  });
+  if (!remove && plan.blocked) throw new ApiCostInputError(plan.blocked);
+  const fresh = remove ? [] : ledgerRows(plan);
+  const old = txs.filter((t) => t.apiCostAlloc === month);
+
+  const col = db.collection(NEANDER_COL.finTransactions);
+  const now = Date.now();
+  const added: string[] = [];
+  const batch = db.batch();
+  old.forEach((t) => batch.delete(col.doc(t.id)));
+  fresh.forEach((r) => {
+    const ref = col.doc();
+    added.push(ref.id);
+    batch.set(ref, clean({ ...r, createdAt: now, updatedAt: now, updatedBy: by }));
+  });
+  await batch.commit();
+  await writeLog(db, by, "api-cost", [
+    ...old.map((t) => ({ txId: t.id, kind: "delete" as const })),
+    ...added.map((id) => ({ txId: id, kind: "add" as const })),
+  ]);
+
+  if (remove) await settingsRef(db).update({ [`ledger.${month}`]: FieldValue.delete() });
+  else
+    await settingsRef(db).set(
+      { ledger: { [month]: { at: now, by, pool: plan.pool, usd: Math.round(plan.usd * 100) / 100, rows: fresh.length } } },
+      { merge: true },
+    );
+  return { plan, written: fresh.length, removed: old.length };
 }

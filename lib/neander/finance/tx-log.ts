@@ -77,6 +77,7 @@ export const VIA_LABEL: Record<string, string> = {
   mail: "결제 알림 메일 대조",
   import: "엑셀 임포트",
   "expense-claim": "개인경비·대납",
+  "api-cost": "API 비용 · 장부 나누기",
 };
 
 export const isVia = (v: unknown): v is string => typeof v === "string" && /^[a-z-]{1,24}$/.test(v);

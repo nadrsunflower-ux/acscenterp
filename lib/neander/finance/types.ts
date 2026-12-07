@@ -156,6 +156,11 @@ export interface FinTransaction {
   /** 나누기 전의 금액 (통장 · 카드에 찍힌 그 숫자) */
   splitTotal?: number;
   /**
+   * API 비용 화면이 만든 「오픈라우터 사용량 배분 대체」 짝 줄이면 그달 `YYYY-MM`
+   * (finance/api-cost-ledger.ts). 다시 넣을 때 이 표시로 지우고 새로 만든다.
+   */
+  apiCostAlloc?: string;
+  /**
    * 환급 매칭 라벨 (`RF-2607-01`). 엑셀에서는 원거래와 환급 거래가
    * 이 값을 **공유**한다. 1:1 FK 가 아니라 그룹 라벨이므로 그대로 보존한다.
    */

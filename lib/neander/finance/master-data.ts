@@ -319,6 +319,8 @@ export const FIN_ACCOUNTS: FinAccountMaster[] = [
   { lookupKey: "지출|제품개발운영비|RND|제품개선비", txType: "지출", major: "제품개발운영비", mid: "RND", minor: "제품개선비", example: "리뉴얼 시료·재테스트", code: "RD-005", vat: "공제", asset: "비자산", pay: "법인카드", branch: "HQ" },
   { lookupKey: "지출|제품개발운영비|RND|시제품제작비", txType: "지출", major: "제품개발운영비", mid: "RND", minor: "시제품제작비", example: "신제품 샘플 배치", code: "RD-006", vat: "공제", asset: "비자산", pay: "미지정", branch: "HQ" },
   { lookupKey: "지출|제품개발운영비|RND|제작도면비", txType: "지출", major: "제품개발운영비", mid: "RND", minor: "제작도면비", example: "CAD/금형 도면 제작", code: "RD-007", vat: "공제", asset: "비자산", pay: "미지정", branch: "HQ" },
+  // 2026-12-07 사용자 결정 — 오픈라우터 AI STUDIO R&D 키 사용분 (API 비용 → 장부 나누기 · api-cost-ledger.ts)
+  { lookupKey: "지출|제품개발운영비|RND|AI생성비", txType: "지출", major: "제품개발운영비", mid: "RND", minor: "AI생성비", example: "AI STUDIO R&D 영상·이미지 생성 (오픈라우터)", code: "RD-014", vat: "공제", asset: "비자산", pay: "법인카드", branch: "HQ" },
   { lookupKey: "지출|제품개발운영비|공통원자재|향료구입비", txType: "지출", major: "제품개발운영비", mid: "공통원자재", minor: "향료구입비", example: "시트러스/플로럴 향료 구매", code: "RD-008", vat: "공제", asset: "비자산", pay: "법인카드", branch: "HQ" },
   { lookupKey: "지출|제품개발운영비|공통원자재|패키지제작비", txType: "지출", major: "제품개발운영비", mid: "공통원자재", minor: "패키지제작비", example: "박스/라벨 대량 제작", code: "RD-009", vat: "공제", asset: "비자산", pay: "미지정", branch: "HQ" },
   { lookupKey: "지출|제품개발운영비|공통원자재|시향지제작비", txType: "지출", major: "제품개발운영비", mid: "공통원자재", minor: "시향지제작비", example: "인쇄 시향 카드 제작", code: "RD-010", vat: "공제", asset: "비자산", pay: "미지정", branch: "HQ" },

@@ -66,6 +66,7 @@ import {
   isManualApiLine,
   keyDay,
   krwOf,
+  kstDate,
   lastUses,
   modelsLine,
   parseTargetKey,
@@ -84,6 +85,7 @@ import {
   type ApiKeyAlloc,
   type ApiKeyDay,
   type ApiKeySum,
+  type ApiLedgerRecord,
   type ApiLastUse,
   type ApiTarget,
   type ApiTargetSum,
@@ -96,11 +98,30 @@ import {
   setApiKeyDefault,
   setApiKeyRange,
   setApiKeySpans,
+  setApiLedgerGroup,
+  applyApiLedger,
+  removeApiLedger,
   syncApiCosts,
   type ApiCostResponse,
 } from "@/lib/neander/finance/api-cost-client";
 import type { ApiCostView, ApiKeyMeta } from "@/lib/neander/finance/server/api-cost";
 import type { FinProjectDoc } from "@/lib/neander/finance/project";
+import type { FinTransaction } from "@/lib/neander/finance/types";
+import {
+  API_LEDGER_GROUP_LABEL,
+  API_LEDGER_GROUPS,
+  API_LEDGER_VENDOR,
+  DEFAULT_LEDGER_GROUP,
+  isLedgerGroup,
+  isOpenRouterCharge,
+  ledgerClassLabel,
+  ledgerClassOf,
+  ledgerRowsMatch,
+  monthOfDate,
+  planLedgerMonth,
+  type LedgerClassContext,
+  type LedgerPlan,
+} from "@/lib/neander/finance/api-cost-ledger";
 import { OWNER_GROUP_LABEL } from "@/lib/neander/shorts/ai-usage";
 
 const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -129,6 +150,9 @@ const usdWon = (usd: number, rate: number) => {
   return krw ? `${usdText(usd)} (${krw})` : usdText(usd);
 };
 const errText = (e: unknown) => (e instanceof Error ? e.message : "알 수 없는 오류");
+/** 장부 나누기 표에 보이는 첫 달 — 장부의 오픈라우터 결제가 이때부터 있다 */
+const LEDGER_FROM = "2026-06-01";
+const kstDateOf = (ms: number) => kstDate(ms);
 
 // ---- 붙일 곳 고르기 ---------------------------------------------------
 
@@ -814,6 +838,198 @@ function PushDialog({
   );
 }
 
+// ---- 장부 나누기 ------------------------------------------------------
+//  오픈라우터 카드 결제는 자동분류가 전부 SMOAT 운영비에 넣는다. 달마다 키별 사용 비율로
+//  「OpenRouter 사용량 배분 대체」 짝 줄을 넣어 R&D · AI STUDIO · B2B 행사 · SMOAT … 계정으로 옮긴다
+//  (lib/neander/finance/api-cost-ledger.ts). 카드 결제 줄은 그대로 둔다.
+
+type LedgerState = "done" | "stale" | "none" | "open" | "blocked";
+const LEDGER_STATE: Record<LedgerState, { label: string; tone: "success" | "warning" | "neutral" | "danger" }> = {
+  done: { label: "장부에 넣음", tone: "success" },
+  stale: { label: "바뀜 · 다시 넣기", tone: "warning" },
+  none: { label: "안 넣음", tone: "neutral" },
+  open: { label: "이번 달 · 진행 중", tone: "neutral" },
+  blocked: { label: "나눌 것 없음", tone: "neutral" },
+};
+
+function LedgerCard({
+  allRows,
+  transactions,
+  ctx,
+  records,
+  thisMonth,
+  onApply,
+  onRemove,
+}: {
+  allRows: ApiCostRow[];
+  transactions: FinTransaction[];
+  ctx: LedgerClassContext;
+  records: Record<string, ApiLedgerRecord>;
+  thisMonth: string;
+  onApply: (month: string) => Promise<void>;
+  onRemove: (month: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const months = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of allRows) if (r.date >= LEDGER_FROM) set.add(monthOfDate(r.date));
+    for (const t of transactions) if (t.date >= LEDGER_FROM && (isOpenRouterCharge(t) || t.apiCostAlloc)) set.add(monthOfDate(t.date));
+    return [...set].sort((a, b) => b.localeCompare(a));
+  }, [allRows, transactions]);
+
+  const list = useMemo(
+    () =>
+      months.map((month) => {
+        const plan = planLedgerMonth(month, allRows, transactions, ctx);
+        const existing = transactions.filter((t) => t.apiCostAlloc === month);
+        const state: LedgerState =
+          month >= thisMonth
+            ? "open"
+            : existing.length > 0
+              ? ledgerRowsMatch(plan, existing)
+                ? "done"
+                : "stale"
+              : plan.blocked
+                ? "blocked"
+                : "none";
+        const moved = plan.shares.reduce((n, s) => n + (s.delta > 0 ? s.delta : 0), 0);
+        return { month, plan, existing, state, moved };
+      }),
+    [months, allRows, transactions, ctx, thisMonth],
+  );
+
+  const run = async (month: string, fn: (m: string) => Promise<void>) => {
+    setBusy(month);
+    try {
+      await fn(month);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card>
+      <SectionHeader
+        size="lg"
+        title="장부 나누기"
+        hint="오픈라우터 카드 결제는 장부에서 모두 SMOAT 운영비로 들어옵니다. 달마다 키별 사용 비율로 R&D · AI STUDIO · B2B 행사 · SMOAT 계정에 나눈 줄을 넣습니다. 카드 결제 줄은 그대로 둡니다."
+      />
+      {list.length === 0 ? (
+        <EmptyState compact icon={Cpu} title="나눌 달이 없습니다" />
+      ) : (
+        <TableScroll>
+          <Table size="sm" minWidth={960}>
+            <thead>
+              <tr>
+                <Th className="w-8" />
+                <Th>달</Th>
+                <Th align="right">장부 오픈라우터 결제</Th>
+                <Th align="right">그달 사용</Th>
+                <Th align="right">안 정한 사용</Th>
+                <Th align="right">옮길 돈</Th>
+                <Th>상태</Th>
+                <Th className="w-[220px]" />
+              </tr>
+            </thead>
+            <tbody>
+              {list.map(({ month, plan, existing, state, moved }) => {
+                const expanded = open === month;
+                const rec = records[month];
+                return (
+                  <Fragment key={month}>
+                    <Tr onClick={() => setOpen(expanded ? null : month)} className="cursor-pointer">
+                      <Td>{expanded ? <ChevronDown className="size-4 text-nd-fg-3" /> : <ChevronRight className="size-4 text-nd-fg-3" />}</Td>
+                      <Td className="font-medium">{`${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`}</Td>
+                      <Td num>
+                        {won(plan.pool)}
+                        <span className="ml-1.5 text-nd-fg-3">{plan.charges}건</span>
+                      </Td>
+                      <Td num>
+                        <Usd usd={plan.usd} />
+                      </Td>
+                      <Td num className={plan.unassignedUsd > 0.005 ? "text-nd-warning-text" : "text-nd-fg-3"}>
+                        {usdText(plan.unassignedUsd)}
+                      </Td>
+                      <Td num>{plan.blocked ? "—" : won(moved)}</Td>
+                      <Td>
+                        <Badge tone={LEDGER_STATE[state].tone}>{LEDGER_STATE[state].label}</Badge>
+                        {rec && state !== "none" && <span className="ml-2 text-nd-table text-nd-fg-3">{shortDate(kstDateOf(rec.at))}</span>}
+                      </Td>
+                      <Td onClick={(e: MouseEvent) => e.stopPropagation()}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {state === "none" || state === "stale" ? (
+                            <Button size="sm" variant={state === "stale" ? "soft" : "secondary"} loading={busy === month} onClick={() => run(month, onApply)}>
+                              {state === "stale" ? "다시 넣기" : "장부에 넣기"}
+                            </Button>
+                          ) : null}
+                          {existing.length > 0 && (
+                            <Button size="sm" variant="ghost" disabled={busy === month} onClick={() => run(month, onRemove)}>
+                              빼기
+                            </Button>
+                          )}
+                        </div>
+                      </Td>
+                    </Tr>
+                    {expanded && (
+                      <tr>
+                        <td colSpan={8} className="bg-nd-sunken px-4 py-3">
+                          <LedgerPlanTable plan={plan} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </Table>
+        </TableScroll>
+      )}
+      <TableNote>
+        결제 합계를 금액이 아니라 그달 사용 <b>비율</b>로 나눕니다 — 충전한 때와 쓴 때가 달라 달마다 결제 합과 사용액이 꼭 같지는 않습니다. 붙일 곳을 안 정한 사용분은 결제가 있던 계정에 남습니다. 짝 줄은 그달 말일 · 거래처 「{API_LEDGER_VENDOR}」 로 들어가고 합은 0입니다. 카드 명세서가 늦게 들어오거나 붙일 곳을 바꾸면 「바뀜」 으로 보이니 다시 넣으세요.
+        재무 프로젝트는 위 표의 「장부 묶음」 에서 R&D · AI STUDIO · B2B 행사 중 하나를 고릅니다.
+      </TableNote>
+    </Card>
+  );
+}
+
+function LedgerPlanTable({ plan }: { plan: LedgerPlan }) {
+  if (plan.blocked) return <p className="text-nd-table text-nd-fg-2">{plan.blocked}</p>;
+  return (
+    <Table size="sm">
+      <thead>
+        <tr>
+          <Th>장부 칸 (계정 · 사업구분 · 코드)</Th>
+          <Th align="right">사용</Th>
+          <Th align="right">비율</Th>
+          <Th align="right">가져야 할 몫</Th>
+          <Th align="right">카드 결제가 있는 곳</Th>
+          <Th align="right">짝 줄 (옮기는 돈)</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {plan.shares.map((s) => (
+          <Tr key={s.key}>
+            <Td>{ledgerClassLabel(s.cls)}</Td>
+            <Td num>{s.usd > 0 ? <Usd usd={s.usd} /> : "—"}</Td>
+            <Td num muted>
+              {plan.usd > 0 && s.usd > 0 ? `${((s.usd / plan.usd) * 100).toFixed(1)}%` : "—"}
+            </Td>
+            <Td num>{won(s.want)}</Td>
+            <Td num muted>
+              {won(s.held)}
+            </Td>
+            <Td num className={s.delta > 0 ? "text-nd-danger-text" : s.delta < 0 ? "text-nd-success-text" : "text-nd-fg-3"}>
+              {s.delta === 0 ? "—" : `${s.delta > 0 ? "" : "-"}${Math.abs(s.delta).toLocaleString("ko-KR")}원`}
+            </Td>
+          </Tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
 // ---- 화면 ------------------------------------------------------------
 
 const Kpi = ({ children }: { children: ReactNode }) => <span className="nd-num">{children}</span>;
@@ -934,6 +1150,41 @@ export default function ApiCostsPage() {
     const unassigned = rows.reduce((n, r) => n + (r.target ? 0 : r.usd), 0);
     return { usd, unassigned, assigned: usd - unassigned };
   }, [rows]);
+
+  // 장부 나누기 — 붙일 곳 → 장부 칸 (재무 프로젝트는 코드 · 묶음으로)
+  const ledgerCtx = useMemo<LedgerClassContext>(() => {
+    const codes = new Map(projects.map((p) => [p.id, p.code]));
+    return { projectCode: (id) => codes.get(id) || undefined, groups: view?.settings.ledgerGroups ?? {} };
+  }, [projects, view]);
+
+  const onLedgerGroup = async (projectId: string, group: string) => {
+    if (!isLedgerGroup(group)) return;
+    try {
+      const settings = await setApiLedgerGroup(projectId, group);
+      setResp((prev) => (prev?.configured ? { ...prev, view: { ...prev.view, settings } } : prev));
+      toast.success(`장부 묶음을 「${API_LEDGER_GROUP_LABEL[group]}」 로 정했습니다. 넣어 둔 달은 「바뀜」 으로 보이면 다시 넣으세요.`);
+    } catch (e) {
+      toast.error(errText(e));
+    }
+  };
+  const onLedgerApply = async (month: string) => {
+    try {
+      const r = await applyApiLedger(month);
+      toast.success(`${Number(month.slice(5, 7))}월 — 장부에 나눈 줄 ${r.written}개를 넣었습니다${r.removed ? ` (예전 줄 ${r.removed}개는 지움)` : ""}.`);
+      await Promise.all([refresh(), load()]);
+    } catch (e) {
+      toast.error(errText(e));
+    }
+  };
+  const onLedgerRemove = async (month: string) => {
+    try {
+      const r = await removeApiLedger(month);
+      toast.success(`${Number(month.slice(5, 7))}월 — 나눈 줄 ${r.removed}개를 장부에서 뺐습니다.`);
+      await Promise.all([refresh(), load()]);
+    } catch (e) {
+      toast.error(errText(e));
+    }
+  };
 
   const patchAlloc = useCallback((a: ApiKeyAlloc) => {
     setResp((prev) => (prev?.configured ? { ...prev, view: { ...prev.view, allocs: { ...prev.view.allocs, [a.hash]: a } } } : prev));
@@ -1098,6 +1349,7 @@ export default function ApiCostsPage() {
                       <Th align="right">이 기간</Th>
                       <Th align="right">원화 (어림)</Th>
                       <Th>어떤 키</Th>
+                      <Th className="w-[230px]">장부 묶음</Th>
                       <Th className="w-[210px]">프로젝트 원가</Th>
                     </tr>
                   </thead>
@@ -1130,6 +1382,30 @@ export default function ApiCostsPage() {
                             {t.keys.length > 3 ? ` 외 ${t.keys.length - 3}` : ""}
                           </Td>
                           <Td>
+                            {t.target?.kind === "fin" ? (
+                              <Select
+                                size="sm"
+                                aria-label="장부 묶음"
+                                className="w-full"
+                                value={view.settings.ledgerGroups[t.target.id] ?? DEFAULT_LEDGER_GROUP}
+                                onChange={(e) => t.target && void onLedgerGroup(t.target.id, e.target.value)}
+                              >
+                                {API_LEDGER_GROUPS.map((g) => (
+                                  <option key={g} value={g}>
+                                    {API_LEDGER_GROUP_LABEL[g]}
+                                  </option>
+                                ))}
+                              </Select>
+                            ) : (
+                              <span className="text-nd-table text-nd-fg-3">
+                                {(() => {
+                                  const c = ledgerClassOf(t.target, ledgerCtx);
+                                  return c ? ledgerClassLabel(c) : "옮기지 않음";
+                                })()}
+                              </span>
+                            )}
+                          </Td>
+                          <Td>
                             {t.target?.kind === "fin" && exists ? (
                               <div className="flex flex-wrap items-center gap-2">
                                 {pushed && !stale ? (
@@ -1152,6 +1428,16 @@ export default function ApiCostsPage() {
               </TableScroll>
             )}
           </Card>
+
+          <LedgerCard
+            allRows={allRows}
+            transactions={transactions}
+            ctx={ledgerCtx}
+            records={view.settings.ledger}
+            thisMonth={kstDate(view.at).slice(0, 7)}
+            onApply={onLedgerApply}
+            onRemove={onLedgerRemove}
+          />
         </div>
 
         {pushProject && (

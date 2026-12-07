@@ -340,6 +340,19 @@ export interface ApiCostSettings {
   krwPerUsd: number;
   /** 재무 프로젝트 id → 마지막으로 원가로 보낸 것 */
   pushed: Record<string, ApiPushRecord>;
+  /** 재무 프로젝트 id → 장부 나누기 묶음 (rnd · studio · b2b — api-cost-ledger.ts) */
+  ledgerGroups: Record<string, "rnd" | "studio" | "b2b">;
+  /** 달 `YYYY-MM` → 마지막으로 장부에 짝 줄을 넣은 것 */
+  ledger: Record<string, ApiLedgerRecord>;
+}
+
+export interface ApiLedgerRecord {
+  at: number;
+  by?: string;
+  /** 그때의 오픈라우터 결제 합계 (원) · 사용액 · 넣은 줄 수 */
+  pool: number;
+  usd: number;
+  rows: number;
 }
 
 /** 2026-10 하순 $50 충전이 71,347~71,994원 → 크레딧 $1 ≈ 1,430원 (안산 축제 원가 줄과 같은 값) */
@@ -350,6 +363,12 @@ export function sanitizeSettings(raw: unknown): ApiCostSettings {
   return {
     krwPerUsd: cleanRate(r.krwPerUsd) ?? DEFAULT_KRW_PER_USD,
     pushed: r.pushed && typeof r.pushed === "object" ? r.pushed : {},
+    ledgerGroups: Object.fromEntries(
+      Object.entries(r.ledgerGroups && typeof r.ledgerGroups === "object" ? r.ledgerGroups : {}).filter(
+        ([, g]) => g === "rnd" || g === "studio" || g === "b2b",
+      ),
+    ),
+    ledger: r.ledger && typeof r.ledger === "object" ? r.ledger : {},
   };
 }
 

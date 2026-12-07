@@ -9,6 +9,7 @@
 import { getNeanderAuth } from "@/lib/neander/firebase";
 import type { ApiCostView } from "./server/api-cost";
 import type { ApiCostSettings, ApiKeyAlloc, ApiTarget } from "./api-cost";
+import type { ApiLedgerGroup, LedgerPlan } from "./api-cost-ledger";
 
 const URL_ = "/api/neander/finance/api-costs";
 
@@ -61,3 +62,10 @@ export const pushApiCostToProject = (projectId: string, removeLineIds: string[])
   post<{ usd: number; krw: number; rate: number; removed: number; through: string }>("project.push", { projectId, removeLineIds });
 
 export const syncApiCosts = (back: number, force = false) => post<{ dates: string[]; through: string }>("sync", { back, force });
+
+export const setApiLedgerGroup = (projectId: string, group: ApiLedgerGroup) =>
+  post<{ settings: ApiCostSettings }>("ledger.group", { projectId, group }).then((r) => r.settings);
+
+type LedgerResp = { plan: LedgerPlan; written: number; removed: number };
+export const applyApiLedger = (month: string) => post<LedgerResp>("ledger.apply", { month });
+export const removeApiLedger = (month: string) => post<LedgerResp>("ledger.remove", { month });

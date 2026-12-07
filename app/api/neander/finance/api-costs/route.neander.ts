@@ -4,11 +4,13 @@ import { requireErpUser, accessErrorResponse } from "@/lib/neander/server/auth";
 import { managementKey } from "@/lib/neander/shorts/server/ai-usage";
 import {
   apiCostView,
+  applyLedgerMonth,
   deleteKeyRange,
   pushProjectCost,
   saveApiSettings,
   setKeyDefault,
   setKeyRange,
+  setLedgerGroup,
   syncApiDays,
   ApiCostInputError,
   MAX_SYNC_DAYS,
@@ -26,6 +28,9 @@ import {
 //    settings       { krwPerUsd }
 //    project.push   { projectId, removeLineIds? }                  — 재무 프로젝트 원가로 보내기
 //    sync           { back?, force? }                              — 오픈라우터에서 다시 받기
+//    ledger.group   { projectId, group }                           — 재무 프로젝트의 장부 묶음 (R&D · AI STUDIO · B2B 행사)
+//    ledger.apply   { month }                                      — 그달 오픈라우터 결제를 사용 비율로 나눈 짝 줄을 장부에
+//    ledger.remove  { month }                                      — 그달 짝 줄 지우기
 //  권한은 재무와 같다. 새 컬렉션은 보안 규칙에 없어 서버로만 읽고 쓴다.
 // ============================================================
 
@@ -47,6 +52,8 @@ type Body = {
   removeLineIds?: unknown;
   back?: unknown;
   force?: unknown;
+  group?: unknown;
+  month?: unknown;
 };
 export const maxDuration = 300;
 
@@ -88,6 +95,12 @@ export async function POST(req: Request) {
           return NextResponse.json({ ok: true, settings: await saveApiSettings(db, user.email, body) });
         case "project.push":
           return NextResponse.json({ ok: true, ...(await pushProjectCost(db, user.email, body)) });
+        case "ledger.group":
+          return NextResponse.json({ ok: true, settings: await setLedgerGroup(db, user.email, body) });
+        case "ledger.apply":
+          return NextResponse.json({ ok: true, ...(await applyLedgerMonth(db, user.email, { month: body.month })) });
+        case "ledger.remove":
+          return NextResponse.json({ ok: true, ...(await applyLedgerMonth(db, user.email, { month: body.month, remove: true })) });
         case "sync": {
           if (!managementKey()) return bad("OPENROUTER_MANAGEMENT_KEY 가 설정되지 않았습니다.");
           const back = typeof body.back === "number" ? Math.min(MAX_SYNC_DAYS, body.back) : 3;
