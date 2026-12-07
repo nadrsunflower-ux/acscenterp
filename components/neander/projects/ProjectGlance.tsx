@@ -75,6 +75,87 @@ export function ProjectFacts({ project, className }: { project: FactsProject; cl
   );
 }
 
+export interface MoneyTileItem {
+  k: string;
+  v: number;
+  s?: React.ReactNode;
+  /** 숫자 색 — text-nd-income-text 같은 글자색 클래스 */
+  tone?: string;
+  /** 숫자 옆 작은 배지 (이익 · 손실) */
+  tag?: React.ReactNode;
+  onClick?: () => void;
+}
+
+/** 큰 돈 칸 줄 — 「한눈에」 머리 네 칸과 다른 탭(개요 · 수입)이 함께 쓴다. 누르면 onClick */
+export function MoneyTiles({ tiles, className }: { tiles: MoneyTileItem[]; className?: string }) {
+  const cols = tiles.length >= 4 ? "xl:grid-cols-4" : tiles.length === 3 ? "xl:grid-cols-3" : "";
+  return (
+    <div className={cn("grid gap-4 sm:grid-cols-2", cols, className)}>
+      {tiles.map((t) => {
+        const body = (
+          <>
+            <div className="flex items-center gap-2 text-[17px] font-bold text-nd-fg-2">
+              {t.k}
+              {t.tag}
+            </div>
+            <div className={cn("nd-num mt-1 text-[32px] font-extrabold leading-tight", t.tone ?? "text-nd-fg")}>
+              {won(t.v)}
+              <span className="text-[19px]">원</span>
+            </div>
+            {t.s && <div className="mt-1 text-[15px] text-nd-fg-3">{t.s}</div>}
+          </>
+        );
+        const cls = "rounded-nd-lg bg-nd-content px-6 py-5 text-left shadow-nd-card";
+        return t.onClick ? (
+          <button key={t.k} type="button" onClick={t.onClick} className={cn(cls, "hover:shadow-nd-glass")}>
+            {body}
+          </button>
+        ) : (
+          <div key={t.k} className={cls}>
+            {body}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 큰 구역 카드 — 「한눈에」와 같은 여백 · 22px 제목. hint 는 제목 아래 한 줄, action 은 오른쪽 */
+export function Panel({
+  title,
+  hint,
+  action,
+  className,
+  flush = false,
+  children,
+  ...rest
+}: {
+  title?: React.ReactNode;
+  hint?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+  /** 표처럼 카드 끝까지 닿아야 하는 내용 — 제목만 여백 안에 두고 본문은 여백 없이 */
+  flush?: boolean;
+  children?: React.ReactNode;
+  "aria-label"?: string;
+}) {
+  const head = (title || action) && (
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2", flush ? "px-7 pb-4 pt-6" : "mb-4")}>
+      <div className="min-w-0">
+        {title && <h2 className="text-[22px] font-extrabold leading-snug text-nd-fg">{title}</h2>}
+        {hint && <p className="mt-1 text-[15px] text-nd-fg-3">{hint}</p>}
+      </div>
+      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+    </div>
+  );
+  return (
+    <Card as="section" padding="none" className={cn(flush ? "overflow-hidden" : "px-7 py-6", className)} {...rest}>
+      {head}
+      {children}
+    </Card>
+  );
+}
+
 export interface ProjectGlanceProps {
   id: string;
   summary: ProjectSummary;
@@ -115,18 +196,7 @@ export function ProjectGlance({ id, summary, equipment, range, conflicts, todos,
 
   return (
     <>
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {tiles.map((t) => (
-          <button key={t.k} type="button" onClick={() => t.tab && goTab(t.tab)} className="rounded-nd-lg bg-nd-content px-6 py-5 text-left shadow-nd-card hover:shadow-nd-glass">
-            <div className="text-[17px] font-bold text-nd-fg-2">{t.k}</div>
-            <div className={cn("nd-num mt-1 text-[32px] font-extrabold leading-tight", t.tone)}>
-              {won(t.v)}
-              <span className="text-[19px]">원</span>
-            </div>
-            <div className="mt-1 text-[15px] text-nd-fg-3">{t.s}</div>
-          </button>
-        ))}
-      </div>
+      <MoneyTiles className="mb-5" tiles={tiles.map((t) => ({ ...t, onClick: () => goTab(t.tab) }))} />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card as="section" aria-label="남은 일" className="px-7 py-6">

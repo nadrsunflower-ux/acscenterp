@@ -517,3 +517,57 @@ html[data-pwa-card] [data-nd-main] {
 [data-nd-text="comfortable"] .text-\[12\.5px\] {
   font-size: 13px;
 }
+
+/* ============================================================
+   큰 글씨 범위 — data-nd-text="large" 안에서만 (2026-12-07)
+   ------------------------------------------------------------
+   프로젝트 상세(워크스페이스)의 탭들을 「한눈에」 탭의 큰 글씨에 맞춘다.
+   공용 부품을 하나하나 고치지 않고 글씨 토큰 · 컨트롤 높이를 이 범위에서만 올린다.
+   12px 꼬리 글씨 → 15 · 13 → 16 · 14 → 17 · 구역 제목 → 22 굵게. 입력칸 · 버튼 높이도 함께.
+   지출 시트(.ledger-sheet)는 열 너비 · 행 높이를 px 로 쥐고 배율 단추가 따로 있어 그대로 둔다.
+   창(Dialog)은 body 로 올라가 이 범위 밖이다.
+   ============================================================ */
+[data-nd-text="large"] {
+  --nd-ctl-sm: 36px;
+  --nd-ctl-md: 42px;
+  --nd-ctl-lg: 48px;
+}
+[data-nd-text="large"] .ledger-sheet {
+  --nd-ctl-sm: 28px;
+  --nd-ctl-md: 36px;
+  --nd-ctl-lg: 44px;
+}
+[data-nd-text="large"] :is(.text-nd-micro):not(.ledger-sheet *) {
+  font-size: 14px;
+}
+[data-nd-text="large"] :is(
+    .nd-field-label,
+    .nd-field-hint,
+    .nd-empty-desc,
+    .nd-kpi-label,
+    .nd-kpi-hint,
+    .text-nd-caption,
+    .text-\[10px\],
+    .text-\[11px\],
+    .text-\[12px\],
+    .text-\[12\.5px\]
+  ):not(.ledger-sheet *) {
+  font-size: 15px;
+}
+[data-nd-text="large"] :is(.text-nd-table, .text-\[13px\]):not(.ledger-sheet *) {
+  font-size: 16px;
+}
+[data-nd-text="large"] :is(.text-nd-body, .text-\[14px\]):not(.ledger-sheet *) {
+  font-size: 17px;
+}
+[data-nd-text="large"] :is(.nd-field-label, .nd-kpi-label) {
+  font-weight: 700;
+}
+[data-nd-text="large"] .nd-empty-desc {
+  max-width: 36rem;
+}
+[data-nd-text="large"] .text-nd-section {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.3;
+}

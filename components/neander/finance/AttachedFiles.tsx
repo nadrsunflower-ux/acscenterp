@@ -47,9 +47,11 @@ export function GrantFilesPanel({ grantId }: { grantId: string }) {
 }
 
 /** 프로젝트 자료 — 견적·계약서 밖의 파일(제안서 · 발주처 자료 등) */
-export function ProjectFilesPanel({ projectId }: { projectId: string }) {
+/** cardClassName — 카드 여백을 둘레 화면에 맞출 때 (프로젝트 워크스페이스는 px-7 py-6) */
+export function ProjectFilesPanel({ projectId, cardClassName }: { projectId: string; cardClassName?: string }) {
   return (
     <AttachedFilesPanel
+      cardClassName={cardClassName}
       ownerId={projectId}
       client={projectFileClient}
       copy={{
@@ -63,7 +65,7 @@ export function ProjectFilesPanel({ projectId }: { projectId: string }) {
   );
 }
 
-function AttachedFilesPanel({ ownerId, client, copy }: { ownerId: string; client: AttachedFileClient; copy: PanelCopy }) {
+function AttachedFilesPanel({ ownerId, client, copy, cardClassName }: { ownerId: string; client: AttachedFileClient; copy: PanelCopy; cardClassName?: string }) {
   const confirm = useConfirm();
   const toast = useToast();
   const picker = useRef<HTMLInputElement>(null);
@@ -212,7 +214,7 @@ function AttachedFilesPanel({ ownerId, client, copy }: { ownerId: string; client
       {error && <InlineNotice tone="danger"><span className="whitespace-pre-line">{error}</span></InlineNotice>}
       <Card
         padding="sm"
-        className={cn("transition-colors duration-nd-fast", dragOver && "ring-2 ring-nd-accent")}
+        className={cn("transition-colors duration-nd-fast", dragOver && "ring-2 ring-nd-accent", cardClassName)}
         onDragOver={(event) => { event.preventDefault(); if (!busy && !loading) setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(event) => {

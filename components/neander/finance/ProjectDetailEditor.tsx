@@ -118,7 +118,7 @@ import {
 import { useFinance } from "@/components/neander/finance/FinanceProvider";
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { ProjectClientButton } from "@/components/neander/clients/parts";
-import { ProjectFacts, ProjectGlance } from "@/components/neander/projects/ProjectGlance";
+import { MoneyTiles, Panel, ProjectFacts, ProjectGlance } from "@/components/neander/projects/ProjectGlance";
 import {
   deleteFinProject,
   saveFinProject,
@@ -226,6 +226,9 @@ const TAB_HASHES: Record<TabKey, string> = {
   ledger: "#ledger",
 };
 const TAB_KEYS = Object.keys(TAB_HASHES) as TabKey[];
+
+/** 큰 돈 칸 글씨 — 쉼표 · 음수는 "-" */
+const won = (n: number) => `${n < 0 ? "-" : ""}${Math.abs(Math.round(n)).toLocaleString("ko-KR")}`;
 
 /** 인건비 줄 — 좁은 화면에서는 칸이 두 줄로 접혀 사람끼리 섞여 보이므로 줄 사이에 선을 긋는다 */
 const MOBILE_ROW_RULE = "border-t border-nd-line pt-3 first:border-t-0 first:pt-0 sm:border-t-0 sm:pt-0";
@@ -876,6 +879,10 @@ export function ProjectDetailEditor({
   const ledgerNet = summary.ledger.expense - summary.ledger.refund;
   const gap = summary.actual - ledgerNet;
   const isLoss = summary.profitActual < 0;
+  /** 카드 안 표 · 글의 옆 여백 — 워크스페이스는 구역 제목(Panel)의 28px 에 맞춘다 */
+  const padL = glance ? "pl-7" : "pl-5";
+  const padR = glance ? "pr-7" : "pr-5";
+  const padX = glance ? "px-7" : "px-5";
   const period =
     form.startDate || form.endDate
       ? `${form.startDate ?? "?"}${form.endDate && form.endDate !== form.startDate ? ` ~ ${form.endDate}` : ""}`
@@ -996,7 +1003,7 @@ export function ProjectDetailEditor({
             {equipConflicts.length > 0 && (
               <button
                 type="button"
-                onClick={() => goTab("overview")}
+                onClick={() => goTab(glance ? "glance" : "overview")}
                 className="inline-flex items-center gap-1 rounded-nd-sm bg-nd-danger-soft px-1.5 py-0.5 text-nd-caption font-semibold text-nd-danger-text"
                 title={equipConflicts.map((c) => `${mdRange(c.from, c.to)} ${EQUIPMENT_LABEL[c.kind]} ${c.need}대 필요 · 보유 ${c.owned}대`).join("\n")}
               >
@@ -1093,7 +1100,10 @@ export function ProjectDetailEditor({
 
       {glance && <ProjectFacts className="mb-5" project={{ ...form, clientId: saved.clientId }} />}
 
-      <Tabs className="mb-4" ariaLabel="프로젝트 상세" value={tab} onChange={goTab} items={tabs} />
+      {/* 워크스페이스는 탭 줄과 「한눈에」 밖의 탭을 큰 글씨 범위에 둔다 (neander.css data-nd-text="large") */}
+      <div data-nd-text={glance ? "large" : undefined} className="contents">
+        <Tabs className={glance ? "mb-5" : "mb-4"} ariaLabel="프로젝트 상세" value={tab} onChange={goTab} items={tabs} />
+      </div>
 
       {/* ================= 한눈에 (프로젝트 워크스페이스) ================= */}
       {tab === "glance" && glance && (
@@ -1113,9 +1123,62 @@ export function ProjectDetailEditor({
         />
       )}
 
+      <div data-nd-text={glance ? "large" : undefined} className="contents">
       {/* ================= 개요 ================= */}
       {tab === "overview" && (
         <>
+          {glance ? (
+            <MoneyTiles
+              className="mb-2"
+              tiles={[
+                {
+                  k: "수입 (공급가액)",
+                  v: summary.revenue,
+                  tone: "text-nd-income-text",
+                  s: summary.revenueVat > 0 ? `부가세 ${won(summary.revenueVat)}원 별도` : summary.deduction > 0 ? `매출 차감 ${won(summary.deduction)}원 반영` : "면세 — 부가세 없음",
+                  onClick: () => goTab("revenue"),
+                },
+                {
+                  k: "원가",
+                  v: summary.actual,
+                  tone: summary.actual > 0 ? "text-nd-expense-text" : "text-nd-fg",
+                  s:
+                    summary.lineCount === 0
+                      ? "아직 지출 줄이 없습니다"
+                      : unfilled > 0
+                        ? `견적 ${won(summary.estimate)}원 · 실제 미입력 ${unfilled}줄은 견적으로`
+                        : `견적 ${won(summary.estimate)}원 · 모든 줄 실제 입력`,
+                  onClick: () => goTab("expense"),
+                },
+                {
+                  k: "이익",
+                  v: summary.profitActual,
+                  tone: isLoss ? "text-nd-expense-text" : "text-nd-income-text",
+                  tag: (
+                    <Badge tone={isLoss ? "danger" : "success"} size="sm">
+                      {isLoss ? "손실" : "이익"}
+                    </Badge>
+                  ),
+                  s: `이익률 ${formatMargin(summary.marginActual)} · 견적으로는 ${won(summary.profitEstimate)}원`,
+                  onClick: () => goTab("expense"),
+                },
+                {
+                  k: "미수금",
+                  v: summary.unpaid,
+                  tone: summary.overdue > 0 ? "text-nd-danger-text" : summary.unpaid > 0 ? "text-nd-warning-text" : "text-nd-success-text",
+                  s:
+                    summary.overdue > 0
+                      ? `연체 ${summary.overdueCount}건 · ${won(summary.overdue)}원`
+                      : summary.deductionPending > 0
+                        ? `돌려줄 돈 ${won(summary.deductionPending)}원 남음`
+                        : summary.unpaid === 0
+                          ? "다 받았습니다"
+                          : `받은 돈 ${won(summary.received)}원`,
+                  onClick: () => goTab("revenue"),
+                },
+              ]}
+            />
+          ) : (
           <KpiStrip columns={6} className="mb-2">
             <StatTile
               label="수입 (공급가액)"
@@ -1164,14 +1227,14 @@ export function ProjectDetailEditor({
               }
             />
           </KpiStrip>
+          )}
           <TableNote className="mb-5">
             이익 = 공급가액 − 원가. 원가는 실제로 지불한 금액(대개 부가세 포함)이라, 매입세액을 공제받으면 실제 부담은 이보다 적습니다.
           </TableNote>
 
           {/* ---- 기본 정보 ---- */}
-          <Card padding="sm" className="mb-5">
-            <SectionHeader title="기본 정보" hint="원장·문서와 이어지는 값" />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          <Sec big={glance} title="기본 정보" hint="원장·문서와 이어지는 값" className="mb-5" aria-label="기본 정보">
+            <div className={cn("grid sm:grid-cols-2 lg:grid-cols-4", glance ? "gap-x-5 gap-y-4" : "gap-3 xl:grid-cols-7")}>
               {/* 원장 거래가 이 글자로 이어져 있어 고치지 않는다 (finance/codes.ts) */}
               <Field label="코드" hint="원장 프로젝트코드">
                 <AutoCodeBox code={form.code} size="sm" tag="고정" />
@@ -1252,9 +1315,10 @@ export function ProjectDetailEditor({
                 placeholder="계약 조건, 부가세 기준, 정산 일정 …"
               />
             </div>
-          </Card>
+          </Sec>
 
-          {/* ---- 장비 배정 ---- */}
+          {/* ---- 장비 배정 — 워크스페이스는 「한눈에」 탭에 있어 여기 두지 않는다 ---- */}
+          {!glance && (
           <Card as="section" aria-label="장비 배정" padding="sm" className="mb-5">
             <SectionHeader
               title="장비 배정"
@@ -1272,8 +1336,20 @@ export function ProjectDetailEditor({
               <p className="mt-2 text-[14px] text-nd-success-text">겹쳐서 모자라는 날이 없습니다.</p>
             ) : null}
           </Card>
+          )}
 
-          {/* ---- 남은 일 · 다음엔 ---- */}
+          {/* ---- 남은 일 · 다음엔 — 워크스페이스는 남은 일이 「한눈에」에 있어 다음엔만 ---- */}
+          {glance ? (
+            <Panel title="다음엔" hint="이 건에서 배운 것 · 다음 견적에 넣을 것 — 결산 보고서 첫 장에 나옵니다" className="mb-5" aria-label="다음엔">
+              <Textarea
+                rows={4}
+                className="w-full"
+                value={form.lessons ?? ""}
+                onChange={(e) => setField("lessons", e.target.value || undefined)}
+                placeholder="견적에서 빠뜨린 것 · 다음 견적에 넣을 것 · 발주처와 미리 맞출 것 …"
+              />
+            </Panel>
+          ) : (
           <Card padding="sm" className="mb-5">
             <SectionHeader title="남은 일 · 다음엔" hint="보고서 첫 장에 나옵니다 — 중간 보고는 남은 일이, 결산은 다음엔이 앞에" />
             <div className="grid gap-5 lg:grid-cols-2">
@@ -1308,50 +1384,48 @@ export function ProjectDetailEditor({
               </div>
             </div>
           </Card>
+          )}
 
           {/* ---- 분류별 소계 ---- */}
           {groups.length > 0 && (
-            <Card padding="none" className="overflow-hidden">
-              <div className="px-5 pt-5">
-                <SectionHeader title="분류별 소계" hint="지출을 분류별로 묶은 소계" action={<TableNote>단위: 원</TableNote>} />
-              </div>
+            <Sec big={glance} flush title="분류별 소계" hint="지출을 분류별로 묶은 소계" action={<TableNote>단위: 원</TableNote>} aria-label="분류별 소계">
               <TableScroll>
-                <Table minWidth={560} className="max-w-3xl">
+                <Table minWidth={560} className={glance ? undefined : "max-w-3xl"}>
                   <thead>
                     <tr>
-                      <Th className="pl-5">분류</Th>
+                      <Th className={padL}>분류</Th>
                       <Th align="right">줄 수</Th>
                       <Th align="right">준비</Th>
                       <Th align="right">견적</Th>
                       <Th align="right">실제</Th>
-                      <Th align="right" className="pr-5">수입 대비</Th>
+                      <Th align="right" className={padR}>수입 대비</Th>
                     </tr>
                   </thead>
                   <tbody>
                     {groups.map((g) => (
                       <Tr key={g.category}>
-                        <Td className="pl-5 font-medium">{g.category}</Td>
+                        <Td className={cn("font-medium", padL)}>{g.category}</Td>
                         <Td num>{g.lines.length}</Td>
                         <Td num muted>{g.doneCount}/{g.lines.length}</Td>
                         <Td num><Money value={g.estimate} unit={false} muted /></Td>
                         <Td num><Money value={g.actual} unit={false} flow="expense" /></Td>
-                        <Td num muted className="pr-5">{summary.revenue > 0 ? `${((g.actual / summary.revenue) * 100).toFixed(1)}%` : "—"}</Td>
+                        <Td num muted className={padR}>{summary.revenue > 0 ? `${((g.actual / summary.revenue) * 100).toFixed(1)}%` : "—"}</Td>
                       </Tr>
                     ))}
                   </tbody>
                   <tfoot>
                     <TotalRow>
-                      <Td className="pl-5">총계</Td>
+                      <Td className={padL}>총계</Td>
                       <Td num>{summary.lineCount}</Td>
                       <Td num muted>{summary.doneCount}/{summary.lineCount}</Td>
                       <Td num><Money value={summary.estimate} unit={false} flow="expense" /></Td>
                       <Td num><Money value={summary.actual} unit={false} flow="expense" /></Td>
-                      <Td num muted className="pr-5">{summary.revenue > 0 ? `${((summary.actual / summary.revenue) * 100).toFixed(1)}%` : "—"}</Td>
+                      <Td num muted className={padR}>{summary.revenue > 0 ? `${((summary.actual / summary.revenue) * 100).toFixed(1)}%` : "—"}</Td>
                     </TotalRow>
                   </tfoot>
                 </Table>
               </TableScroll>
-            </Card>
+            </Sec>
           )}
         </>
       )}
@@ -1360,13 +1434,22 @@ export function ProjectDetailEditor({
       {tab === "expense" && (
         <div className="flex flex-col gap-5">
           <Card padding="none" className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-nd-line px-5 py-3">
+            <div className={cn("flex flex-wrap items-center justify-between gap-2 border-b border-nd-line", glance ? "px-7 pb-4 pt-6" : "px-5 py-3")}>
+              {glance ? (
+                <div className="min-w-0">
+                  <h2 className="text-[22px] font-extrabold leading-snug text-nd-fg">지출 · 준비물</h2>
+                  <p className="mt-1 text-[15px] text-nd-fg-3">
+                    {sheetLines.length}줄 · 준비 {sheetLines.filter((l) => l.done).length}/{sheetLines.length} · 물품·인쇄물·식대·운송 — 인건비는 아래 「인건비」 칸에
+                  </p>
+                </div>
+              ) : (
               <h2 className="text-nd-section text-nd-fg">
                 지출 · 준비물
                 <span className="ml-2 text-nd-caption font-normal text-nd-fg-3">
                   {sheetLines.length}줄 · 준비 {sheetLines.filter((l) => l.done).length}/{sheetLines.length} · 물품·인쇄물·식대·운송 — 인건비는 아래 「인건비」 칸에
                 </span>
               </h2>
+              )}
               <div className="flex items-center gap-2">
                 <span className="hidden text-nd-micro text-nd-fg-3 sm:inline">
                   엑셀처럼 씁니다 — 붙여넣기 · 방향키 이동 · 오른쪽 클릭으로 줄 넣기/지우기
@@ -1416,7 +1499,7 @@ export function ProjectDetailEditor({
               sheet={sheetLayout}
             />
 
-            <div className="flex flex-wrap items-center justify-end gap-6 border-t border-nd-line px-5 py-2.5 text-nd-caption">
+            <div className={cn("flex flex-wrap items-center justify-end gap-6 border-t border-nd-line text-nd-caption", glance ? "px-7 py-3.5" : "px-5 py-2.5")}>
               <span className="text-nd-fg-2">
                 견적 합계 <b className="ml-1 text-nd-body"><Money value={sheetEstimate} unit={false} flow="expense" /></b>
               </span>
@@ -1432,8 +1515,7 @@ export function ProjectDetailEditor({
               시트 줄과 같은 배열(lines)에 저장되고, 여기서는 그 줄만 따로 고친다.
               사내 인력은 급여를 하루로 나눈 추정이라 원가 밖에서 「인력 반영
               이익」 으로만 본다. */}
-          <Card padding="sm">
-            <SectionHeader title="인건비" hint="같은 사람을 외부 · 사내 두 곳에 적으면 두 번 빠집니다" />
+          <Sec big={glance} title="인건비" hint="같은 사람을 외부 · 사내 두 곳에 적으면 두 번 빠집니다" aria-label="인건비">
 
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h3 className="text-nd-body font-semibold text-nd-fg">
@@ -1578,19 +1660,38 @@ export function ProjectDetailEditor({
                 )}
               </div>
             )}
-          </Card>
+          </Sec>
         </div>
       )}
 
       {/* ================= 수입 · 입금 ================= */}
       {tab === "revenue" && (
         <div className="flex flex-col gap-5">
-          {/* ---- 계약금액 · 부가세 ---- */}
-          <Card>
-            <SectionHeader title="수입" hint="계약서에 적힌 금액이 부가세를 포함한 값인지 골라 주세요" />
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,24rem)_1fr] [&>*]:min-w-0">
-              <div>
-                <FormRow className="grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)]">
+          {/* ---- 계약금액 · 부가세 ----
+              워크스페이스는 세 값(공급가액 · 부가세 · 청구 총액)을 「한눈에」와 같은 큰 칸으로 위에 꺼내 둔다 */}
+          {glance && (
+            <MoneyTiles
+              tiles={[
+                { k: "공급가액", v: summary.revenue, tone: "text-nd-income-text", s: summary.deductionCount > 0 ? "매출 차감 뒤 · 이익 계산의 기준" : "이익 계산의 기준" },
+                { k: "부가세", v: summary.revenueVat, s: VAT_LABEL[form.vatMode ?? "excluded"] },
+                { k: "청구 총액", v: summary.grossTotal, s: "계약서에 찍히는 금액" },
+                ...(summary.deductionCount > 0
+                  ? [
+                      {
+                        k: "순 입금",
+                        v: summary.revenueTotal,
+                        tone: summary.deductionPending > 0 ? "text-nd-warning-text" : undefined,
+                        s: summary.deductionPending > 0 ? `돌려줄 돈 ${won(summary.deductionPending)}원 남음` : `청구 총액 − 매출 차감 ${won(summary.deduction)}원`,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
+          <Sec big={glance} padding="md" title={glance ? "계약금액" : "수입"} hint="계약서에 적힌 금액이 부가세를 포함한 값인지 골라 주세요" aria-label="계약금액">
+            <div className={cn("grid gap-5 [&>*]:min-w-0", !glance && "lg:grid-cols-[minmax(0,24rem)_1fr]")}>
+              <div className={glance ? "max-w-xl" : undefined}>
+                <FormRow className={glance ? "grid-cols-[minmax(0,1fr)_minmax(0,12rem)]" : "grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)]"}>
                   <Field label="계약금액">
                     <NumberInput
                       value={form.contractAmount || ""}
@@ -1622,6 +1723,7 @@ export function ProjectDetailEditor({
                   군데 두면 한쪽만 고쳐졌을 때 어느 쪽이 맞는지 알 수 없다. */}
               {/* 매출 차감이 있으면 「계약서 숫자」와 「남는 숫자」가 갈린다. 청구 총액은
                   계약서 그대로 두고, 공급가액·부가세는 차감을 뺀 값, 넷째 칸에 순 입금을 둔다. */}
+              {!glance && (
               <KpiStrip columns={summary.deductionCount > 0 ? 4 : 3} className="self-start">
                 <StatTile
                   label="공급가액"
@@ -1643,6 +1745,7 @@ export function ProjectDetailEditor({
                   />
                 )}
               </KpiStrip>
+              )}
             </div>
 
             {summary.overdue > 0 && (
@@ -1650,23 +1753,23 @@ export function ProjectDetailEditor({
                 받기로 한 날이 지난 회차 <b>{summary.overdueCount}건 · {summary.overdue.toLocaleString("ko-KR")}원</b>
               </InlineNotice>
             )}
-          </Card>
+          </Sec>
 
           {/* ---- 입금 일정 (선금·중도금·잔금) ---- */}
-          <Card padding="none" className="overflow-hidden">
-            <div className="px-5 pt-5">
-              <SectionHeader
-                title="입금 일정"
-                hint="통장에 찍히는 금액 그대로 적으세요 · 공급가액은 저절로 계산됩니다"
-                action={
-                  <Button variant="ghost" size="sm" icon={Plus} onClick={addInstallment}>
-                    회차 추가
-                  </Button>
-                }
-              />
-            </div>
+          <Sec
+            big={glance}
+            flush
+            aria-label="입금 일정"
+            title="입금 일정"
+            hint="통장에 찍히는 금액 그대로 적으세요 · 공급가액은 저절로 계산됩니다"
+            action={
+              <Button variant={glance ? "secondary" : "ghost"} size="sm" icon={Plus} onClick={addInstallment}>
+                회차 추가
+              </Button>
+            }
+          >
             {(form.installments ?? []).length === 0 ? (
-              <p className="px-5 pb-5 text-nd-caption text-nd-fg-3">
+              <p className={cn("pb-5 text-nd-caption text-nd-fg-3", padX)}>
                 아직 없습니다. 「회차 추가」로 선금·중도금·잔금을 나눠 적으면 미수금이 계산됩니다.
               </p>
             ) : (
@@ -1675,7 +1778,7 @@ export function ProjectDetailEditor({
                 <Table minWidth={1170} dense>
                   <thead>
                     <tr>
-                      <Th sticky="top" className="w-28 pl-5">구분</Th>
+                      <Th sticky="top" className={cn("w-28", padL)}>구분</Th>
                       <Th sticky="top" className="w-28" title="이 회차의 세금계산서를 끊고 돈이 들어오는 사업체 — 비우면 프로젝트 사업체">받는 곳</Th>
                       <Th sticky="top" align="right" className="w-40" title="통장에 찍히는 금액">
                         {(form.vatMode ?? "excluded") === "exempt" ? "청구액" : "청구액 (부가세 포함)"}
@@ -1685,7 +1788,7 @@ export function ProjectDetailEditor({
                       <Th sticky="top" className="w-64">입금일</Th>
                       <Th sticky="top" className="w-40" title="눌러서 예정 ↔ 받음">상태</Th>
                       <Th sticky="top">비고</Th>
-                      <Th sticky="top" className="w-12 pr-5" aria-label="동작" />
+                      <Th sticky="top" className={cn("w-12", padR)} aria-label="동작" />
                     </tr>
                   </thead>
                   <tbody>
@@ -1695,7 +1798,7 @@ export function ProjectDetailEditor({
                       const split = installmentSplit(i, mode);
                       return (
                         <Tr key={i.id} hover={false}>
-                          <Td className="pl-5">
+                          <Td className={padL}>
                             <Select
                               size="sm"
                               value={i.kind}
@@ -1785,7 +1888,7 @@ export function ProjectDetailEditor({
                               aria-label="비고"
                             />
                           </Td>
-                          <Td align="right" className="pr-5">
+                          <Td align="right" className={padR}>
                             <IconButton icon={X} label="회차 삭제" size="sm" onClick={() => removeInstallment(i.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
                           </Td>
                         </Tr>
@@ -1796,42 +1899,42 @@ export function ProjectDetailEditor({
               </TableScroll>
             )}
             {summary.installmentCount > 0 && summary.scheduleGap !== 0 && (
-              <div className="px-5 pb-4 pt-3">
+              <div className={cn("pb-4 pt-3", padX)}>
                 <InlineNotice tone="warning" className="text-nd-caption">
                   회차 합계가 계약 청구액과 <b>{Math.abs(summary.scheduleGap).toLocaleString("ko-KR")}원</b>{" "}
                   {summary.scheduleGap > 0 ? "모자랍니다" : "많습니다"}. 아직 안 나눈 몫이면 회차를 더하고, 잘못 적었으면 청구액을 고치세요.
                 </InlineNotice>
               </div>
             )}
-          </Card>
+          </Sec>
 
           {/* ---- 추가 수입 ---- */}
-          <Card padding="none" className="overflow-hidden">
-            <div className="px-5 pt-5">
-              <SectionHeader
-                title="추가 수입"
-                hint="추가 정산 · 현장 판매 · 지원금 …"
-                action={
-                  <Button variant="ghost" size="sm" icon={Plus} onClick={() => edit((f) => ({ ...f, revenues: [...f.revenues, newRevenue()] }))}>
-                    줄 추가
-                  </Button>
-                }
-              />
-            </div>
+          <Sec
+            big={glance}
+            flush
+            aria-label="추가 수입"
+            title="추가 수입"
+            hint="추가 정산 · 현장 판매 · 지원금 …"
+            action={
+              <Button variant={glance ? "secondary" : "ghost"} size="sm" icon={Plus} onClick={() => edit((f) => ({ ...f, revenues: [...f.revenues, newRevenue()] }))}>
+                줄 추가
+              </Button>
+            }
+          >
             {form.revenues.length === 0 ? (
-              <p className="px-5 pb-5 text-nd-caption text-nd-fg-3">없음</p>
+              <p className={cn("pb-5 text-nd-caption text-nd-fg-3", padX)}>없음</p>
             ) : (
               <TableScroll maxHeight={360}>
                 <Table minWidth={900} dense>
                   <thead>
                     <tr>
-                      <Th sticky="top" className="pl-5">항목</Th>
+                      <Th sticky="top" className={padL}>항목</Th>
                       <Th sticky="top" align="right" className="w-32">금액</Th>
                       <Th sticky="top" className="w-36">부가세</Th>
                       <Th sticky="top" align="right" className="w-28">공급가액</Th>
                       <Th sticky="top" className="w-44">입금일</Th>
                       <Th sticky="top">비고</Th>
-                      <Th sticky="top" className="w-12 pr-5" aria-label="동작" />
+                      <Th sticky="top" className={cn("w-12", padR)} aria-label="동작" />
                     </tr>
                   </thead>
                   <tbody>
@@ -1839,7 +1942,7 @@ export function ProjectDetailEditor({
                       const split = splitVat(r.amount, r.vatMode ?? form.vatMode ?? "excluded");
                       return (
                         <Tr key={r.id} hover={false}>
-                          <Td className="pl-5">
+                          <Td className={padL}>
                             <Input size="sm" value={r.label} onChange={(e) => updateRevenue(r.id, { label: e.target.value })} placeholder="항목" className="min-w-[8rem]" aria-label="항목" />
                           </Td>
                           <Td>
@@ -1881,7 +1984,7 @@ export function ProjectDetailEditor({
                           <Td>
                             <Input size="sm" value={r.note ?? ""} onChange={(e) => updateRevenue(r.id, { note: e.target.value || undefined })} placeholder="비고" className="min-w-[8rem]" aria-label="비고" />
                           </Td>
-                          <Td align="right" className="pr-5">
+                          <Td align="right" className={padR}>
                             <IconButton icon={X} label="줄 삭제" size="sm" onClick={() => removeRevenue(r.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
                           </Td>
                         </Tr>
@@ -1891,23 +1994,23 @@ export function ProjectDetailEditor({
                 </Table>
               </TableScroll>
             )}
-          </Card>
+          </Sec>
 
           {/* ---- 매출 차감 ---- */}
-          <Card padding="none" className="overflow-hidden">
-            <div className="px-5 pt-5">
-              <SectionHeader
-                title="매출 차감"
-                hint="발주처에 돌려주는 돈 · 할인 · 에누리 — 계약금액은 그대로 두고 여기서 뺍니다"
-                action={
-                  <Button variant="ghost" size="sm" icon={Plus} onClick={() => edit((f) => ({ ...f, deductions: [...(f.deductions ?? []), newDeduction()] }))}>
-                    줄 추가
-                  </Button>
-                }
-              />
-            </div>
+          <Sec
+            big={glance}
+            flush
+            aria-label="매출 차감"
+            title="매출 차감"
+            hint="발주처에 돌려주는 돈 · 할인 · 에누리 — 계약금액은 그대로 두고 여기서 뺍니다"
+            action={
+              <Button variant={glance ? "secondary" : "ghost"} size="sm" icon={Plus} onClick={() => edit((f) => ({ ...f, deductions: [...(f.deductions ?? []), newDeduction()] }))}>
+                줄 추가
+              </Button>
+            }
+          >
             {(form.deductions ?? []).length === 0 ? (
-              <p className="px-5 pb-5 text-nd-caption text-nd-fg-3">
+              <p className={cn("pb-5 text-nd-caption text-nd-fg-3", padX)}>
                 없음. 계약서 금액 중 일부를 돌려주기로 했다면 여기 적으세요 — 계약금액을 줄여 적으면 통장에 들어온 돈과 어긋납니다.
               </p>
             ) : (
@@ -1916,7 +2019,7 @@ export function ProjectDetailEditor({
                   <Table minWidth={1580} dense>
                     <thead>
                       <tr>
-                        <Th sticky="top" className="pl-5">항목</Th>
+                        <Th sticky="top" className={padL}>항목</Th>
                         <Th sticky="top" align="right" className="w-32">돌려주는 돈</Th>
                         <Th sticky="top" className="w-48">세금계산서</Th>
                         <Th sticky="top" align="right" className="w-28">공급가액</Th>
@@ -1926,7 +2029,7 @@ export function ProjectDetailEditor({
                         <Th sticky="top" className="w-64">돌려줄 날</Th>
                         <Th sticky="top" className="w-64" title="날을 모르면 옆 단추로 「돌려줌」 만 표시">돌려준 날</Th>
                         <Th sticky="top">비고</Th>
-                        <Th sticky="top" className="w-12 pr-5" aria-label="동작" />
+                        <Th sticky="top" className={cn("w-12", padR)} aria-label="동작" />
                       </tr>
                     </thead>
                     <tbody>
@@ -1934,7 +2037,7 @@ export function ProjectDetailEditor({
                         const split = deductionSplit(d, form.vatMode ?? "excluded");
                         return (
                           <Tr key={d.id} hover={false}>
-                            <Td className="pl-5">
+                            <Td className={padL}>
                               <Input size="sm" value={d.label} onChange={(e) => updateDeduction(d.id, { label: e.target.value })} placeholder="항목" className="min-w-[8rem]" aria-label="항목" />
                             </Td>
                             <Td>
@@ -2031,7 +2134,7 @@ export function ProjectDetailEditor({
                             <Td>
                               <Input size="sm" value={d.note ?? ""} onChange={(e) => updateDeduction(d.id, { note: e.target.value || undefined })} placeholder="비고" className="min-w-[8rem]" aria-label="비고" />
                             </Td>
-                            <Td align="right" className="pr-5">
+                            <Td align="right" className={padR}>
                               <IconButton icon={X} label="줄 삭제" size="sm" onClick={() => removeDeduction(d.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
                             </Td>
                           </Tr>
@@ -2044,7 +2147,7 @@ export function ProjectDetailEditor({
                   <option value="현금" />
                   <option value="계좌이체" />
                 </datalist>
-                <div className="px-5 pb-4 pt-3">
+                <div className={cn("pb-4 pt-3", padX)}>
                   <TableNote>
                     「세금계산서 그대로」는 부가세를 처음 끊은 대로 내므로 돌려준 돈 전액이 이익에서 빠집니다.
                     원장에는 돌려준 돈을 입금 때와 같은 매출 계정의 음수로 적으세요 — 「환급」 유형으로 적으면 지출이 줄어든 것으로 계산됩니다.
@@ -2052,7 +2155,7 @@ export function ProjectDetailEditor({
                 </div>
               </>
             )}
-          </Card>
+          </Sec>
         </div>
       )}
 
@@ -2061,8 +2164,8 @@ export function ProjectDetailEditor({
           바깥이 이미 Card 라 ProjectDocs 는 껍데기를 벗고(bare) 한 겹으로 들어온다.
           자료(제안서 등)는 올리는 즉시 따로 저장된다 — Storage 가 없어 Firestore 조각에 둔다. */}
       {tab === "docs" && (
-        <div className="flex flex-col gap-4">
-          <Card>
+        <div className={cn("flex flex-col", glance ? "gap-5" : "gap-4")}>
+          <Card className={glance ? "px-7 py-6" : undefined}>
             <ProjectDocs
               bare
               project={saved}
@@ -2070,33 +2173,32 @@ export function ProjectDetailEditor({
               onNotice={notify}
             />
           </Card>
-          <ProjectFilesPanel projectId={saved.id} />
+          <ProjectFilesPanel projectId={saved.id} cardClassName={glance ? "px-7 py-6" : undefined} />
         </div>
       )}
 
       {/* ================= 원장대조 ================= */}
       {tab === "ledger" && (
-        <Card padding="none" className="overflow-hidden">
-          <div className="px-5 pt-5">
-            <SectionHeader
-              title="원장 대조"
-              hint={`원장에서 프로젝트코드 ${form.code || "(없음)"} 가 찍힌 거래 — 줄을 누르면 그 자리에서 고칩니다`}
-              action={
-                form.code ? (
-                  <Link
-                    href={ledgerHref({ projectCode: form.code })}
-                    className="inline-flex items-center gap-1 text-nd-caption font-medium text-nd-accent-strong hover:underline"
-                  >
-                    원장에서 보기
-                    <Icon icon={ArrowUpRight} size={14} />
-                  </Link>
-                ) : undefined
-              }
-            />
-          </div>
-
+        <Sec
+          big={glance}
+          flush
+          aria-label="원장 대조"
+          title="원장 대조"
+          hint={`원장에서 프로젝트코드 ${form.code || "(없음)"} 가 찍힌 거래 — 줄을 누르면 그 자리에서 고칩니다`}
+          action={
+            form.code ? (
+              <Link
+                href={ledgerHref({ projectCode: form.code })}
+                className={cn("inline-flex items-center gap-1 font-medium text-nd-accent-strong hover:underline", glance ? "text-[16px] font-bold" : "text-nd-caption")}
+              >
+                원장에서 보기
+                <Icon icon={ArrowUpRight} size={glance ? 16 : 14} />
+              </Link>
+            ) : undefined
+          }
+        >
           {ledgerRows.length > 0 && (
-            <div className="flex flex-wrap gap-x-8 gap-y-2 px-5 pb-4 text-nd-body">
+            <div className={cn("flex flex-wrap gap-x-8 gap-y-2 pb-4 text-nd-body", glance ? "px-7" : "px-5")}>
               <span className="text-nd-fg-2">
                 거래 <b className="nd-num text-nd-fg">{ledgerRows.length}</b>건
               </span>
@@ -2123,7 +2225,7 @@ export function ProjectDetailEditor({
           )}
 
           {ledgerRows.length === 0 ? (
-            <p className="px-5 pb-4 text-nd-caption text-nd-fg-3">
+            <p className={cn("pb-4 text-nd-caption text-nd-fg-3", padX)}>
               아직 이 코드로 잡힌 거래가 없습니다. 아래에서 거래를 찾아 붙이거나, 원장에서 프로젝트코드에{" "}
               <span className="font-mono">{form.code || "코드"}</span> 를 적으면 여기 모입니다.
             </p>
@@ -2133,13 +2235,13 @@ export function ProjectDetailEditor({
               <Table minWidth={940} dense>
                 <thead>
                   <tr>
-                    <Th sticky="top" className="pl-5">거래일</Th>
+                    <Th sticky="top" className={padL}>거래일</Th>
                     <Th sticky="top">유형</Th>
                     <Th sticky="top">거래처</Th>
                     <Th sticky="top">계정</Th>
                     <Th sticky="top" align="right">순금액</Th>
                     <Th sticky="top" className="w-60" title="입금 거래를 회차에 이으면 그 날짜가 회차의 입금일이 됩니다">회차</Th>
-                    <Th sticky="top" className="w-20 pr-5" aria-label="동작" />
+                    <Th sticky="top" className={cn("w-20", padR)} aria-label="동작" />
                   </tr>
                 </thead>
                 <tbody>
@@ -2150,7 +2252,7 @@ export function ProjectDetailEditor({
                       className="cursor-pointer"
                       title="눌러서 이 거래를 고칩니다"
                     >
-                      <Td className="whitespace-nowrap pl-5 nd-num">{t.date}</Td>
+                      <Td className={cn("whitespace-nowrap nd-num", padL)}>{t.date}</Td>
                       <Td>{t.txType}</Td>
                       <Td>
                         <span className="block max-w-[16rem] truncate" title={t.vendor ?? ""}>{t.vendor ?? ""}</span>
@@ -2169,7 +2271,7 @@ export function ProjectDetailEditor({
                           onLink={(iid) => linkPaid(t, iid)}
                         />
                       </Td>
-                      <Td align="right" className="pr-5">
+                      <Td align="right" className={padR}>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -2193,7 +2295,7 @@ export function ProjectDetailEditor({
           )}
 
           {/* 거래 붙이기 — 프로젝트코드가 비어 있는 거래를 찾아 이 코드로 묶는다 */}
-          <div className="border-t border-nd-line px-5 py-4">
+          <div className={cn("border-t border-nd-line py-4", padX)}>
             {codeUnsaved ? (
               <InlineNotice tone="warning">
                 코드를 <span className="font-mono">{form.code || "(빈 값)"}</span> 로 고쳤습니다. 저장이 끝나면 거래를 붙일 수 있습니다.
@@ -2247,8 +2349,9 @@ export function ProjectDetailEditor({
               </>
             )}
           </div>
-        </Card>
+        </Sec>
       )}
+      </div>
 
       {/* 원장 거래 수정 — 원장·검토함과 같은 편집기를 그대로 쓴다 */}
       {editingTx && (
@@ -2266,6 +2369,55 @@ export function ProjectDetailEditor({
         />
       )}
     </PageShell>
+  );
+}
+
+/**
+ * 탭 안의 구역 카드. big(프로젝트 워크스페이스)이면 「한눈에」와 같은 Panel(넓은 여백 · 22px 제목),
+ * 아니면 재무 화면의 촘촘한 Card + SectionHeader 그대로. flush 는 표처럼 카드 끝까지 닿는 내용.
+ * 렌더 안에서 만들지 않는다 — 매번 새 부품이 되면 입력칸이 포커스를 잃는다.
+ */
+function Sec({
+  big,
+  title,
+  hint,
+  action,
+  flush = false,
+  padding = "sm",
+  className,
+  children,
+  "aria-label": ariaLabel,
+}: {
+  big: boolean;
+  title: React.ReactNode;
+  hint?: React.ReactNode;
+  action?: React.ReactNode;
+  flush?: boolean;
+  padding?: "sm" | "md";
+  className?: string;
+  children?: React.ReactNode;
+  "aria-label"?: string;
+}) {
+  if (big)
+    return (
+      <Panel title={title} hint={hint} action={action} flush={flush} className={className} aria-label={ariaLabel}>
+        {children}
+      </Panel>
+    );
+  if (flush)
+    return (
+      <Card as="section" aria-label={ariaLabel} padding="none" className={cn("overflow-hidden", className)}>
+        <div className="px-5 pt-5">
+          <SectionHeader title={title} hint={hint} action={action} />
+        </div>
+        {children}
+      </Card>
+    );
+  return (
+    <Card as="section" aria-label={ariaLabel} padding={padding} className={className}>
+      <SectionHeader title={title} hint={hint} action={action} />
+      {children}
+    </Card>
   );
 }
 
