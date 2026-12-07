@@ -138,6 +138,10 @@ export interface TaxDocData {
   people?: TaxPayLine[];
   total?: TaxPayTotal;
   wage?: TaxWhtLine;
+  /** 중도퇴사 연말정산(A02)이 같이 신고된 달만 — 간이세액(A01), 곧 급여대장과 견줄 줄 */
+  wageMonthly?: TaxWhtLine;
+  /** 중도퇴사 연말정산(A02) — 세액이 음수면 환급 */
+  wageLeaver?: TaxWhtLine;
   biz?: TaxWhtLine;
   all?: TaxWhtLine;
   /** 납부서 세목별 금액 (근로소득세(갑) · 사업소득세 · 부가가치세) */

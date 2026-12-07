@@ -149,8 +149,20 @@ function crossChecks(v: Omit<TaxMonthView, "checks" | "ledgerChecks">, cur: Reco
   const wageLedger = figuresOf(cur.ledger);
   const bizLedger = figuresOf(cur.bizLedger);
   if (ret?.wage) {
-    eq("wage-gross", "근로 총지급액 — 급여대장 · 신고서", wageLedger?.gross, ret.wage.gross, "급여대장", "신고서");
-    eq("wage-tax", "근로소득세 — 급여대장 · 신고서", wageLedger?.tax, ret.wage.tax, "급여대장", "신고서");
+    // 중도퇴사 연말정산이 같이 신고된 달은 급여대장 밖의 돈이 가감계에 섞인다 — 간이세액 줄과 견준다
+    const monthly = ret.wageMonthly ?? ret.wage;
+    const retLabel = ret.wageMonthly ? "신고서 간이세액(A01)" : "신고서";
+    eq("wage-gross", "근로 총지급액 — 급여대장 · 신고서", wageLedger?.gross, monthly.gross, "급여대장", retLabel);
+    eq("wage-tax", "근로소득세 — 급여대장 · 신고서", wageLedger?.tax, monthly.tax, "급여대장", retLabel);
+    const lv = ret.wageLeaver;
+    if (lv) {
+      out.push({
+        key: "wage-leaver",
+        state: "info",
+        title: "중도퇴사 연말정산이 같이 신고됨 (A02)",
+        detail: `${lv.count}명 · 총급여 ${won(lv.gross)} · 소득세 ${lv.tax < 0 ? `${won(-lv.tax)} 환급` : won(lv.tax)} — 급여대장 밖 · 가감계(A10) ${won(ret.wage.tax)}`,
+      });
+    }
     if (!cur.ledger && ret.wage.count > 0) out.push({ key: "wage-missing", state: "info", title: "급여대장이 없습니다", detail: `신고서에는 근로 ${ret.wage.count}명` });
   }
   if (ret?.biz) {
@@ -363,7 +375,8 @@ function buildMonth(period: string, docs: TaxDoc[]): Omit<TaxMonthView, "checks"
 
   // 낼 돈 — 납부서가 있으면 그것(실제로 내는 금액), 없으면 신고서 납부세액, 그것도 없으면 대장
   const bills = byKind["wht-bill"] ?? [];
-  const whtWage = billAmount(bills, /근로/) ?? ret?.wage?.paid ?? wage?.tax ?? 0;
+  // 환급이 더 커 납부세액이 음수인 달은 낼 돈이 없다 (남은 환급은 다음 달로 넘어간다)
+  const whtWage = Math.max(0, billAmount(bills, /근로/) ?? ret?.wage?.paid ?? wage?.tax ?? 0);
   const whtBiz = billAmount(bills, /사업/) ?? ret?.biz?.paid ?? biz?.tax ?? 0;
   const localDue = billAmount(byKind["local-bill"] ?? [], /./) ?? (wage?.local ?? 0) + (biz?.local ?? 0);
 

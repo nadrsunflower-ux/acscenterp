@@ -170,6 +170,12 @@ console.log("서식 읽기");
   const g = readTaxDoc({ name: "사아자_940909.pdf", pages: [BIZ_CERT] });
   eq([g.kind, g.period, g.data?.payDate, g.data?.people?.[0]?.name, g.data?.people?.[0]?.net], ["biz-cert", "2026-09", "2026-09-30", "사아자", 483500], "사업소득 원천징수영수증");
 }
+{
+  // 중도퇴사 연말정산 — 근무기간이 해 중간에 끝나 「12.31」 이 없다 (pdf 글자는 `~시작 끝` 순서로 풀린다)
+  const WAGE_CERT_LEAVER = "■소득세법시행규칙[별지제24호서식(1)]\n⑥성 명 가나다 ⑦주민(외국인)등록번호\n⑬급 여 7,000,000 7,000,000\n징 수\n의무자\n~2026.08.01 2026.10.31 ~ ~ ~\n";
+  const g = readTaxDoc({ name: "GANADA_연말정산근로소득원천징수영수증.pdf", pages: [WAGE_CERT_LEAVER] });
+  eq([g.kind, g.period, g.data?.people?.[0]?.gross], ["wage-cert", "2026", 7000000], "근로소득 원천징수영수증 — 중도퇴사는 근무기간 끝 해");
+}
 
 console.log("글자 없는 스캔본 · 파일 이름 · 폴더");
 {
@@ -248,6 +254,16 @@ const monthDocs = [
   eq(after.ledgerChecks.map((c) => c.state), ["bad", "bad", "bad"], "기한이 닷새 넘게 지났는데 장부에 없으면 「안 맞음」");
   const once = buildTaxMonths(monthDocs, [tx("t", "2026-10-12", "국세납부", 70000, "국세", "원천징수소득세(근로)")], "2026-10-27")[0];
   eq(once.ledgerChecks[0]?.key, "ledger-wht", "근로 · 사업을 한 번에 낸 달");
+}
+{
+  // 중도퇴사 연말정산(A02)이 같이 신고된 달 — 급여대장은 간이세액(A01)과 맞고, 환급이 더 크면 근로 낼 돈은 0
+  const LEAVER_RETURN = WHT_RETURN.replace("중도퇴사 A02\n", "중도퇴사 A02 1 7,000,000 -50,000\n").replace("가감계 A10 2 3,800,000 30,000 5,000 25,000", "가감계 A10 3 10,800,000 -20,000");
+  const r = readTaxDoc({ name: "9월 신고서.pdf", pages: [LEAVER_RETURN] });
+  eq([r.data?.wageMonthly?.gross, r.data?.wageLeaver?.tax, r.data?.wage?.tax], [3800000, -50000, -20000], "신고서 — 중도퇴사 줄이 있으면 간이세액 · 중도퇴사를 따로 읽는다");
+  const docs = monthDocs.filter((d) => d.id !== "r" && d.id !== "n").concat(doc("r2", "신고서.pdf", LEAVER_RETURN));
+  const m = buildTaxMonths(docs, [], "2026-10-05")[0];
+  const st = (k: string) => m.checks.find((c) => c.key === k)?.state;
+  eq([st("wage-gross"), st("wage-tax"), st("wage-leaver"), m.whtWage], ["ok", "ok", "info", 0], "중도퇴사 연말정산 달 — 대장 대조는 맞고 환급 안내 · 근로 낼 돈 0");
 }
 {
   const noLedger = buildTaxMonths(monthDocs.filter((d) => d.id !== "l"), [], "2026-10-27")[0];

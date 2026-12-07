@@ -257,7 +257,7 @@ function readBizLedger(text: string): Pick<TaxDocData, "people" | "total"> {
 }
 
 /** 원천징수이행상황신고서 — 코드 줄(A01 · A10 · A25 · A30 · A99)의 인원 · 총지급액 · 징수세액 · 납부세액 */
-function readWhtReturn(text: string): Pick<TaxDocData, "wage" | "biz" | "all" | "payMonth"> & { period?: string } {
+function readWhtReturn(text: string): Pick<TaxDocData, "wage" | "wageMonthly" | "wageLeaver" | "biz" | "all" | "payMonth"> & { period?: string } {
   // 인원 · 총지급액 · 징수세액 [· 당월조정환급세액] · 납부세액 — 환급을 당겨 쓴 달은 다섯 칸
   // (2026-05: A10 6 13,970,640 136,000 50,980 85,020). 납부세액은 늘 마지막 칸이다.
   const line = (code: string): TaxWhtLine | undefined => {
@@ -274,12 +274,17 @@ function readWhtReturn(text: string): Pick<TaxDocData, "wage" | "biz" | "all" | 
     };
   };
   const wage = line("A10") ?? line("A01");
+  // 중도퇴사 연말정산(A02)이 있으면 가감계(A10)에 섞인다 — 급여대장은 간이세액(A01)과 견준다
+  const wageLeaver = line("A02");
+  const wageMonthly = wageLeaver ? line("A01") : undefined;
   const biz = line("A30") ?? line("A25");
   const all = line("A99");
   // 「② 귀속연월 ③ 지급연월」 칸이 글자로 풀리면 두 줄 연달아 `2026 10`
   const ym = text.match(/(20\d\d)[ \t]+(0[1-9]|1[0-2])\s*\n\s*(20\d\d)[ \t]+(0[1-9]|1[0-2])/);
   return {
     ...(wage ? { wage } : {}),
+    ...(wageLeaver ? { wageLeaver } : {}),
+    ...(wageMonthly ? { wageMonthly } : {}),
     ...(biz ? { biz } : {}),
     ...(all ? { all } : {}),
     ...(ym ? { period: `${ym[1]}-${ym[2]}`, payMonth: `${ym[3]}-${ym[4]}` } : {}),
@@ -387,7 +392,11 @@ function readBizCert(pages: string[], fileName: string): { people: TaxPayLine[];
 function readWageCert(text: string, sq: string, fileName: string): { people: TaxPayLine[]; period?: string } {
   const name = sq.match(/⑥성명(.+?)⑦/)?.[1] ?? fileName.match(/_([가-힣]{2,5})님?\./)?.[1];
   const gross = text.match(/⑬\s*급\s*여\s+(-?[\d,]+)/)?.[1];
-  const year = text.match(/(20\d\d)\.12\.31/)?.[1] ?? fileName.match(/\((20\d\d)\)/)?.[1] ?? fileName.match(/(20\d\d)년\s*귀속/)?.[1];
+  // 중도퇴사 연말정산은 근무기간이 해 중간에 끝난다 — `~2026.08.01 2026.10.31` 의 끝 날짜 해
+  const year =
+    text.match(/(20\d\d)\.12\.31/)?.[1] ??
+    text.match(/20\d\d\.\d\d\.\d\d\s*~?\s*(20\d\d)\.\d\d\.\d\d/)?.[1] ??
+    fileName.match(/\((20\d\d)\)/)?.[1] ?? fileName.match(/(20\d\d)년\s*귀속/)?.[1];
   const people = name && gross !== undefined ? [{ name, gross: toNum(gross), deduct: 0, net: toNum(gross) }] : [];
   return { people, ...(year ? { period: year } : {}) };
 }
