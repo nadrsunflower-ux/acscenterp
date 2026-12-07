@@ -111,7 +111,7 @@ function init() {
 (async () => {
   const draft = sanitizeProject({
     code: CODE,
-    name: "2026 JIMFF 클리커",
+    name: "2026 JIMFF — 클리커",
     client: "제천국제음악영화제",
     status: "active",
     bizMinor: "조향",

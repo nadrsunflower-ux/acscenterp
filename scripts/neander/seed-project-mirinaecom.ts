@@ -63,7 +63,7 @@ const flag = (name: string) => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 
-const XLSX_PATH = join(homedir(), "Downloads", "(0908)미리내컴_평택아트센터_물품체크리스트.xlsx");
+const XLSX_PATH = join(homedir(), "B2B프로젝트", "MRNC-2609_미리내컴_평택", "(0908)미리내컴_평택아트센터_물품체크리스트.xlsx");
 const CODE = "MRNC-2609";
 
 /** 계약금액 — 알려주기 전까지 0. 화면에서도 고칠 수 있다 */

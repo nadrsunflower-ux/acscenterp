@@ -50,7 +50,7 @@ import {
 } from "@/lib/neander/finance/project";
 
 const APPLY = process.argv.includes("--apply");
-const XLSX_PATH = join(homedir(), "Downloads", "JIMFF_물품체크리스트0908.xlsx");
+const XLSX_PATH = join(homedir(), "B2B프로젝트", "JIMFF_제천국제음악영화제_2026", "JIMFF_물품체크리스트0908.xlsx");
 const CODE = "JIMFF";
 const fmt = (n: number) => Math.round(n).toLocaleString("ko-KR");
 
