@@ -66,8 +66,9 @@ test("saju booth is its own kind — not one of the 3 photobooths", () => {
   const two = equipmentByDay([
     p("a", { startDate: "2026-12-15", endDate: "2026-12-15", equipment: { sajuBooth: 1 } }),
     p("b", { startDate: "2026-12-15", endDate: "2026-12-15", equipment: { sajuBooth: 1 } }),
+    p("c", { startDate: "2026-12-15", endDate: "2026-12-15", equipment: { sajuBooth: 1 } }),
   ]);
-  assert.deepEqual(equipmentConflicts(two).map((c) => [c.kind, c.need, c.owned]), [["sajuBooth", 2, 1]]);
+  assert.deepEqual(equipmentConflicts(two).map((c) => [c.kind, c.need, c.owned]), [["sajuBooth", 3, 2]], "로봇 부스는 2026-12-11부터 2대");
 });
 
 test("a change of who overlaps splits the warning", () => {
@@ -91,4 +92,31 @@ test("sanitizeProject keeps equipment", () => {
   const none = sanitizeProject({ ...base, equipment: { photobooth: 0 } });
   assert.ok(none.ok);
   assert.equal("equipment" in none.value, false);
+});
+
+test("schedules with equipment count by the hour — morning install and an afternoon event do not clash", () => {
+  // 주거복지대전 12/15 오전 설치(포토부스 1) → 12/16 아침 둘째 대 → 12/16 20:00 철수 · NH 12/15 12:00~21:00 포토부스 2
+  const projects = [
+    p("jugeo", { status: "active", startDate: "2026-12-16", endDate: "2026-12-16", deliveryDate: "2026-12-15", equipment: { photobooth: 2, kiosk: 2 } }),
+    p("nh", { status: "active", startDate: "2026-12-15", endDate: "2026-12-15", equipment: { photobooth: 2, kiosk: 2 } }),
+  ];
+  const blocks = [
+    { id: "1", projectId: "jugeo", date: "2026-12-15", startTime: "09:00", endTime: "12:00", equipment: { photobooth: 1, kiosk: 2 } },
+    { id: "2", projectId: "jugeo", date: "2026-12-16", startTime: "08:00", endTime: "09:30", equipment: { photobooth: 1 } },
+    { id: "3", projectId: "jugeo", date: "2026-12-16", startTime: "18:00", endTime: "20:00" },
+    { id: "4", projectId: "nh", date: "2026-12-15", startTime: "12:00", endTime: "21:00", equipment: { photobooth: 2, kiosk: 2 } },
+  ];
+  const day = equipmentByDay(projects, blocks);
+  assert.deepEqual(day.get("2026-12-15")?.used, { photobooth: 3, sajuBooth: 0, kiosk: 4 });
+  assert.deepEqual(day.get("2026-12-16")?.used, { photobooth: 2, sajuBooth: 0, kiosk: 2 });
+  assert.equal(day.get("2026-12-17"), undefined, "철수 뒤엔 안 잡는다");
+  assert.equal(equipmentConflicts(day).length, 0);
+  // 일정이 없으면 예전처럼 하루 단위 — 12/15 포토부스 4대
+  assert.equal(equipmentConflicts(equipmentByDay(projects)).length, 1);
+  // 셋째 행사가 오후에 겹치면 그 시간대만 모자란다
+  const more = equipmentByDay([...projects, p("x", { status: "active", startDate: "2026-12-15" })], [...blocks, { id: "5", projectId: "x", date: "2026-12-15", startTime: "14:00", endTime: "16:00", equipment: { photobooth: 1 } }]);
+  const c = equipmentConflicts(more);
+  assert.equal(c.length, 1);
+  assert.equal(c[0].time, "14:00~16:00");
+  assert.equal(c[0].need, 4);
 });

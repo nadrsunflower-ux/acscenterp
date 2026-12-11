@@ -16,6 +16,8 @@
 //    사주 포토부스는 그 3대와 따로 있는 전용 부스라 종류를 나눠 센다(2026-11-14 사용자 —
 //    대수는 말하지 않아 1대로 둠). 장비를 사거나 팔면 EQUIPMENT_OWNED 를 고친다.
 //    2026-12-02 화면 이름을 「로봇 부스」로 — 같은 로봇 기기에서 사주 말고 다른 프로그램(주거복지대전 HOME FIT!)도 돌린다. 키 sajuBooth 는 그대로.
+//  · 2026-12-11 시간으로 센다 — 팀 일정(neander_schedules)에 프로젝트 · 시간 · 장비를 적으면 그 프로젝트는
+//    일정 시각으로 센다(EquipmentBlock). 같은 날 오전 설치와 오후 다른 행사가 겹치지 않는다. 일정이 없는 프로젝트는 예전처럼 하루 단위.
 //  · 종류를 더하면 DB 에 그 키로 저장된다. 이름(키)은 바꾸지 말 것 — 예전 배정이 사라진다.
 // ============================================================
 
@@ -26,8 +28,8 @@ export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];
 
 export const EQUIPMENT_LABEL: Record<EquipmentKind, string> = { photobooth: "포토부스", sajuBooth: "로봇 부스", kiosk: "키오스크" };
 
-/** 보유 대수 — 2026-11-13 사용자 「포토부스 3대, 키오스크 3대」 · 2026-11-14 「사주 포토부스는 별도(3대에 안 들어감)」 · 2026-11-26 키오스크 4대(12/1 증설 미리 반영) · 2026-12-05 키오스크 5대 */
-export const EQUIPMENT_OWNED: Record<EquipmentKind, number> = { photobooth: 3, sajuBooth: 1, kiosk: 5 };
+/** 보유 대수 — 2026-11-13 사용자 「포토부스 3대, 키오스크 3대」 · 2026-11-14 「사주 포토부스는 별도(3대에 안 들어감)」 · 2026-11-26 키오스크 4대(12/1 증설 미리 반영) · 2026-12-05 키오스크 5대 · 2026-12-11 로봇 부스 2대(SBS 방송용 새 기기) */
+export const EQUIPMENT_OWNED: Record<EquipmentKind, number> = { photobooth: 3, sajuBooth: 2, kiosk: 5 };
 
 /** 한 프로젝트에 적을 수 있는 최대 — 오타(30 → 3)를 막는 정도 */
 export const EQUIPMENT_MAX = 20;
@@ -87,38 +89,172 @@ export interface EquipmentUser {
   count: number;
 }
 
+/** 분 단위 구간 — 그날 0시부터 (0 ~ 1440) */
+export interface MinuteSpan {
+  from: number;
+  to: number;
+}
+
 export interface EquipmentDay {
+  /** 그날 가장 많이 겹친 순간의 대수 */
   used: Record<EquipmentKind, number>;
+  /** 그 순간에 쓰는 프로젝트 */
   users: Record<EquipmentKind, EquipmentUser[]>;
+  /** 보유를 넘는 시간대 (분) — 시간을 모르는 프로젝트만 걸리면 하루 전체(0 ~ 1440) */
+  over: Record<EquipmentKind, MinuteSpan[]>;
+  /** 그날 일정 시간으로 센 프로젝트가 있는가 */
+  timed: boolean;
+}
+
+/**
+ * 장비를 시간으로 잡는 일정 (팀 일정 neander_schedules 의 한 줄 — lib/neander/types.ts Schedule).
+ * 장비를 적은 일정은 그 일정이 시작할 때부터 같은 프로젝트의 마지막 일정이 끝날 때까지 장비를 잡는다
+ * (설치 일정에 적으면 철수 일정이 끝날 때까지). 시간이 없는 일정은 그날 하루 전체.
+ * 프로젝트에 장비를 적은 일정이 하나라도 있으면 그 프로젝트는 일정으로 세고, 프로젝트의 장비 대수 · 기간은 쓰지 않는다.
+ */
+export interface EquipmentBlock {
+  id: string;
+  projectId?: string;
+  date: string;
+  startTime?: string;
+  endTime?: string;
+  equipment?: ProjectEquipment;
 }
 
 /** 쓰는 날이 이보다 길면 잘못 적은 날짜로 보고 세지 않는다(월 대행 1년치 같은 것) */
 const MAX_RANGE_DAYS = 120;
+const DAY_MIN = 1440;
+const HM = /^([01]\d|2[0-4]):([0-5]\d)$/;
 
-/** 날짜 → 그날 쓰는 대수 · 쓰는 프로젝트. 장비를 적은 프로젝트만, 취소 · 보류 빼고 */
-export function equipmentByDay(projects: EquipmentProject[]): Map<string, EquipmentDay> {
-  const days = new Map<string, EquipmentDay>();
+const dayNum = (ymd: string) => Math.round(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10))) / 86_400_000);
+const ymdOf = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10);
+/** "09:30" → 570 · 잘못된 값은 null */
+export function hmToMin(hm: string | undefined): number | null {
+  const m = typeof hm === "string" ? HM.exec(hm) : null;
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return v > DAY_MIN ? null : v;
+}
+export const minToHm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/** 일정 한 줄이 차지하는 절대 분 [시작, 끝). 시간이 없거나 끝이 시작보다 이르면 그날 하루 전체 */
+export function blockSpan(b: Pick<EquipmentBlock, "date" | "startTime" | "endTime">): { s: number; e: number } | null {
+  if (typeof b.date !== "string" || !YMD.test(b.date)) return null;
+  const d0 = dayNum(b.date) * DAY_MIN;
+  const s = hmToMin(b.startTime);
+  const e = hmToMin(b.endTime);
+  if (s === null) return { s: d0, e: d0 + DAY_MIN };
+  return { s: d0 + s, e: d0 + (e !== null && e > s ? e : Math.min(DAY_MIN, s + 60)) };
+}
+
+interface Interval {
+  user: Omit<EquipmentUser, "count">;
+  kind: EquipmentKind;
+  count: number;
+  s: number;
+  e: number;
+  timed: boolean;
+}
+
+/** 프로젝트마다 장비를 잡는 구간 — 일정에 장비를 적었으면 일정으로, 아니면 기간(납기 ~ 종료일) 하루 단위로 */
+export function equipmentIntervals(projects: EquipmentProject[], blocks: EquipmentBlock[] = []): Interval[] {
+  const byProject = new Map<string, EquipmentBlock[]>();
+  for (const b of blocks) {
+    if (!b.projectId) continue;
+    const list = byProject.get(b.projectId) ?? [];
+    list.push(b);
+    byProject.set(b.projectId, list);
+  }
+  const out: Interval[] = [];
   for (const p of projects) {
-    if (p.status === "cancelled" || p.status === "hold" || !hasEquipment(p.equipment)) continue;
+    if (p.status === "cancelled" || p.status === "hold") continue;
+    const user = { id: p.id, name: p.name, status: p.status };
+    const mine = (byProject.get(p.id) ?? []).map((b) => ({ b, span: blockSpan(b) })).filter((x): x is { b: EquipmentBlock; span: { s: number; e: number } } => !!x.span);
+    const withEq = mine.filter((x) => hasEquipment(x.b.equipment));
+    if (withEq.length > 0) {
+      const end = Math.max(...mine.map((x) => x.span.e));
+      for (const { b, span } of withEq) {
+        const e = Math.max(end, span.e);
+        if (e - span.s > MAX_RANGE_DAYS * DAY_MIN) continue;
+        for (const k of EQUIPMENT_KINDS) {
+          const n = b.equipment?.[k] ?? 0;
+          if (n > 0) out.push({ user, kind: k, count: n, s: span.s, e, timed: !!b.startTime });
+        }
+      }
+      continue;
+    }
+    if (!hasEquipment(p.equipment)) continue;
     const range = equipmentRange(p);
     if (!range) continue;
-    let d = range.from;
-    for (let i = 0; d <= range.to && i < MAX_RANGE_DAYS; i++, d = addDays(d, 1)) {
-      let day = days.get(d);
-      if (!day) {
-        day = {
-          used: Object.fromEntries(EQUIPMENT_KINDS.map((k) => [k, 0])) as Record<EquipmentKind, number>,
-          users: Object.fromEntries(EQUIPMENT_KINDS.map((k) => [k, []])) as unknown as Record<EquipmentKind, EquipmentUser[]>,
-        };
-        days.set(d, day);
-      }
-      for (const k of EQUIPMENT_KINDS) {
-        const n = p.equipment?.[k] ?? 0;
-        if (n <= 0) continue;
-        day.used[k] += n;
-        day.users[k].push({ id: p.id, name: p.name, status: p.status, count: n });
-      }
+    const s = dayNum(range.from) * DAY_MIN;
+    const e = Math.min(dayNum(range.to) + 1, dayNum(range.from) + MAX_RANGE_DAYS) * DAY_MIN;
+    for (const k of EQUIPMENT_KINDS) {
+      const n = p.equipment?.[k] ?? 0;
+      if (n > 0) out.push({ user, kind: k, count: n, s, e, timed: false });
     }
+  }
+  return out;
+}
+
+const emptyDay = (): EquipmentDay => ({
+  used: Object.fromEntries(EQUIPMENT_KINDS.map((k) => [k, 0])) as Record<EquipmentKind, number>,
+  users: Object.fromEntries(EQUIPMENT_KINDS.map((k) => [k, []])) as unknown as Record<EquipmentKind, EquipmentUser[]>,
+  over: Object.fromEntries(EQUIPMENT_KINDS.map((k) => [k, []])) as unknown as Record<EquipmentKind, MinuteSpan[]>,
+  timed: false,
+});
+
+/**
+ * 날짜 → 그날 가장 많이 겹친 순간의 대수 · 그때 쓰는 프로젝트 · 모자라는 시간대.
+ * 장비를 적은 프로젝트만, 취소 · 보류 빼고. blocks(팀 일정)를 주면 그 프로젝트는 시간으로 센다 — 같은 날이라도
+ * 오전에 끝나는 설치와 오후 행사는 겹치지 않는다.
+ */
+export function equipmentByDay(projects: EquipmentProject[], blocks: EquipmentBlock[] = [], owned: Record<EquipmentKind, number> = EQUIPMENT_OWNED): Map<string, EquipmentDay> {
+  const intervals = equipmentIntervals(projects, blocks);
+  // 날마다 걸치는 구간을 모은다
+  const perDay = new Map<number, Interval[]>();
+  for (const iv of intervals) {
+    for (let d = Math.floor(iv.s / DAY_MIN); d * DAY_MIN < iv.e; d++) {
+      const list = perDay.get(d) ?? [];
+      list.push(iv);
+      perDay.set(d, list);
+    }
+  }
+  const days = new Map<string, EquipmentDay>();
+  for (const [d, list] of [...perDay.entries()].sort((a, b) => a[0] - b[0])) {
+    const day = emptyDay();
+    const d0 = d * DAY_MIN;
+    day.timed = list.some((iv) => iv.timed);
+    for (const k of EQUIPMENT_KINDS) {
+      const mine = list.filter((iv) => iv.kind === k).map((iv) => ({ iv, s: Math.max(iv.s, d0) - d0, e: Math.min(iv.e, d0 + DAY_MIN) - d0 }));
+      if (mine.length === 0) continue;
+      // 바뀌는 순간마다 합을 본다
+      const cuts = [...new Set(mine.flatMap((x) => [x.s, x.e]))].sort((a, b) => a - b);
+      let peak = 0;
+      let peakAt = 0;
+      let open: MinuteSpan | null = null;
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const t = cuts[i];
+        const sum = mine.filter((x) => x.s <= t && x.e > t).reduce((n, x) => n + x.iv.count, 0);
+        if (sum > peak) {
+          peak = sum;
+          peakAt = t;
+        }
+        if (sum > owned[k]) {
+          if (open && open.to === t) open.to = cuts[i + 1];
+          else day.over[k].push((open = { from: t, to: cuts[i + 1] }));
+        } else open = null;
+      }
+      day.used[k] = peak;
+      const at = new Map<string, EquipmentUser>();
+      for (const x of mine) {
+        if (!(x.s <= peakAt && x.e > peakAt)) continue;
+        const u = at.get(x.iv.user.id);
+        if (u) u.count += x.iv.count;
+        else at.set(x.iv.user.id, { ...x.iv.user, count: x.iv.count });
+      }
+      day.users[k] = [...at.values()];
+    }
+    days.set(ymdOf(d), day);
   }
   return days;
 }
@@ -130,6 +266,8 @@ export interface EquipmentConflict {
   need: number;
   owned: number;
   users: EquipmentUser[];
+  /** 하루짜리 겹침의 모자라는 시간대 「12:00~21:00」 — 하루 전체면 없음 */
+  time?: string;
 }
 
 /**
@@ -151,9 +289,12 @@ export function equipmentConflicts(byDay: Map<string, EquipmentDay>, owned: Reco
       const sig = `${need}|${day.users[kind].map((u) => `${u.id}:${u.count}`).join(",")}`;
       if (open && open.sig === sig && addDays(open.to, 1) === d) {
         open.to = d;
+        open.time = undefined;
         continue;
       }
-      open = { kind, from: d, to: d, need, owned: owned[kind], users: day.users[kind], sig };
+      const spans = day.over[kind];
+      const time = spans.length > 0 && !(spans.length === 1 && spans[0].from === 0 && spans[0].to === DAY_MIN) ? spans.map((x) => `${minToHm(x.from)}~${minToHm(x.to)}`).join(", ") : undefined;
+      open = { kind, from: d, to: d, need, owned: owned[kind], users: day.users[kind], sig, time };
       out.push(open);
     }
   }

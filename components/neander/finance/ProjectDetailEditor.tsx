@@ -107,6 +107,7 @@ import { isTypingInto } from "@/components/neander/finance/sheetCells";
 import { RichNoteEditor } from "@/components/neander/finance/RichNoteEditor";
 import { EquipmentConflictList, EquipmentStepper, mdRange } from "@/components/neander/finance/EquipmentFields";
 import { EQUIPMENT_LABEL, equipmentByDay, equipmentConflicts, equipmentRange, hasEquipment } from "@/lib/neander/finance/equipment";
+import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { PROJECT_TITLE_EXAMPLE, PROJECT_TITLE_FORMAT, projectTitleIssues } from "@/lib/neander/finance/project-title";
 import {
@@ -833,13 +834,14 @@ export function ProjectDetailEditor({
 
   // ---- 장비 겹침 — 고치는 중인 초안으로 다른 프로젝트와 견준다 ----
   const equipRange = form ? equipmentRange(form) : null;
+  const schedules = useTeamSchedules();
   const equipConflicts = useMemo(() => {
     if (!form || !id) return [];
     const list = projects.some((p) => p.id === id)
       ? projects.map((p) => (p.id === id ? { ...p, ...form, id } : p))
       : [...projects, { ...form, id }];
-    return equipmentConflicts(equipmentByDay(list)).filter((c) => c.users.some((u) => u.id === id));
-  }, [projects, form, id]);
+    return equipmentConflicts(equipmentByDay(list, schedules)).filter((c) => c.users.some((u) => u.id === id));
+  }, [projects, form, id, schedules]);
 
   // ---- 렌더 --------------------------------------------------
 

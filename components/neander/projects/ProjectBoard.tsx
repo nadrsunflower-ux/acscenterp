@@ -7,6 +7,8 @@
 //    일정 — 날짜 순 큰 줄(이번 주 · 다음 주 · 이번 달 남은 날 · 달마다 · 지난 일정) + 오른쪽 장비 · 날짜 없는 건
 //    보드 — 상태별 기둥에 큰 카드. 옮길 수 있으면(onStatusChange) 카드를 끌어 다른 기둥에 놓아 상태를 바꾼다
 //    달력 — 일주일이 한 줄인 보통 달력. 날짜 칸에 그날 쓰는 장비를 글로, 모자라면 칸이 빨갛다
+//    주   — 일주일을 시간 칸으로(구글 캘린더처럼) · 팀 일정 · 인력 배지 · 모자라는 시간대 (2026-12-11, WeekView.tsx)
+//  장비는 팀 일정에 적은 시간으로 센다 — 일정이 없는 프로젝트만 하루 단위 (equipment.ts)
 //    표   — 바깥이 준 표(재무 권한자는 프로젝트 손익 표, 팀원은 운영 표)
 //  글씨는 13px 아래로 내리지 않는다 — 이름 19~21px, 숫자 18px 이상 (사용자: 작은 글씨를 읽기 힘들다).
 //  계산은 lib/neander/projects/board.ts.
@@ -14,10 +16,13 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Columns3, FolderOpen, List, SearchX, Table2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Columns3, FolderOpen, List, SearchX, Table2 } from "lucide-react";
 import { Card, EmptyState, Icon, PageHeader, PageShell, SearchInput, cn, useStickyState, useToast } from "@/components/neander/ui";
 import { addDays, todayStrKST } from "@/lib/neander/format";
 import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, equipmentByDay, type EquipmentProject } from "@/lib/neander/finance/equipment";
+import { useAppData } from "@/components/neander/app-data";
+import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
+import { WeekView } from "@/components/neander/projects/WeekView";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { PIPELINE_TAB_LABEL, PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
 import {
@@ -35,6 +40,7 @@ import {
   rangeLabel,
   shiftYm,
   shortagesAhead,
+  sundayOf,
   upcomingGroups,
   weekBars,
   weekdayKo,
@@ -66,7 +72,7 @@ export function DdayBadge({ n, className }: { n: number; className?: string }) {
   return <span className={cn("inline-flex h-[30px] items-center whitespace-nowrap rounded-lg px-3 text-[16px] font-extrabold", DD_TONE[n < 0 ? "cool" : ddayTone(n)], className)}>{ddayLabel(n)}</span>;
 }
 
-const VIEW_ICON = { upcoming: List, board: Columns3, calendar: CalendarDays, table: Table2 } as const;
+const VIEW_ICON = { upcoming: List, board: Columns3, calendar: CalendarDays, week: CalendarClock, table: Table2 } as const;
 
 export interface ProjectBoardProps {
   items: BoardItem[];
@@ -88,10 +94,15 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
   const [view, setView] = useStickyState<ProjectView3>("projects.view", "upcoming");
   const [q, setQ] = useState("");
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [week, setWeek] = useState(() => sundayOf(today));
+  const { members } = useAppData();
+
+  // 팀 일정 — 「주」 보기의 시간 칸, 그리고 장비를 시간으로 세는 근거 (equipment.ts EquipmentBlock)
+  const schedules = useTeamSchedules();
 
   const equipProjects: EquipmentProject[] = items;
-  const byDay = useMemo(() => equipmentByDay(equipProjects), [equipProjects]);
-  const shortages = useMemo(() => shortagesAhead(equipProjects, today), [equipProjects, today]);
+  const byDay = useMemo(() => equipmentByDay(equipProjects, schedules), [equipProjects, schedules]);
+  const shortages = useMemo(() => shortagesAhead(equipProjects, today, schedules), [equipProjects, today, schedules]);
 
   const needle = q.trim().toLowerCase();
   const shown = useMemo(
@@ -154,8 +165,8 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
         <ShortageBanner
           shortages={shortages}
           onShow={() => {
-            setMonth(shortages[0].from.slice(0, 7));
-            setView("calendar");
+            setWeek(sundayOf(shortages[0].from));
+            setView("week");
           }}
         />
       )}
@@ -164,6 +175,8 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
         <EmptyState icon={FolderOpen} title="아직 프로젝트가 없습니다" />
       ) : view === "table" ? (
         renderTable(status, q)
+      ) : view === "week" ? (
+        <WeekView items={shown} all={items} schedules={schedules} members={members} byDay={byDay} shortages={shortages} today={today} week={week} setWeek={setWeek} detailHref={detailHref} />
       ) : shown.length === 0 && view !== "calendar" ? (
         <EmptyState icon={SearchX} title="조건에 맞는 프로젝트가 없습니다" className="py-12" />
       ) : view === "upcoming" ? (
@@ -187,7 +200,8 @@ function ShortageBanner({ shortages, onShow }: { shortages: ReturnType<typeof sh
       <Icon icon={AlertTriangle} size={30} className="shrink-0 text-nd-danger" />
       <div className="min-w-0 flex-1">
         <div className="text-[20px] font-extrabold text-nd-danger-text">
-          {when} {EQUIPMENT_LABEL[c.kind]}가 {c.need - c.owned}대 모자랍니다
+          {when}
+          {c.time ? ` ${c.time}` : ""} {EQUIPMENT_LABEL[c.kind]}가 {c.need - c.owned}대 모자랍니다
         </div>
         <div className="mt-1 text-[16px] text-red-900">
           필요 {c.need}대 · 보유 {c.owned}대 — {c.users.map((u) => `${calName(u.name)} ${u.count}대`).join(" + ")}
@@ -195,7 +209,7 @@ function ShortageBanner({ shortages, onShow }: { shortages: ReturnType<typeof sh
         </div>
       </div>
       <button type="button" onClick={onShow} className="h-11 rounded-xl border border-red-300 bg-white px-5 text-[16px] font-bold text-nd-danger-text hover:bg-red-50">
-        달력에서 보기 →
+        그 주 시간표 보기 →
       </button>
     </div>
   );

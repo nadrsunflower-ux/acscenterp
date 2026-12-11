@@ -15,6 +15,7 @@ import {
   equipmentByDay,
   equipmentConflicts,
   equipmentRange,
+  type EquipmentBlock,
   type EquipmentConflict,
   type EquipmentDay,
   type EquipmentKind,
@@ -23,8 +24,8 @@ import {
 } from "@/lib/neander/finance/equipment";
 import type { ProjectStatus } from "@/lib/neander/finance/project";
 
-export type ProjectView3 = "upcoming" | "board" | "calendar" | "table";
-export const PROJECT_VIEW_LABEL: Record<ProjectView3, string> = { upcoming: "일정", board: "보드", calendar: "달력", table: "표" };
+export type ProjectView3 = "upcoming" | "board" | "calendar" | "week" | "table";
+export const PROJECT_VIEW_LABEL: Record<ProjectView3, string> = { upcoming: "일정", board: "보드", calendar: "달력", week: "주", table: "표" };
 
 /** 보기마다 한 줄 — 금액은 재무 권한자만 */
 export interface BoardItem {
@@ -74,7 +75,7 @@ export const rangeLabel = (r: { from: string; to: string }): string => (r.from =
 export const monthTitle = (ym: string): string => `${ym.slice(0, 4)}년 ${Number(ym.slice(5, 7))}월`;
 
 /** 그 날이 든 주의 일요일 (달력이 일요일부터라 묶음도 맞춘다) */
-const sundayOf = (ymd: string): string => addDays(ymd, -new Date(`${ymd}T00:00:00Z`).getUTCDay());
+export const sundayOf = (ymd: string): string => addDays(ymd, -new Date(`${ymd}T00:00:00Z`).getUTCDay());
 
 export interface UpcomingGroup {
   key: string;
@@ -137,8 +138,8 @@ export function shiftYm(ym: string, delta: number): string {
 }
 
 /** 오늘 이후로 남은 장비 부족 — 가까운 것부터 */
-export function shortagesAhead(projects: EquipmentProject[], today: string): EquipmentConflict[] {
-  return equipmentConflicts(equipmentByDay(projects)).filter((c) => c.to >= today);
+export function shortagesAhead(projects: EquipmentProject[], today: string, blocks: EquipmentBlock[] = []): EquipmentConflict[] {
+  return equipmentConflicts(equipmentByDay(projects, blocks)).filter((c) => c.to >= today);
 }
 
 /** 이 프로젝트가 장비 부족에 걸렸는가 (오늘 이후) */

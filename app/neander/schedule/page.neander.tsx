@@ -427,7 +427,18 @@ function ScheduleCard({ schedule }: { schedule: Schedule }) {
             )}
             {past && <Badge tone="neutral">지난 일정</Badge>}
           </div>
-          <div className="mt-2 text-nd-body font-semibold text-nd-fg">{schedule.title}</div>
+          <div className="mt-2 text-nd-body font-semibold text-nd-fg">
+            {schedule.startTime && (
+              <span className="nd-num mr-2 text-nd-accent-strong">
+                {schedule.startTime}
+                {schedule.endTime ? `~${schedule.endTime}` : ""}
+              </span>
+            )}
+            {schedule.title}
+          </div>
+          {(schedule.guests?.length ?? 0) > 0 && (
+            <div className="mt-1 text-nd-caption text-nd-fg-2">함께: {schedule.guests!.join(" · ")}</div>
+          )}
           {schedule.content && (
             <p className="mt-1 whitespace-pre-wrap text-nd-body text-nd-fg-2">{schedule.content}</p>
           )}

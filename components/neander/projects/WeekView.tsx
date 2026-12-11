@@ -1,0 +1,678 @@
+"use client";
+
+// ============================================================
+//  프로젝트 「주」 보기 — 구글 캘린더처럼 일주일을 시간 칸으로 (2026-12-11 사용자)
+// ------------------------------------------------------------
+//  · 맨 위 날짜 줄 — 그날 쓰는 장비(가장 많이 겹친 순간 / 보유) · 그날 일하는 사람 배지
+//  · 「하루 종일」 줄 — 프로젝트 기간 막대(달력과 같은 막대) + 시간이 없는 일정
+//  · 시간 칸 — 팀 일정(neander_schedules). 프로젝트마다 색, 사람마다 「동주」 같은 배지, 장비 대수.
+//    장비가 모자라는 시간대는 그 날 칸에 빨간 띠.
+//  · 빈 칸을 누르면 그 시각에 새 일정, 일정을 누르면 고치는 창(고치면 바로 저장 — 사용자 「저장 버튼 없이」).
+//  · 위의 사람 배지를 누르면 그 사람 일정만 진하게 — 인력 배치를 본다.
+//  장비 계산은 lib/neander/finance/equipment.ts(일정에 적은 장비는 그 일정부터 같은 프로젝트의 마지막
+//  일정이 끝날 때까지), 칸 배치는 lib/neander/projects/week.ts.
+//  글씨는 13px 아래로 내리지 않는다(사용자).
+// ============================================================
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import Link from "next/link";
+import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Button, Card, Dialog, Field, Icon, Input, MemberAvatar, Select, Textarea, Tooltip, cn, useConfirm, useToast } from "@/components/neander/ui";
+import { EQUIPMENT_ICON, EquipmentStepper } from "@/components/neander/finance/EquipmentFields";
+import { addSchedule, deleteSchedule, updateSchedule } from "@/lib/neander/db/schedules";
+import { addDays } from "@/lib/neander/format";
+import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, EQUIPMENT_OWNED, equipmentText, hasEquipment, minToHm, type EquipmentDay, type ProjectEquipment } from "@/lib/neander/finance/equipment";
+import { calName } from "@/lib/neander/finance/project-calendar";
+import { PROJECT_STATUS_LABEL } from "@/lib/neander/finance/project";
+import { inShortage, itemRange, mdLabel, sundayOf, weekBars, weekdayKo, type BoardItem, type shortagesAhead } from "@/lib/neander/projects/board";
+import { NO_PROJECT_COLOR, colorMap, hourRange, layoutDay, shortName, slotOf, splitTitle, type WeekSchedule } from "@/lib/neander/projects/week";
+import type { Member, Schedule } from "@/lib/neander/types";
+
+const HOUR_PX = 60;
+const ALLDAY_LANE = 40;
+const GUTTER = "64px";
+
+type Color = { bar: string; bg: string; text: string };
+
+/** 「동주」 배지 — 팀원은 팀원 색, 외부 인력은 회색 테두리 */
+export function PersonBadge({ name, color, guest, dim, className }: { name: string; color?: string; guest?: boolean; dim?: boolean; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center whitespace-nowrap rounded-full px-2 text-[13px] font-bold leading-none",
+        guest ? "border border-slate-400 bg-white text-nd-fg-2" : "text-white",
+        dim && "opacity-40",
+        className,
+      )}
+      style={guest ? undefined : { backgroundColor: color ?? "#52525b" }}
+      title={guest ? `${name} (팀원 아님)` : name}
+    >
+      {shortName(name)}
+    </span>
+  );
+}
+
+interface Person {
+  key: string;
+  name: string;
+  color?: string;
+  guest: boolean;
+}
+
+const peopleOf = (s: WeekSchedule, members: Map<string, Member>): Person[] => [
+  ...(s.targetIds ?? []).map((id) => members.get(id)).filter((m): m is Member => !!m).map((m) => ({ key: `m:${m.id}`, name: m.name, color: m.color, guest: false })),
+  ...(s.guests ?? []).map((g) => ({ key: `g:${g}`, name: g, guest: true })),
+];
+
+export function WeekView({
+  items,
+  all,
+  schedules,
+  members,
+  byDay,
+  shortages,
+  today,
+  week,
+  setWeek,
+  detailHref,
+}: {
+  /** 막대로 그릴 프로젝트(탭 · 검색을 거친 것) */
+  items: BoardItem[];
+  /** 모든 프로젝트 — 일정의 프로젝트 이름 · 고르기 목록 */
+  all: BoardItem[];
+  schedules: Schedule[];
+  members: Member[];
+  byDay: Map<string, EquipmentDay>;
+  shortages: ReturnType<typeof shortagesAhead>;
+  today: string;
+  /** 그 주의 일요일 */
+  week: string;
+  setWeek: (sunday: string) => void;
+  detailHref: (id: string) => string;
+}) {
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
+  const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  const projectMap = useMemo(() => new Map(all.map((p) => [p.id, p])), [all]);
+  const weekItems = useMemo(() => schedules.filter((s) => s.date >= days[0] && s.date <= days[6]), [schedules, days]);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ schedule?: Schedule; draft?: Partial<Schedule> } | null>(null);
+
+  const liveItems = useMemo(() => items.filter((p) => p.status !== "cancelled"), [items]);
+  const { bars, lanes } = useMemo(() => weekBars(days, liveItems), [days, liveItems]);
+  const colors = useMemo(
+    () => colorMap([...bars.map((b) => b.item.id), ...weekItems.slice().sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? "").localeCompare(b.startTime ?? "")).map((s) => s.projectId)]),
+    [bars, weekItems],
+  );
+  const colorOf = (projectId?: string): Color => (projectId && colors.get(projectId)) || NO_PROJECT_COLOR;
+
+  const [h0, h1] = useMemo(() => hourRange(weekItems), [weekItems]);
+  const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
+  const untimed = (d: string) => weekItems.filter((s) => s.date === d && !slotOf(s));
+  const maxUntimed = Math.max(0, ...days.map((d) => untimed(d).length));
+  const alldayLanes = lanes + maxUntimed;
+
+  // 이번 주에 나오는 사람 — 팀원 먼저, 외부 인력 뒤
+  const weekPeople = useMemo(() => {
+    const seen = new Map<string, Person>();
+    for (const s of weekItems) for (const p of peopleOf(s, memberMap)) if (!seen.has(p.key)) seen.set(p.key, p);
+    return [...seen.values()].sort((a, b) => Number(a.guest) - Number(b.guest) || a.name.localeCompare(b.name, "ko"));
+  }, [weekItems, memberMap]);
+  const hasFocus = (s: WeekSchedule) => !focus || peopleOf(s, memberMap).some((p) => p.key === focus);
+
+  // 지금 시각 줄
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const nowMin = (() => {
+    const k = new Date(now.getTime() + 9 * 3_600_000);
+    return k.getUTCHours() * 60 + k.getUTCMinutes();
+  })();
+
+  const openNew = (date: string, startMin?: number) => {
+    const draft: Partial<Schedule> = { date, targetIds: [] };
+    if (startMin !== undefined) {
+      draft.startTime = minToHm(startMin);
+      draft.endTime = minToHm(Math.min(1440, startMin + 60));
+    }
+    setEditing({ draft });
+  };
+  const clickSlot = (e: MouseEvent<HTMLDivElement>, date: string) => {
+    if (e.target !== e.currentTarget) return;
+    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    const min = h0 * 60 + Math.floor(y / (HOUR_PX / 2)) * 30;
+    openNew(date, Math.max(0, Math.min(1410, min)));
+  };
+
+  const weekShort = shortages.filter((c) => c.from <= days[6] && c.to >= days[0]);
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[16px] font-semibold text-nd-fg-2">
+        <span className="font-medium text-nd-fg-3">빈 칸을 누르면 그 시각에 새 일정 · 일정을 누르면 고치기 · 위 사람 배지를 누르면 그 사람 일정만 진하게</span>
+      </div>
+      <Card as="section" aria-label="주 보기" padding="none" className="overflow-hidden">
+        {/* ---- 머리: 주 넘기기 · 사람 ---- */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
+          <div className="flex items-center gap-3">
+            <button type="button" aria-label="지난주" onClick={() => setWeek(addDays(week, -7))} className="grid h-11 w-11 place-items-center rounded-xl border border-nd-border bg-nd-content hover:bg-nd-sunken">
+              <Icon icon={ChevronLeft} size={20} />
+            </button>
+            <h2 className="min-w-[14rem] text-center text-[24px] font-extrabold">
+              {Number(days[0].slice(5, 7))}월 {Number(days[0].slice(8))}일 ~ {days[6].slice(5, 7) !== days[0].slice(5, 7) && `${Number(days[6].slice(5, 7))}월 `}
+              {Number(days[6].slice(8))}일
+            </h2>
+            <button type="button" aria-label="다음 주" onClick={() => setWeek(addDays(week, 7))} className="grid h-11 w-11 place-items-center rounded-xl border border-nd-border bg-nd-content hover:bg-nd-sunken">
+              <Icon icon={ChevronRight} size={20} />
+            </button>
+            <button type="button" onClick={() => setWeek(sundayOf(today))} className="h-11 rounded-xl border border-nd-border bg-nd-content px-4 text-[16px] font-bold hover:bg-nd-sunken">
+              이번 주
+            </button>
+            <Button icon={Plus} size="lg" variant="secondary" onClick={() => openNew(today >= days[0] && today <= days[6] ? today : days[1])}>
+              새 일정
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="사람으로 보기">
+            <span className="text-[15px] font-bold text-nd-fg-2">인력</span>
+            {weekPeople.length === 0 && <span className="text-[15px] text-nd-fg-3">이번 주 일정에 사람이 없습니다</span>}
+            {weekPeople.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={focus === p.key}
+                onClick={() => setFocus((f) => (f === p.key ? null : p.key))}
+                className={cn("rounded-full p-0.5 transition-shadow", focus === p.key ? "ring-2 ring-nd-fg" : "hover:ring-2 hover:ring-nd-border")}
+              >
+                <PersonBadge name={p.name} color={p.color} guest={p.guest} dim={!!focus && focus !== p.key} className="h-8 px-3 text-[15px]" />
+              </button>
+            ))}
+            {focus && (
+              <button type="button" onClick={() => setFocus(null)} className="text-[15px] font-bold text-nd-accent-strong hover:underline">
+                모두 보기
+              </button>
+            )}
+          </div>
+        </div>
+
+        {weekShort.length > 0 && (
+          <div role="alert" className="mx-6 mb-3 flex flex-col gap-1 rounded-xl bg-nd-danger-soft px-4 py-3 text-[15px] text-nd-danger-text">
+            {weekShort.map((c) => (
+              <div key={`${c.kind}:${c.from}`} className="flex items-start gap-2">
+                <Icon icon={AlertTriangle} size={17} className="mt-0.5 shrink-0" />
+                <span>
+                  <b>
+                    {c.from === c.to ? mdLabel(c.from) : `${mdLabel(c.from)} ~ ${mdLabel(c.to)}`}
+                    {c.time ? ` ${c.time}` : ""} {EQUIPMENT_LABEL[c.kind]} {c.need}대 필요 · 보유 {c.owned}대
+                  </b>{" "}
+                  — {c.users.map((u) => `${calName(u.name)} ${u.count}`).join(" + ")}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <div className="min-w-[980px]">
+            {/* ---- 날짜 줄 ---- */}
+            <div className="grid border-t border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))` }}>
+              <div />
+              {days.map((d, i) => {
+                const day = byDay.get(d);
+                const people = (() => {
+                  const seen = new Map<string, Person>();
+                  for (const s of weekItems) if (s.date === d) for (const p of peopleOf(s, memberMap)) seen.set(p.key, p);
+                  return [...seen.values()].sort((a, b) => Number(a.guest) - Number(b.guest) || a.name.localeCompare(b.name, "ko"));
+                })();
+                const isToday = d === today;
+                return (
+                  <div key={d} className={cn("min-w-0 border-l border-nd-line px-2.5 py-2.5", day && EQUIPMENT_KINDS.some((k) => day.over[k].length > 0) && "bg-nd-danger-soft")}>
+                    <div className="flex items-baseline gap-2">
+                      <span className={cn("text-[16px] font-bold", i === 0 ? "text-nd-danger-text" : i === 6 ? "text-nd-accent-strong" : "text-nd-fg-2")}>{weekdayKo(d)}</span>
+                      <span className={cn("nd-num text-[24px] font-extrabold leading-none", isToday && "grid h-10 w-10 place-items-center rounded-full bg-nd-accent text-white")}>{Number(d.slice(8))}</span>
+                    </div>
+                    {day && <DayEquipment day={day} />}
+                    {people.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {people.map((p) => (
+                          <PersonBadge key={p.key} name={p.name} color={p.color} guest={p.guest} dim={!!focus && focus !== p.key} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* ---- 하루 종일: 프로젝트 막대 + 시간 없는 일정 ---- */}
+            <div className="relative grid border-t border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))`, minHeight: Math.max(1, alldayLanes) * ALLDAY_LANE + 10 }}>
+              <div className="px-1.5 pt-2 text-right text-[13px] font-semibold text-nd-fg-3">하루 종일</div>
+              {days.map((d) => (
+                <div key={d} className="relative border-l border-nd-line" onDoubleClick={() => openNew(d)}>
+                  {untimed(d).map((s, j) => {
+                    const c = colorOf(s.projectId);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setEditing({ schedule: s })}
+                        className={cn("absolute inset-x-1 flex h-[34px] items-center gap-1 overflow-hidden rounded-lg border-l-4 px-2 text-left text-[13px] font-bold", !hasFocus(s) && "opacity-30")}
+                        style={{ top: 5 + (lanes + j) * ALLDAY_LANE, borderColor: c.bar, backgroundColor: c.bg, color: c.text }}
+                        title={s.title}
+                      >
+                        <span className="truncate">{splitTitle(s.title).rest}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+              {bars.map((b) => {
+                const c = colorOf(b.item.id);
+                const short = inShortage(b.item.id, shortages);
+                return (
+                  <Link
+                    key={b.item.id}
+                    href={detailHref(b.item.id)}
+                    title={`${b.item.name} · ${PROJECT_STATUS_LABEL[b.item.status]}${hasEquipment(b.item.equipment) ? ` · ${equipmentText(b.item.equipment)}` : ""}`}
+                    className={cn(
+                      "absolute flex h-[34px] items-center overflow-hidden px-3 text-[14px] font-bold text-white hover:brightness-95",
+                      b.item.status !== "active" && "border-2 border-dashed",
+                      short && "ring-[3px] ring-red-400",
+                      b.fromBefore ? "rounded-l-none" : "rounded-l-lg",
+                      b.toAfter ? "rounded-r-none" : "rounded-r-lg",
+                    )}
+                    style={{
+                      top: 5 + b.lane * ALLDAY_LANE,
+                      left: `calc(${GUTTER} + ${b.col} * (100% - ${GUTTER}) / 7 + 4px)`,
+                      width: `calc(${b.span} * (100% - ${GUTTER}) / 7 - 8px)`,
+                      backgroundColor: b.item.status === "active" ? c.bar : c.bg,
+                      borderColor: c.bar,
+                      color: b.item.status === "active" ? "#fff" : c.text,
+                    }}
+                  >
+                    <span className="truncate">
+                      {b.fromBefore && "← "}
+                      {calName(b.item.name)}
+                      {b.item.status !== "active" && ` · ${PROJECT_STATUS_LABEL[b.item.status]}`}
+                      {b.toAfter && " →"}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* ---- 시간 칸 ---- */}
+            <div className="grid border-t-2 border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))` }}>
+              <div className="relative" style={{ height: hours.length * HOUR_PX }}>
+                {hours.map((h, i) => (
+                  <div key={h} className="absolute right-2 -translate-y-1/2 text-[13px] font-semibold text-nd-fg-3" style={{ top: i * HOUR_PX }}>
+                    {i === 0 ? "" : `${h}시`}
+                  </div>
+                ))}
+              </div>
+              {days.map((d) => {
+                const day = byDay.get(d);
+                const placed = layoutDay(weekItems.filter((s) => s.date === d));
+                return (
+                  <div
+                    key={d}
+                    data-week-day={d}
+                    className={cn("relative cursor-cell border-l border-nd-line", d === today && "bg-nd-accent-soft/30")}
+                    style={{ height: hours.length * HOUR_PX, backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR_PX - 1}px, rgb(0 0 0 / 0.08) ${HOUR_PX - 1}px, rgb(0 0 0 / 0.08) ${HOUR_PX}px)` }}
+                    onClick={(e) => clickSlot(e, d)}
+                  >
+                    {/* 장비가 모자라는 시간대 */}
+                    {day &&
+                      EQUIPMENT_KINDS.flatMap((k) =>
+                        day.over[k].map((span) => {
+                          const top = Math.max(0, (span.from - h0 * 60) * (HOUR_PX / 60));
+                          const bottom = Math.min(hours.length * HOUR_PX, (span.to - h0 * 60) * (HOUR_PX / 60));
+                          if (bottom <= top) return null;
+                          return (
+                            <div
+                              key={`${k}:${span.from}`}
+                              className="pointer-events-none absolute inset-x-0 border-y-2 border-red-400 bg-red-500/10"
+                              style={{ top, height: bottom - top }}
+                            >
+                              <span className="absolute right-1 top-1 rounded bg-nd-danger px-1.5 py-0.5 text-[13px] font-bold text-white">
+                                {EQUIPMENT_LABEL[k]} 모자람 {minToHm(span.from)}~{minToHm(span.to)}
+                              </span>
+                            </div>
+                          );
+                        }),
+                      )}
+                    {d === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 && (
+                      <div className="pointer-events-none absolute inset-x-0 z-[3] h-0.5 bg-nd-danger" style={{ top: (nowMin - h0 * 60) * (HOUR_PX / 60) }}>
+                        <span className="absolute -left-1 -top-[5px] h-3 w-3 rounded-full bg-nd-danger" />
+                      </div>
+                    )}
+                    {placed.map(({ item: s, from, to, col, cols }) => {
+                      const c = colorOf(s.projectId);
+                      const top = (from - h0 * 60) * (HOUR_PX / 60);
+                      const height = Math.max(26, (to - from) * (HOUR_PX / 60) - 2);
+                      const { tag, rest } = splitTitle(s.title);
+                      const proj = s.projectId ? projectMap.get(s.projectId) : undefined;
+                      const people = peopleOf(s, memberMap);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setEditing({ schedule: s })}
+                          data-week-block={s.id}
+                          className={cn(
+                            "absolute z-[2] flex flex-col items-start gap-0.5 overflow-hidden rounded-lg border-l-4 px-1.5 py-1 text-left shadow-sm transition-opacity hover:z-[4] hover:shadow-md",
+                            !hasFocus(s) && "opacity-25",
+                          )}
+                          style={{
+                            top,
+                            height,
+                            left: `calc(${col} * 100% / ${cols} + 2px)`,
+                            width: `calc(100% / ${cols} - 4px)`,
+                            borderColor: c.bar,
+                            backgroundColor: c.bg,
+                            color: c.text,
+                          }}
+                          title={[`${minToHm(from)}~${minToHm(to)} ${s.title}`, people.length ? `인력 ${people.map((p) => shortName(p.name)).join(" · ")}` : "", hasEquipment(s.equipment) ? `장비 ${equipmentText(s.equipment)} (이 일정부터 철수까지)` : ""].filter(Boolean).join("\n")}
+                        >
+                          {height < 80 ? (
+                            // 짧은 일정 — 시간과 제목을 한 줄에 (배지에 제목이 밀려 안 보이지 않게)
+                            <span className="line-clamp-1 text-[14px] font-extrabold leading-snug">
+                              <span className="nd-num mr-1 text-[13px] font-bold opacity-80">{minToHm(from)}</span>
+                              {rest}
+                            </span>
+                          ) : (
+                            <>
+                              <span className="nd-num text-[13px] font-bold leading-tight opacity-80">
+                                {minToHm(from)}~{minToHm(to)}
+                              </span>
+                              <span className={cn("text-[14px] font-extrabold leading-snug", height < 120 ? "line-clamp-2" : "line-clamp-3")}>{rest}</span>
+                            </>
+                          )}
+                          {height >= 100 && (proj || tag) && <span className="line-clamp-1 text-[13px] font-semibold opacity-80">{proj ? calName(proj.name) : tag}</span>}
+                          {(people.length > 0 || hasEquipment(s.equipment)) && height >= 50 && (
+                            <span className="mt-auto flex flex-wrap gap-1 pt-0.5">
+                              {people.map((p) => (
+                                <PersonBadge key={p.key} name={p.name} color={p.color} guest={p.guest} dim={!!focus && focus !== p.key} />
+                              ))}
+                              {EQUIPMENT_KINDS.filter((k) => (s.equipment?.[k] ?? 0) > 0).map((k) => (
+                                <span key={k} className="inline-flex h-6 items-center gap-0.5 rounded-full bg-white/80 px-1.5 text-[13px] font-bold" title={`${EQUIPMENT_LABEL[k]} ${s.equipment![k]}대`}>
+                                  <Icon icon={EQUIPMENT_ICON[k]} size={13} />
+                                  {s.equipment![k]}
+                                </span>
+                              ))}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {editing && (
+        <ScheduleDialog
+          key={editing.schedule?.id ?? "new"}
+          schedule={editing.schedule}
+          draft={editing.draft}
+          projects={all}
+          members={members}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** 날짜 줄의 장비 — 「포토부스 3/3」, 모자라면 빨강. 커서를 두면 그 순간 쓰는 프로젝트 */
+function DayEquipment({ day }: { day: EquipmentDay }) {
+  const kinds = EQUIPMENT_KINDS.filter((k) => day.used[k] > 0);
+  if (kinds.length === 0) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1">
+      {kinds.map((k) => {
+        const over = day.over[k].length > 0;
+        return (
+          <Tooltip
+            key={k}
+            label={
+              <div className="text-[13px] leading-relaxed">
+                <div className="font-bold">
+                  {EQUIPMENT_LABEL[k]} 가장 많이 쓸 때 {day.used[k]}대 · 보유 {EQUIPMENT_OWNED[k]}대
+                </div>
+                {day.users[k].map((u) => (
+                  <div key={u.id}>
+                    {calName(u.name)} {u.count}대
+                  </div>
+                ))}
+                {over && <div className="font-bold text-red-300">모자람 {day.over[k].map((x) => `${minToHm(x.from)}~${minToHm(x.to)}`).join(", ")}</div>}
+                {!day.timed && <div className="opacity-80">시간 일정이 없어 하루 전체로 셈</div>}
+              </div>
+            }
+          >
+            <span className={cn("inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] font-extrabold", over ? "bg-nd-danger text-white" : "bg-slate-100 text-nd-fg")}>
+              <Icon icon={EQUIPMENT_ICON[k]} size={13} />
+              {EQUIPMENT_LABEL[k]} {day.used[k]}/{EQUIPMENT_OWNED[k]}
+            </span>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---- 일정 고치기 창 --------------------------------------------------
+
+const toForm = (s: Partial<Schedule>) => ({
+  title: s.title ?? "",
+  date: s.date ?? "",
+  startTime: s.startTime ?? "",
+  endTime: s.endTime ?? "",
+  projectId: s.projectId ?? "",
+  targetIds: s.targetIds ?? [],
+  guests: (s.guests ?? []).join(", "),
+  equipment: s.equipment,
+  content: s.content ?? "",
+});
+type Form = ReturnType<typeof toForm>;
+
+const toInput = (f: Form) => ({
+  title: f.title.trim(),
+  date: f.date,
+  startTime: f.startTime || undefined,
+  endTime: f.startTime && f.endTime ? f.endTime : undefined,
+  projectId: f.projectId || undefined,
+  targetIds: f.targetIds,
+  guests: f.guests.split(/[,·]/).map((g) => g.trim()).filter(Boolean).length ? f.guests.split(/[,·]/).map((g) => g.trim()).filter(Boolean) : undefined,
+  equipment: hasEquipment(f.equipment) ? (f.equipment as ProjectEquipment) : undefined,
+  content: f.content.trim() || undefined,
+});
+
+function formError(f: Form): string | null {
+  if (!f.title.trim()) return "제목을 적어 주세요.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return "날짜를 골라 주세요.";
+  if (f.startTime && f.endTime && f.endTime <= f.startTime) return "끝 시간이 시작보다 늦어야 합니다.";
+  return null;
+}
+
+function ScheduleDialog({
+  schedule,
+  draft,
+  projects,
+  members,
+  onClose,
+}: {
+  schedule?: Schedule;
+  draft?: Partial<Schedule>;
+  projects: BoardItem[];
+  members: Member[];
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [form, setForm] = useState<Form>(() => toForm(schedule ?? draft ?? {}));
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [message, setMessage] = useState<string | null>(null);
+  const lastSent = useRef(JSON.stringify(toInput(toForm(schedule ?? {}))));
+  const creating = !schedule;
+  const err = formError(form);
+
+  // 고치는 중이면 손을 멈추고 0.8초 뒤 저장 (사용자 「저장 버튼 없이」)
+  useEffect(() => {
+    if (creating || err) return;
+    const body = JSON.stringify(toInput(form));
+    if (body === lastSent.current) return;
+    const t = window.setTimeout(async () => {
+      setState("saving");
+      try {
+        await updateSchedule(schedule!.id, toInput(form));
+        lastSent.current = body;
+        setState("saved");
+        setMessage(null);
+      } catch (e) {
+        setState("error");
+        setMessage(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      }
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [form, creating, err, schedule]);
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const project = projects.find((p) => p.id === form.projectId);
+  const projectOptions = useMemo(
+    () =>
+      projects
+        .filter((p) => p.status !== "cancelled" && (p.status !== "done" || p.id === form.projectId))
+        .map((p) => ({ p, from: itemRange(p)?.from ?? "9999" }))
+        .sort((a, b) => a.from.localeCompare(b.from)),
+    [projects, form.projectId],
+  );
+
+  const create = async () => {
+    if (err) return setMessage(err);
+    setState("saving");
+    try {
+      await addSchedule(toInput(form));
+      toast.success("일정을 만들었습니다.");
+      onClose();
+    } catch (e) {
+      setState("error");
+      setMessage(e instanceof Error ? e.message : "만들지 못했습니다.");
+    }
+  };
+  const remove = async () => {
+    if (!schedule) return;
+    if (!(await confirm({ title: "이 일정을 지울까요?", message: schedule.title, tone: "danger", confirmLabel: "지우기" }))) return;
+    await deleteSchedule(schedule.id);
+    toast.success("일정을 지웠습니다.");
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      title={creating ? "새 일정" : "일정"}
+      description={
+        creating
+          ? "프로젝트 · 시간 · 사람 · 장비를 적으면 「주」 보기와 장비 겹침에 바로 들어갑니다."
+          : state === "saving"
+            ? "저장 중…"
+            : state === "saved"
+              ? "✓ 저장됨 — 고치면 바로 저장됩니다"
+              : state === "error"
+                ? `저장하지 못했습니다 — ${message ?? ""}`
+                : "고치면 바로 저장됩니다"
+      }
+      footer={
+        <>
+          {!creating && (
+            <Button variant="ghost" icon={Trash2} className="mr-auto text-nd-danger-text" onClick={() => void remove()}>
+              지우기
+            </Button>
+          )}
+          {creating ? (
+            <>
+              <Button variant="secondary" onClick={onClose}>
+                취소
+              </Button>
+              <Button onClick={() => void create()} loading={state === "saving"} disabled={!!err}>
+                만들기
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" onClick={onClose}>
+              닫기
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4 text-[15px]">
+        <Field label="제목">
+          <Input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="예: 1차 설치 · 양재 aT센터" autoFocus={creating} />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="날짜">
+            <Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />
+          </Field>
+          <Field label="시작" hint="비우면 하루 종일">
+            <Input type="time" step={600} value={form.startTime} onChange={(e) => set("startTime", e.target.value)} />
+          </Field>
+          <Field label="끝">
+            <Input type="time" step={600} value={form.endTime} onChange={(e) => set("endTime", e.target.value)} disabled={!form.startTime} />
+          </Field>
+        </div>
+        <Field label="프로젝트">
+          <Select value={form.projectId} onChange={(e) => set("projectId", e.target.value)}>
+            <option value="">프로젝트 없음</option>
+            {projectOptions.map(({ p, from }) => (
+              <option key={p.id} value={p.id}>
+                {from !== "9999" ? `${mdLabel(from)} · ` : ""}
+                {calName(p.name)} ({PROJECT_STATUS_LABEL[p.status]})
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <div>
+          <div className="mb-1.5 text-nd-caption font-medium text-nd-fg-2">인력</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="팀원">
+            {members.map((m) => {
+              const on = form.targetIds.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => set("targetIds", on ? form.targetIds.filter((x) => x !== m.id) : [...form.targetIds, m.id])}
+                  className={cn("flex h-9 items-center gap-1.5 rounded-full border pl-1 pr-3 text-[14px] font-semibold", on ? "border-nd-accent bg-nd-accent-soft text-nd-fg" : "border-nd-line text-nd-fg-2 hover:bg-nd-sunken")}
+                >
+                  <MemberAvatar name={m.name} color={m.color} avatar={m.avatar} className="h-7 w-7 text-xs" />
+                  {shortName(m.name)}
+                </button>
+              );
+            })}
+          </div>
+          <Input className="mt-2" value={form.guests} onChange={(e) => set("guests", e.target.value)} placeholder="팀원이 아닌 사람 — 쉼표로 (예: 헬라, 다혜)" />
+        </div>
+        <div>
+          <div className="mb-1.5 text-nd-caption font-medium text-nd-fg-2">이 일정부터 쓰는 장비</div>
+          <EquipmentStepper value={form.equipment} onChange={(v) => set("equipment", v)} />
+          <p className="mt-2 text-[13px] text-nd-fg-3">
+            설치 일정에 적으세요 — 이 일정이 시작할 때부터 같은 프로젝트의 마지막 일정(철수)이 끝날 때까지 잡힙니다.
+            {project && hasEquipment(project.equipment) && ` 이 프로젝트 장비: ${equipmentText(project.equipment)}.`}
+            {form.equipment && hasEquipment(form.equipment) && !form.projectId && " 프로젝트를 고르지 않으면 장비를 세지 않습니다."}
+          </p>
+        </div>
+        <Field label="내용">
+          <Textarea rows={4} value={form.content} onChange={(e) => set("content", e.target.value)} />
+        </Field>
+        {message && state !== "error" && <p className="text-[14px] text-nd-danger-text">{message}</p>}
+        {creating && err && form.title && <p className="text-[14px] text-nd-danger-text">{err}</p>}
+      </div>
+    </Dialog>
+  );
+}

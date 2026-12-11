@@ -28,6 +28,7 @@ import { AlertTriangle, ArrowUpRight, ChevronDown, ChevronUp, Flag } from "lucid
 import { Button, Card, DateStepper, Dialog, Icon, SectionHeader, buttonClass, cn, useStickyState, useToast } from "@/components/neander/ui";
 import { EQUIPMENT_ICON, EquipmentConflictList, EquipmentStepper, mdDay, mdRange } from "@/components/neander/finance/EquipmentFields";
 import { setFinProjectEquipment } from "@/lib/neander/finance/client";
+import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { monthLabel, shiftMonth, thisMonthStr, todayStrKST } from "@/lib/neander/format";
 import {
   calName,
@@ -195,13 +196,14 @@ function EquipmentDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const range = equipmentRange(project);
+  const schedules = useTeamSchedules();
   const changed = equipmentText(draft) !== equipmentText(project.equipment);
   const preview = useMemo(() => {
     const list = allProjects.some((p) => p.id === project.id)
       ? allProjects.map((p) => (p.id === project.id ? { ...p, equipment: draft } : p))
       : [...allProjects, { ...project, equipment: draft }];
-    return equipmentConflicts(equipmentByDay(list)).filter((c) => c.users.some((u) => u.id === project.id));
-  }, [allProjects, project, draft]);
+    return equipmentConflicts(equipmentByDay(list, schedules)).filter((c) => c.users.some((u) => u.id === project.id));
+  }, [allProjects, project, draft, schedules]);
 
   const save = async () => {
     setSaving(true);
@@ -298,7 +300,8 @@ export function ProjectCalendar({
     [items, month],
   );
 
-  const byDay = useMemo(() => equipmentByDay(everyone), [everyone]);
+  const schedules = useTeamSchedules();
+  const byDay = useMemo(() => equipmentByDay(everyone, schedules), [everyone, schedules]);
   const conflicts = useMemo(() => equipmentConflicts(byDay), [byDay]);
   const viewFrom = weeks[0]?.[0] ?? `${month}-01`;
   const viewTo = weeks.at(-1)?.at(-1) ?? `${month}-31`;

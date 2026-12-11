@@ -5,6 +5,7 @@
 
 import type { MailRef } from "@/lib/neander/mail/types";
 import type { NoteRich } from "@/lib/neander/finance/rich-note";
+import type { ProjectEquipment } from "@/lib/neander/finance/equipment";
 
 // ---- 공통 enum / 라벨 -------------------------------------
 
@@ -240,6 +241,18 @@ export interface Schedule {
   date: string; // YYYY-MM-DD 일정 날짜
   title: string;
   content?: string;
+  /** 시작 · 끝 「HH:MM」 (2026-12-11) — 없으면 하루 일정. 프로젝트 「주」 보기가 시간 칸에 놓는다 */
+  startTime?: string;
+  endTime?: string;
+  /** 어느 프로젝트의 일정인가 (neander_fin_projects id) */
+  projectId?: string;
+  /** 팀원이 아닌 사람 — 외부 인력 · 사내지만 계정이 없는 사람 (「헬라」 · 「다혜」) */
+  guests?: string[];
+  /**
+   * 이 일정부터 쓰는 장비 — 그 시각부터 같은 프로젝트의 마지막 일정이 끝날 때까지 잡힌다
+   * (lib/neander/finance/equipment.ts EquipmentBlock). 설치 일정에 적는다.
+   */
+  equipment?: ProjectEquipment;
   createdAt: number;
   updatedAt: number;
 }

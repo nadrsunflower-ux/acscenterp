@@ -43,6 +43,7 @@ import { RichNoteEditor } from "@/components/neander/finance/RichNoteEditor";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
 import { EquipmentConflictList, EquipmentStepper, mdRange } from "@/components/neander/finance/EquipmentFields";
 import { equipmentByDay, equipmentConflicts, equipmentRange, hasEquipment } from "@/lib/neander/finance/equipment";
+import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { PROJECT_STATUS_LABEL, newTodo, type FinProjectTodo, type ProjectStatus } from "@/lib/neander/finance/project";
 import { patchProject } from "@/lib/neander/projects/client";
@@ -164,11 +165,12 @@ function ProjectOps({ id }: { id: string }) {
 
   // ---- 장비 겹침 — 고치는 중인 초안으로 다른 프로젝트와 견준다 ----
   const range = form ? equipmentRange(form) : null;
+  const schedules = useTeamSchedules();
   const conflicts = useMemo(() => {
     if (!form || !saved) return [];
     const list = projects.map((p) => (p.id === id ? { ...p, ...form } : p));
-    return equipmentConflicts(equipmentByDay(list)).filter((c) => c.users.some((u) => u.id === id));
-  }, [projects, form, saved, id]);
+    return equipmentConflicts(equipmentByDay(list, schedules)).filter((c) => c.users.some((u) => u.id === id));
+  }, [projects, form, saved, id, schedules]);
 
   if (loading) return <LoadingState />;
   if (error) return <ErrorState description={error} />;
