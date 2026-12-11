@@ -457,7 +457,7 @@ export function WeekView({
                               ))}
                               {EQUIPMENT_KINDS.filter((k) => (s.equipment?.[k] ?? 0) > 0).map((k) => (
                                 <span key={k} className="inline-flex h-6 items-center gap-0.5 rounded-full bg-white/80 px-1.5 text-[13px] font-bold" title={`${EQUIPMENT_LABEL[k]} ${s.equipment![k]}대`}>
-                                  <Icon icon={EQUIPMENT_ICON[k]} size={13} />
+                                  <Icon icon={EQUIPMENT_ICON[k]} size={15} />
                                   {s.equipment![k]}
                                 </span>
                               ))}
@@ -516,7 +516,7 @@ function DayEquipment({ day }: { day: EquipmentDay }) {
             }
           >
             <span className={cn("inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] font-extrabold", over ? "bg-nd-danger text-white" : "bg-slate-100 text-nd-fg")}>
-              <Icon icon={EQUIPMENT_ICON[k]} size={13} />
+              <Icon icon={EQUIPMENT_ICON[k]} size={15} />
               {EQUIPMENT_LABEL[k]} {day.used[k]}/{EQUIPMENT_OWNED[k]}
             </span>
           </Tooltip>

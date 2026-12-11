@@ -33,7 +33,7 @@ export function EquipmentByEvent({ day, colorOf, className }: { day: EquipmentDa
               <span className="min-w-0 flex-1 truncate">{eventName(p.name)}</span>
               {EQUIPMENT_KINDS.filter((k) => (p.equipment[k] ?? 0) > 0).map((k) => (
                 <span key={k} className="nd-num inline-flex shrink-0 items-center gap-0.5 font-extrabold" aria-label={`${EQUIPMENT_LABEL[k]} ${p.equipment[k]}대`}>
-                  <Icon icon={EQUIPMENT_ICON[k]} size={13} className="text-nd-fg-3" />
+                  <Icon icon={EQUIPMENT_ICON[k]} size={15} className="text-nd-fg-2" />
                   {p.equipment[k]}
                 </span>
               ))}

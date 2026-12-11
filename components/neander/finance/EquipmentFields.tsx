@@ -6,7 +6,8 @@
 //  계산은 lib/neander/finance/equipment.ts. 여기는 그리기만.
 // ============================================================
 
-import { AlertTriangle, Camera, Minus, MonitorSmartphone, Plus, ScrollText } from "lucide-react";
+import { AlertTriangle, Minus, Plus } from "lucide-react";
+import { KioskIcon, PhotoBoothIcon, RobotBoothIcon } from "@/components/neander/finance/equipment-icons";
 import { Icon, cn, type LucideIcon } from "@/components/neander/ui";
 import {
   EQUIPMENT_KINDS,
@@ -19,7 +20,8 @@ import {
   type ProjectEquipment,
 } from "@/lib/neander/finance/equipment";
 
-export const EQUIPMENT_ICON: Record<EquipmentKind, LucideIcon> = { photobooth: Camera, sajuBooth: ScrollText, kiosk: MonitorSmartphone };
+/** 실제 기기 모양 아이콘 (equipment-icons.ts · 2026-12-12) */
+export const EQUIPMENT_ICON: Record<EquipmentKind, LucideIcon> = { photobooth: PhotoBoothIcon, sajuBooth: RobotBoothIcon, kiosk: KioskIcon };
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 /** 「12/9(수)」 */
