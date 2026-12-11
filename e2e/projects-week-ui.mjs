@@ -107,7 +107,7 @@ try {
 
   // 장비 — 화요일: 오전 설치 1 + 오후 시상식 2 = 포토부스 3/3 (시간으로 세서 모자라지 않음) · 심사 중 팝업 1 은 일정이 없어 하루 전체 → 4/3
   await expect(page.locator('[data-week-block="s1"]')).toContainText("09:00~11:30");
-  await expect(page.locator('[data-week-block="s3"]')).toContainText("20:00철수");
+  await expect(page.locator('[data-week-block="s3"]')).toContainText("20:00~21:00철수");
   await expect(page.locator('[data-week-block="s1"]')).toContainText("가상");
   await expect(page.locator('[data-week-block="s2"]')).toContainText("헬라");
   checks.push("시간 칸 일정 · 인력 배지(팀원 · 외부)");
@@ -116,6 +116,18 @@ try {
   await expect(alert).toContainText("4대");
   await page.screenshot({ path: path.join(out, "1-week-shortage.png"), fullPage: true });
   checks.push("하루 단위 프로젝트와 겹친 시간대만 모자람 경고");
+
+  // 칸 크기 — 기본 「화면에 맞춤」 이면 스크롤 없이 한 화면, + 를 누르면 칸이 커진다
+  const fitPx = Number(await page.locator("[data-hour-px]").first().getAttribute("data-hour-px"));
+  const dims = await page.evaluate(() => ({ sh: document.scrollingElement.scrollHeight, ih: window.innerHeight, gridTop: document.querySelector("[data-hour-px]").getBoundingClientRect().top, gridH: document.querySelector("[data-hour-px]").getBoundingClientRect().height }));
+  const fits = dims.sh <= dims.ih + 2;
+  assert.ok(fits, `화면에 맞춤이면 세로 스크롤이 없어야 함 (칸 ${fitPx}px)`);
+  await page.getByRole("button", { name: "칸 크게" }).click();
+  await expect.poll(async () => Number(await page.locator("[data-hour-px]").first().getAttribute("data-hour-px"))).toBeGreaterThan(fitPx);
+  await page.screenshot({ path: path.join(out, "0-zoomed.png") });
+  await page.getByRole("button", { name: "화면에 맞춤" }).click();
+  await expect.poll(async () => Number(await page.locator("[data-hour-px]").first().getAttribute("data-hour-px"))).toBe(fitPx);
+  checks.push(`칸 크기 — 화면에 맞춤(한 시간 ${fitPx}px · 스크롤 없음) · + · 다시 맞춤`);
 
   // 사람 배지로 거르기
   await page.getByRole("group", { name: "사람으로 보기" }).getByRole("button", { name: "시험" }).click();
@@ -142,7 +154,8 @@ try {
   // 빈 칸 눌러 새 일정
   const col = page.locator(`[data-week-day="${at(4)}"]`);
   const box = await col.boundingBox();
-  await page.mouse.click(box.x + 20, box.y + 2 * 60 + 5); // 칸 맨 위(가장 이른 일정 07:30 → 7시) + 2시간 = 9시
+  const hourPx = Number(await col.getAttribute("data-hour-px"));
+  await page.mouse.click(box.x + 20, box.y + 2 * hourPx + 5); // 칸 맨 위(가장 이른 일정 07:30 → 7시) + 2시간 = 9시
   await expect(page.getByRole("dialog")).toContainText("새 일정");
   await page.getByRole("dialog").getByLabel("제목").fill("가상 미팅");
   await page.getByRole("dialog").getByRole("button", { name: "만들기" }).click();

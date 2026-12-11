@@ -15,8 +15,8 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { Button, Card, Dialog, Field, Icon, Input, MemberAvatar, Select, Textarea, Tooltip, cn, useConfirm, useToast } from "@/components/neander/ui";
+import { AlertTriangle, ChevronLeft, ChevronRight, Maximize2, Minus, Plus, Trash2 } from "lucide-react";
+import { Button, Card, Dialog, Field, Icon, Input, MemberAvatar, Select, Textarea, Tooltip, cn, useConfirm, useStickyState, useToast } from "@/components/neander/ui";
 import { EQUIPMENT_ICON, EquipmentStepper } from "@/components/neander/finance/EquipmentFields";
 import { addSchedule, deleteSchedule, updateSchedule } from "@/lib/neander/db/schedules";
 import { addDays } from "@/lib/neander/format";
@@ -28,8 +28,20 @@ import { NO_PROJECT_COLOR, colorMap, hourRange, layoutDay, shortName, slotOf, sp
 import type { Member, Schedule } from "@/lib/neander/types";
 import { EquipmentByEvent } from "@/components/neander/projects/EquipmentByEvent";
 
-const HOUR_PX = 60;
-const ALLDAY_LANE = 40;
+/** 시간 칸 한 시간 높이 — 「화면에 맞춤」 이면 남은 화면 높이로 나눈다 (2026-12-12 사용자 「한 페이지에 안 들어온다 · 사이즈 조절」) */
+const HOUR_MIN = 24;
+const HOUR_MAX = 120;
+const HOUR_STEP = 12;
+
+/** 가장 가까운 세로 스크롤 상자 (앱 껍데기가 안쪽에서 스크롤한다) */
+function scrollParent(el: HTMLElement | null): HTMLElement {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const y = getComputedStyle(p).overflowY;
+    if ((y === "auto" || y === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement as HTMLElement;
+}
+const ALLDAY_LANE = 34;
 const GUTTER = "64px";
 
 type Color = { bar: string; bg: string; text: string };
@@ -107,6 +119,36 @@ export function WeekView({
 
   const [h0, h1] = useMemo(() => hourRange(weekItems), [weekItems]);
   const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
+
+  // ---- 칸 크기: 「화면에 맞춤」(기본) 또는 − / + 로 정한 높이 ----
+  const [zoom, setZoom] = useStickyState<number | "fit">("projects.week.zoom", "fit", (v) => v === "fit" || (typeof v === "number" && v >= HOUR_MIN && v <= HOUR_MAX));
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [fitPx, setFitPx] = useState(44);
+  useEffect(() => {
+    if (zoom !== "fit") return;
+    const measure = () => {
+      const el = gridRef.current;
+      if (!el) return;
+      const sc = scrollParent(el);
+      const isDoc = sc === document.scrollingElement;
+      const top = el.getBoundingClientRect().top - (isDoc ? 0 : sc.getBoundingClientRect().top) + sc.scrollTop;
+      const viewH = isDoc ? window.innerHeight : sc.clientHeight;
+      // 시간 칸 밑에 남는 것(안내 줄 · 카드 · 페이지 여백)은 재서 뺀다
+      const below = Math.max(0, sc.scrollHeight - (top + el.offsetHeight));
+      const avail = viewH - top - below - 4;
+      setFitPx(Math.max(HOUR_MIN, Math.min(HOUR_MAX, Math.floor(avail / Math.max(1, hours.length)))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (gridRef.current?.parentElement) ro.observe(gridRef.current.parentElement);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [zoom, hours.length]);
+  const HOUR_PX = zoom === "fit" ? fitPx : zoom;
+  const stepZoom = (d: number) => setZoom(Math.max(HOUR_MIN, Math.min(HOUR_MAX, Math.round((HOUR_PX + d) / HOUR_STEP) * HOUR_STEP || HOUR_MIN)));
   const untimed = (d: string) => weekItems.filter((s) => s.date === d && !slotOf(s));
   const maxUntimed = Math.max(0, ...days.map((d) => untimed(d).length));
   const alldayLanes = lanes + maxUntimed;
@@ -149,9 +191,6 @@ export function WeekView({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[16px] font-semibold text-nd-fg-2">
-        <span className="font-medium text-nd-fg-3">빈 칸을 누르면 그 시각에 새 일정 · 일정을 누르면 고치기 · 위 사람 배지를 누르면 그 사람 일정만 진하게</span>
-      </div>
       <Card as="section" aria-label="주 보기" padding="none" className="overflow-hidden">
         {/* ---- 머리: 주 넘기기 · 사람 ---- */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
@@ -172,6 +211,24 @@ export function WeekView({
             <Button icon={Plus} size="lg" variant="secondary" onClick={() => openNew(today >= days[0] && today <= days[6] ? today : days[1])}>
               새 일정
             </Button>
+            <div role="group" aria-label="시간 칸 크기" className="flex items-center rounded-xl border border-nd-border bg-nd-content">
+              <button type="button" aria-label="칸 작게" onClick={() => stepZoom(-HOUR_STEP)} disabled={HOUR_PX <= HOUR_MIN} className="grid h-11 w-11 place-items-center rounded-l-xl hover:bg-nd-sunken disabled:opacity-35">
+                <Icon icon={Minus} size={18} />
+              </button>
+              <button
+                type="button"
+                aria-pressed={zoom === "fit"}
+                onClick={() => setZoom("fit")}
+                title="남은 화면 높이에 하루가 다 들어오게"
+                className={cn("flex h-11 items-center gap-1.5 border-x border-nd-border px-3 text-[15px] font-bold", zoom === "fit" ? "bg-nd-fg text-white" : "hover:bg-nd-sunken")}
+              >
+                <Icon icon={Maximize2} size={16} />
+                화면에 맞춤
+              </button>
+              <button type="button" aria-label="칸 크게" onClick={() => stepZoom(HOUR_STEP)} disabled={HOUR_PX >= HOUR_MAX} className="grid h-11 w-11 place-items-center rounded-r-xl hover:bg-nd-sunken disabled:opacity-35">
+                <Icon icon={Plus} size={18} />
+              </button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="사람으로 보기">
             <span className="text-[15px] font-bold text-nd-fg-2">인력</span>
@@ -246,7 +303,7 @@ export function WeekView({
             </div>
 
             {/* ---- 하루 종일: 프로젝트 막대 + 시간 없는 일정 ---- */}
-            <div className="relative grid border-t border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))`, minHeight: Math.max(1, alldayLanes) * ALLDAY_LANE + 10 }}>
+            <div className="relative grid border-t border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))`, minHeight: Math.max(1, alldayLanes) * ALLDAY_LANE + 6 }}>
               <div className="px-1.5 pt-2 text-right text-[13px] font-semibold text-nd-fg-3">하루 종일</div>
               {days.map((d) => (
                 <div key={d} className="relative border-l border-nd-line" onDoubleClick={() => openNew(d)}>
@@ -257,8 +314,8 @@ export function WeekView({
                         key={s.id}
                         type="button"
                         onClick={() => setEditing({ schedule: s })}
-                        className={cn("absolute inset-x-1 flex h-[34px] items-center gap-1 overflow-hidden rounded-lg border-l-4 px-2 text-left text-[13px] font-bold", !hasFocus(s) && "opacity-30")}
-                        style={{ top: 5 + (lanes + j) * ALLDAY_LANE, borderColor: c.bar, backgroundColor: c.bg, color: c.text }}
+                        className={cn("absolute inset-x-1 flex h-[30px] items-center gap-1 overflow-hidden rounded-lg border-l-4 px-2 text-left text-[13px] font-bold", !hasFocus(s) && "opacity-30")}
+                        style={{ top: 3 + (lanes + j) * ALLDAY_LANE, borderColor: c.bar, backgroundColor: c.bg, color: c.text }}
                         title={s.title}
                       >
                         <span className="truncate">{splitTitle(s.title).rest}</span>
@@ -276,14 +333,14 @@ export function WeekView({
                     href={detailHref(b.item.id)}
                     title={`${b.item.name} · ${PROJECT_STATUS_LABEL[b.item.status]}${hasEquipment(b.item.equipment) ? ` · ${equipmentText(b.item.equipment)}` : ""}`}
                     className={cn(
-                      "absolute flex h-[34px] items-center overflow-hidden px-3 text-[14px] font-bold text-white hover:brightness-95",
+                      "absolute flex h-[30px] items-center overflow-hidden px-3 text-[14px] font-bold text-white hover:brightness-95",
                       b.item.status !== "active" && "border-2 border-dashed",
                       short && "ring-[3px] ring-red-400",
                       b.fromBefore ? "rounded-l-none" : "rounded-l-lg",
                       b.toAfter ? "rounded-r-none" : "rounded-r-lg",
                     )}
                     style={{
-                      top: 5 + b.lane * ALLDAY_LANE,
+                      top: 3 + b.lane * ALLDAY_LANE,
                       left: `calc(${GUTTER} + ${b.col} * (100% - ${GUTTER}) / 7 + 4px)`,
                       width: `calc(${b.span} * (100% - ${GUTTER}) / 7 - 8px)`,
                       backgroundColor: b.item.status === "active" ? c.bar : c.bg,
@@ -303,7 +360,7 @@ export function WeekView({
             </div>
 
             {/* ---- 시간 칸 ---- */}
-            <div className="grid border-t-2 border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))` }}>
+            <div ref={gridRef} className="grid border-t-2 border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))` }}>
               <div className="relative" style={{ height: hours.length * HOUR_PX }}>
                 {hours.map((h, i) => (
                   <div key={h} className="absolute right-2 -translate-y-1/2 text-[13px] font-semibold text-nd-fg-3" style={{ top: i * HOUR_PX }}>
@@ -318,6 +375,7 @@ export function WeekView({
                   <div
                     key={d}
                     data-week-day={d}
+                    data-hour-px={HOUR_PX}
                     className={cn("relative cursor-cell border-l border-nd-line", d === today && "bg-nd-accent-soft/30")}
                     style={{ height: hours.length * HOUR_PX, backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR_PX - 1}px, rgb(0 0 0 / 0.08) ${HOUR_PX - 1}px, rgb(0 0 0 / 0.08) ${HOUR_PX}px)` }}
                     onClick={(e) => clickSlot(e, d)}
@@ -378,7 +436,9 @@ export function WeekView({
                           {height < 80 ? (
                             // 짧은 일정 — 시간과 제목을 한 줄에 (배지에 제목이 밀려 안 보이지 않게)
                             <span className="line-clamp-1 text-[14px] font-extrabold leading-snug">
-                              <span className="nd-num mr-1 text-[13px] font-bold opacity-80">{minToHm(from)}</span>
+                              <span className="nd-num mr-1 text-[13px] font-bold opacity-80">
+                                {minToHm(from)}~{minToHm(to)}
+                              </span>
                               {rest}
                             </span>
                           ) : (
@@ -412,6 +472,7 @@ export function WeekView({
             </div>
           </div>
         </div>
+        <p className="border-t border-nd-line px-6 py-3 text-[14px] text-nd-fg-3">빈 칸을 누르면 그 시각에 새 일정 · 일정을 누르면 고치기 · 위 사람 배지를 누르면 그 사람 일정만 진하게 · − / + 로 칸 크기</p>
       </Card>
 
       {editing && (
