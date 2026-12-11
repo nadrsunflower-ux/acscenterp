@@ -104,6 +104,18 @@ export interface EquipmentDay {
   over: Record<EquipmentKind, MinuteSpan[]>;
   /** 그날 일정 시간으로 센 프로젝트가 있는가 */
   timed: boolean;
+  /** 행사별로 — 그날 그 프로젝트가 가장 많이 쓴 대수 (종류마다). 많이 쓰는 행사 먼저 */
+  byProject: EquipmentShare[];
+}
+
+/** 하루 안에서 한 프로젝트가 쓰는 장비 */
+export interface EquipmentShare {
+  id: string;
+  name: string;
+  status: string;
+  equipment: ProjectEquipment;
+  /** 시간으로 센 「09:00~24:00」 — 하루 전체면 없음 */
+  time?: string;
 }
 
 /**
@@ -201,7 +213,18 @@ const emptyDay = (): EquipmentDay => ({
   users: Object.fromEntries(EQUIPMENT_KINDS.map((k) => [k, []])) as unknown as Record<EquipmentKind, EquipmentUser[]>,
   over: Object.fromEntries(EQUIPMENT_KINDS.map((k) => [k, []])) as unknown as Record<EquipmentKind, MinuteSpan[]>,
   timed: false,
+  byProject: [],
 });
+
+/** 구간들이 가장 많이 겹친 순간의 합 */
+function peakSum(spans: { s: number; e: number; count: number }[]): number {
+  let peak = 0;
+  for (const a of spans) {
+    const sum = spans.filter((b) => b.s <= a.s && b.e > a.s).reduce((n, b) => n + b.count, 0);
+    if (sum > peak) peak = sum;
+  }
+  return peak;
+}
 
 /**
  * 날짜 → 그날 가장 많이 겹친 순간의 대수 · 그때 쓰는 프로젝트 · 모자라는 시간대.
@@ -254,6 +277,22 @@ export function equipmentByDay(projects: EquipmentProject[], blocks: EquipmentBl
       }
       day.users[k] = [...at.values()];
     }
+    // 행사별 — 그 프로젝트가 그날 가장 많이 쓴 대수
+    const ids = [...new Set(list.map((iv) => iv.user.id))];
+    day.byProject = ids
+      .map((id) => {
+        const mine = list.filter((iv) => iv.user.id === id).map((iv) => ({ iv, s: Math.max(iv.s, d0) - d0, e: Math.min(iv.e, d0 + DAY_MIN) - d0, count: iv.count }));
+        const equipment: ProjectEquipment = {};
+        for (const k of EQUIPMENT_KINDS) {
+          const n = peakSum(mine.filter((x) => x.iv.kind === k));
+          if (n > 0) equipment[k] = n;
+        }
+        const from = Math.min(...mine.map((x) => x.s));
+        const to = Math.max(...mine.map((x) => x.e));
+        const time = from === 0 && to === DAY_MIN ? undefined : `${minToHm(from)}~${minToHm(to)}`;
+        return { ...mine[0].iv.user, equipment, time };
+      })
+      .sort((a, b) => EQUIPMENT_KINDS.reduce((n, k) => n + (b.equipment[k] ?? 0), 0) - EQUIPMENT_KINDS.reduce((n, k) => n + (a.equipment[k] ?? 0), 0) || a.name.localeCompare(b.name, "ko"));
     days.set(ymdOf(d), day);
   }
   return days;

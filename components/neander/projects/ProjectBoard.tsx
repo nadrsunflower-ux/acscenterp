@@ -23,6 +23,7 @@ import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, equipmentByDay, type EquipmentProject
 import { useAppData } from "@/components/neander/app-data";
 import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { WeekView } from "@/components/neander/projects/WeekView";
+import { EVENT_ROW_PX, EquipmentByEvent } from "@/components/neander/projects/EquipmentByEvent";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { PIPELINE_TAB_LABEL, PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
 import {
@@ -585,7 +586,7 @@ function CalendarView({
         <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md bg-nd-accent" />진행 중</span>
         <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md border-2 border-dashed border-slate-500" />심사 중 · 그 밖</span>
         <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md bg-nd-danger-soft ring-2 ring-inset ring-red-300" />장비가 모자라는 날</span>
-        <span className="font-medium text-nd-fg-3">날짜 칸의 「포토부스 3/3」 = 그날 쓰는 대수 / 가진 대수</span>
+        <span className="font-medium text-nd-fg-3">날짜 칸의 「포토부스 3/3」 = 그날 쓰는 대수 / 가진 대수 · 그 밑 = 행사별 대수</span>
       </div>
       <Card as="section" aria-label="프로젝트 달력" padding="none" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
@@ -615,7 +616,9 @@ function CalendarView({
         {weeks.map((week) => {
           const { bars, lanes } = weekBars(week, items);
           const kindsUsed = Math.max(0, ...week.map((d) => EQUIPMENT_KINDS.filter((k) => (byDay.get(d)?.used[k] ?? 0) > 0).length));
-          const head = 52 + (kindsUsed === 0 ? 0 : 36 * Math.ceil(kindsUsed / 2));
+          // 행사별 장비 줄 — 그 주에 가장 많은 날만큼 자리를 둔다 (2026-12-12)
+          const eventRows = Math.max(0, ...week.map((d) => byDay.get(d)?.byProject.length ?? 0));
+          const head = 52 + (kindsUsed === 0 ? 0 : 36 * Math.ceil(kindsUsed / 2)) + (eventRows === 0 ? 0 : eventRows * EVENT_ROW_PX + 6);
           return (
             <div key={week[0]} className="relative grid grid-cols-7 border-t border-nd-line" style={{ minHeight: head + Math.max(lanes, 1) * LANE + 12 }}>
               {week.map((d, i) => {
@@ -652,6 +655,7 @@ function CalendarView({
                         })}
                       </div>
                     )}
+                    {day && <EquipmentByEvent day={day} className="mt-1.5" />}
                   </div>
                 );
               })}

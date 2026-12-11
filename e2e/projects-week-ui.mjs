@@ -154,6 +154,19 @@ try {
   await page.screenshot({ path: path.join(out, "4-after-add.png"), fullPage: true });
   checks.push("빈 칸 누르면 그 시각에 새 일정");
 
+  // 행사별 장비 — 주 보기 날짜 줄 · 달력 날짜 칸
+  const weekEvents = page.getByRole("region", { name: "주 보기" }).getByRole("list", { name: "행사별 장비" });
+  await expect(weekEvents.first()).toContainText("가상 시상식");
+  await expect(weekEvents.first()).toContainText("가상 박람회");
+  await expect(weekEvents.first()).toContainText("가상 팝업");
+  checks.push("주 보기 날짜 줄에 행사별 장비");
+  await page.getByRole("tab", { name: "달력" }).click();
+  if (TUE.slice(0, 7) !== today.slice(0, 7)) await page.getByRole("button", { name: "다음 달" }).click();
+  const monthEvents = page.getByRole("region", { name: "프로젝트 달력" }).getByRole("list", { name: "행사별 장비" });
+  await expect(monthEvents.first()).toContainText("가상");
+  await page.screenshot({ path: path.join(out, "5-month-by-event.png"), fullPage: true });
+  checks.push("달력 날짜 칸에 행사별 장비");
+
   assert.deepEqual(errors, []);
   console.log("통과:\n- " + checks.join("\n- "));
   console.log("화면:", out);

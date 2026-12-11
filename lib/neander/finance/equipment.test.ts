@@ -110,6 +110,12 @@ test("schedules with equipment count by the hour — morning install and an afte
   assert.deepEqual(day.get("2026-12-15")?.used, { photobooth: 3, sajuBooth: 0, kiosk: 4 });
   assert.deepEqual(day.get("2026-12-16")?.used, { photobooth: 2, sajuBooth: 0, kiosk: 2 });
   assert.equal(day.get("2026-12-17"), undefined, "철수 뒤엔 안 잡는다");
+  // 행사별로 나눠 보기
+  assert.deepEqual(day.get("2026-12-15")?.byProject.map((x) => [x.id, x.equipment, x.time]), [
+    ["nh", { photobooth: 2, kiosk: 2 }, "12:00~21:00"],
+    ["jugeo", { photobooth: 1, kiosk: 2 }, "09:00~24:00"],
+  ]);
+  assert.deepEqual(day.get("2026-12-16")?.byProject.map((x) => [x.id, x.equipment, x.time]), [["jugeo", { photobooth: 2, kiosk: 2 }, "00:00~20:00"]]);
   assert.equal(equipmentConflicts(day).length, 0);
   // 일정이 없으면 예전처럼 하루 단위 — 12/15 포토부스 4대
   assert.equal(equipmentConflicts(equipmentByDay(projects)).length, 1);

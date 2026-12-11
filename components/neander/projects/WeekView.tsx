@@ -26,6 +26,7 @@ import { PROJECT_STATUS_LABEL } from "@/lib/neander/finance/project";
 import { inShortage, itemRange, mdLabel, sundayOf, weekBars, weekdayKo, type BoardItem, type shortagesAhead } from "@/lib/neander/projects/board";
 import { NO_PROJECT_COLOR, colorMap, hourRange, layoutDay, shortName, slotOf, splitTitle, type WeekSchedule } from "@/lib/neander/projects/week";
 import type { Member, Schedule } from "@/lib/neander/types";
+import { EquipmentByEvent } from "@/components/neander/projects/EquipmentByEvent";
 
 const HOUR_PX = 60;
 const ALLDAY_LANE = 40;
@@ -231,6 +232,7 @@ export function WeekView({
                       <span className={cn("nd-num text-[24px] font-extrabold leading-none", isToday && "grid h-10 w-10 place-items-center rounded-full bg-nd-accent text-white")}>{Number(d.slice(8))}</span>
                     </div>
                     {day && <DayEquipment day={day} />}
+                    {day && <EquipmentByEvent day={day} colorOf={(id) => colors.get(id)?.bar} className="mt-1.5" />}
                     {people.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         {people.map((p) => (
