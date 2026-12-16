@@ -4,7 +4,9 @@
 //  프로젝트 상세 — 「한눈에」 (2026-12-05 사용자 승인 목업 D)
 // ------------------------------------------------------------
 //  ProjectFacts — 맨 위 띠: 남은 날(D-day) · 행사 기간 · 설치(납기) · 발주처. 팀원 상세도 같이 쓴다.
-//  ProjectGlance — 재무 권한자 상세의 첫 탭: 돈 네 칸 · 남은 일 · 장비 · 견적 · 계약.
+//  ProjectGlance — 재무 권한자 상세의 첫 탭: 돈 네 칸 · 메모 · 남은 일 · 장비 · 견적 · 계약.
+//  순서는 실제로 채워 쓰는 비율대로 (2026-12-17 최근 54건: 메모 98% · 남은 일 80% · 장비 54%) —
+//  가장 많이 쓰는 메모를 왼쪽 넓은 칸에, 나머지를 오른쪽에 쌓는다.
 //  고치는 것은 상세 편집기의 초안(edit)으로 보낸다 — 자동 저장은 편집기가 한다.
 //  글씨는 13px 아래로 내리지 않는다 (사용자: 작은 글씨를 읽기 힘들다).
 // ============================================================
@@ -170,11 +172,13 @@ export interface ProjectGlanceProps {
   onTodoAdd: (text: string) => void;
   /** 다른 탭으로 (docs · revenue · expense) */
   goTab: (key: string) => void;
+  /** 메모 편집기 — 편집기 쪽에서 만들어 넘긴다(자동 저장 · 「■ 원가」 처리를 거기서 한다) */
+  memo?: React.ReactNode;
 }
 
 const TODO_LIMIT = 8;
 
-export function ProjectGlance({ id, summary, equipment, range, conflicts, todos, docs, onEquipment, onTodo, onTodoRemove, onTodoAdd, goTab }: ProjectGlanceProps) {
+export function ProjectGlance({ id, summary, equipment, range, conflicts, todos, docs, onEquipment, onTodo, onTodoRemove, onTodoAdd, goTab, memo }: ProjectGlanceProps) {
   const [allTodos, setAllTodos] = useState(false);
   const left = todos.filter((t) => !t.done);
   const ordered = [...left, ...todos.filter((t) => t.done)];
@@ -199,34 +203,41 @@ export function ProjectGlance({ id, summary, equipment, range, conflicts, todos,
       <MoneyTiles className="mb-5" tiles={tiles.map((t) => ({ ...t, onClick: () => goTab(t.tab) }))} />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Card as="section" aria-label="남은 일" className="px-7 py-6">
-          <h2 className="text-[22px] font-extrabold">
-            남은 일 <span className={left.length ? "text-nd-warning-text" : "text-nd-fg-3"}>{left.length}</span>
-          </h2>
-          <ul className="mt-2">
-            {shownTodos.map((t) => (
-              <li key={t.id} className="flex items-center gap-3 border-t border-nd-line py-2.5 first:border-t-0">
-                <Checkbox checked={!!t.done} onChange={(e) => onTodo(t.id, { done: e.target.checked || undefined })} aria-label={`${t.text} 끝냄`} className="h-6 w-6" />
-                <Input
-                  value={t.text}
-                  onChange={(e) => onTodo(t.id, { text: e.target.value })}
-                  className={cn("h-11 border-transparent bg-transparent !text-[18px] shadow-none hover:border-nd-border focus:border-nd-border", t.done && "text-nd-fg-3 line-through")}
-                  aria-label="남은 일"
-                />
-                <IconButton icon={X} label="지우기" size="sm" onClick={() => onTodoRemove(t.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
-              </li>
-            ))}
-            {todos.length === 0 && <li className="py-3 text-[17px] text-nd-fg-3">아직 적은 일이 없습니다.</li>}
-          </ul>
-          {ordered.length > shownTodos.length && (
-            <button type="button" onClick={() => setAllTodos(true)} className="pb-2 pt-1 text-[17px] font-bold text-nd-accent-strong hover:underline">
-              {ordered.length - shownTodos.length}개 더 보기 ↓
-            </button>
-          )}
-          <TodoAdd onAdd={onTodoAdd} />
-        </Card>
+        {memo && (
+          <Card as="section" aria-label="메모" className="px-7 py-6">
+            <h2 className="mb-3 text-[22px] font-extrabold">메모</h2>
+            {memo}
+          </Card>
+        )}
 
         <div className="flex flex-col gap-5">
+          <Card as="section" aria-label="남은 일" className="px-7 py-6">
+            <h2 className="text-[22px] font-extrabold">
+              남은 일 <span className={left.length ? "text-nd-warning-text" : "text-nd-fg-3"}>{left.length}</span>
+            </h2>
+            <ul className="mt-2">
+              {shownTodos.map((t) => (
+                <li key={t.id} className="flex items-center gap-3 border-t border-nd-line py-2.5 first:border-t-0">
+                  <Checkbox checked={!!t.done} onChange={(e) => onTodo(t.id, { done: e.target.checked || undefined })} aria-label={`${t.text} 끝냄`} className="h-6 w-6" />
+                  <Input
+                    value={t.text}
+                    onChange={(e) => onTodo(t.id, { text: e.target.value })}
+                    className={cn("h-11 border-transparent bg-transparent !text-[18px] shadow-none hover:border-nd-border focus:border-nd-border", t.done && "text-nd-fg-3 line-through")}
+                    aria-label="남은 일"
+                  />
+                  <IconButton icon={X} label="지우기" size="sm" onClick={() => onTodoRemove(t.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
+                </li>
+              ))}
+              {todos.length === 0 && <li className="py-3 text-[17px] text-nd-fg-3">아직 적은 일이 없습니다.</li>}
+            </ul>
+            {ordered.length > shownTodos.length && (
+              <button type="button" onClick={() => setAllTodos(true)} className="pb-2 pt-1 text-[17px] font-bold text-nd-accent-strong hover:underline">
+                {ordered.length - shownTodos.length}개 더 보기 ↓
+              </button>
+            )}
+            <TodoAdd onAdd={onTodoAdd} />
+          </Card>
+
           <Card as="section" aria-label="장비" className="px-7 py-6">
             <h2 className="mb-3 text-[22px] font-extrabold">장비</h2>
             <EquipmentStepper value={equipment} onChange={onEquipment} />

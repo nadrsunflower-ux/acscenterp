@@ -925,12 +925,26 @@ export function ProjectDetailEditor({
     { key: "delete", label: "삭제", icon: Trash2, danger: true, disabled: removing, onSelect: () => void remove() },
   ];
 
-  // 순서는 일이 흘러가는 순서 — 견적·계약을 맺고, 돈을 받고, 준비물을
-  // 사고, 마지막에 원장과 맞춘다
+  /** 메모 편집기 — 「한눈에」와 「개요」가 같이 쓴다. 한 번에 한 탭만 그려져 둘이 부딪치지 않는다.
+   *  <label>(Field) 로 감싸지 않는다 — label 안의 글자를 누르면 브라우저가 첫 도구 버튼을 대신 누른다 */
+  const memoEditor = (big: boolean) => (
+    <RichNoteEditor
+      note={form.note}
+      rich={form.noteRich}
+      onChange={(note, noteRich) => edit((f) => ({ ...f, note, noteRich }))}
+      placeholder="계약 조건, 부가세 기준, 정산 일정 …"
+      hideLabel
+      textClassName={big ? "text-[16px] leading-relaxed" : "text-[14px] leading-relaxed"}
+    />
+  );
+
+  // 순서는 실제로 쓰는 순서 (2026-12-17 최근 54건: 자료 첨부 63% · 지출 57% · 인건비 50% · 입금 회차 13%) —
+  // 견적·계약·자료, 준비물·사람 값, 그다음 돈 받기, 마지막에 원장과 맞춘다
   const tabs = [
     ...(glance ? [{ key: "glance", label: "한눈에" }] : []),
     { key: "overview", label: glance ? "개요 · 고치기" : "개요" },
     { key: "docs", label: "견적 · 계약 · 자료" },
+    { key: "expense", label: "지출 · 인건비", hint: summary.lineCount > 0 ? `${summary.lineCount}줄` : undefined },
     {
       key: "revenue",
       label: "수입 · 입금",
@@ -938,7 +952,6 @@ export function ProjectDetailEditor({
       // 지표와 어느 쪽이 맞는지 견주게 된다
       hint: summary.installmentCount > 0 ? `${summary.installmentCount}회차` : undefined,
     },
-    { key: "expense", label: "지출 · 인건비", hint: summary.lineCount > 0 ? `${summary.lineCount}줄` : undefined },
     { key: "ledger", label: "원장대조", hint: ledgerRows.length > 0 ? `${ledgerRows.length}건` : undefined },
   ];
 
@@ -1122,6 +1135,7 @@ export function ProjectDetailEditor({
           onTodoRemove={removeTodo}
           onTodoAdd={(text) => edit((f) => ({ ...f, todos: [...(f.todos ?? []), newTodo(text)] }))}
           goTab={goTab}
+          memo={memoEditor(true)}
         />
       )}
 
@@ -1234,16 +1248,15 @@ export function ProjectDetailEditor({
             이익 = 공급가액 − 원가. 원가는 실제로 지불한 금액(대개 부가세 포함)이라, 매입세액을 공제받으면 실제 부담은 이보다 적습니다.
           </TableNote>
 
+          {/* ---- 메모 — 가장 많이 쓰는 칸이라 맨 위에 (2026-12-17 최근 54건 중 98%가 메모를 쓴다) ---- */}
+          <Sec big={glance} title="메모" hint="맨 위 「지금 상태」 · ■ 구역 — 고치면 저절로 저장됩니다" className="mb-5" aria-label="메모">
+            {memoEditor(glance)}
+          </Sec>
+
           {/* ---- 기본 정보 ---- */}
+          {/* 칸 순서도 자주 고치는 것부터 — 상태 · 날짜 · 발주처, 그다음 고정된 코드 · 거의 안 쓰는 사업소분류(4%) */}
           <Sec big={glance} title="기본 정보" hint="원장·문서와 이어지는 값" className="mb-5" aria-label="기본 정보">
             <div className={cn("grid sm:grid-cols-2 lg:grid-cols-4", glance ? "gap-x-5 gap-y-4" : "gap-3 xl:grid-cols-7")}>
-              {/* 원장 거래가 이 글자로 이어져 있어 고치지 않는다 (finance/codes.ts) */}
-              <Field label="코드" hint="원장 프로젝트코드">
-                <AutoCodeBox code={form.code} size="sm" tag="고정" />
-              </Field>
-              <Field label="발주처 · 주최">
-                <Input size="sm" value={form.client ?? ""} onChange={(e) => setField("client", e.target.value || undefined)} />
-              </Field>
               <Field label="상태">
                 <Select size="sm" value={form.status} onChange={(e) => setField("status", e.target.value as ProjectStatus)}>
                   {PROJECT_STATUSES.map((st) => (
@@ -1260,6 +1273,13 @@ export function ProjectDetailEditor({
               {/* 진행 기간과 따로 — 넉 달짜리 건도 결과물을 넘기는 날은 하루다 */}
               <Field label="납기">
                 <Input size="sm" type="date" value={form.deliveryDate ?? ""} onChange={(e) => setField("deliveryDate", e.target.value || undefined)} />
+              </Field>
+              <Field label="발주처 · 주최">
+                <Input size="sm" value={form.client ?? ""} onChange={(e) => setField("client", e.target.value || undefined)} />
+              </Field>
+              {/* 원장 거래가 이 글자로 이어져 있어 고치지 않는다 (finance/codes.ts) */}
+              <Field label="코드" hint="원장 프로젝트코드">
+                <AutoCodeBox code={form.code} size="sm" tag="고정" />
               </Field>
               <Field label="사업소분류">
                 <Input
@@ -1308,15 +1328,6 @@ export function ProjectDetailEditor({
                 })}
               </div>
             </Field>
-            {/* <label>(Field) 로 감싸지 않는다 — label 안의 글자를 누르면 브라우저가 첫 도구 버튼을 대신 누른다 */}
-            <div className="mt-3">
-              <RichNoteEditor
-                note={form.note}
-                rich={form.noteRich}
-                onChange={(note, noteRich) => edit((f) => ({ ...f, note, noteRich }))}
-                placeholder="계약 조건, 부가세 기준, 정산 일정 …"
-              />
-            </div>
           </Sec>
 
           {/* ---- 장비 배정 — 워크스페이스는 「한눈에」 탭에 있어 여기 두지 않는다 ---- */}
