@@ -218,6 +218,9 @@ function ShortageBanner({ shortages, onShow }: { shortages: ReturnType<typeof sh
 
 // ---- 일정 ----------------------------------------------------------
 
+/** 받을 돈 · 받은 돈을 세는 상태 — 따낸 일만. 보류 · 정기는 계약 합계가 실제 청구와 어긋난다 */
+const BOOKED_STATUSES: ProjectStatus[] = ["active", "done"];
+
 function UpcomingView({
   items,
   all,
@@ -251,7 +254,7 @@ function UpcomingView({
   const sum = (ps: BoardItem[], f: (m: NonNullable<BoardItem["money"]>) => number) => ps.reduce((s, p) => s + (p.money ? f(p.money) : 0), 0);
   // 받을 돈 · 받은 돈은 따낸 일(진행 중 · 완료)만 센다. 심사 중 견적은 받을 돈이 아니고,
   // 보류 · 정기는 계약 합계가 실제 청구와 어긋나 숫자를 부풀린다.
-  const booked = all.filter((p) => p.status === "active" || p.status === "done");
+  const booked = all.filter((p) => BOOKED_STATUSES.includes(p.status));
   const unpaid = sum(booked, (m) => m.unpaid);
   const tiles: { label: string; value: string; sub: string; tone: string }[] = [
     { label: "이번 달 행사", value: `${thisMonth.length}건`, sub: thisMonth[0] ? `다음: ${mdLabel(thisMonth[0].r!.from)} ${calName(thisMonth[0].p.name)}` : "남은 행사가 없습니다", tone: "text-nd-fg" },
@@ -339,7 +342,7 @@ function UpcomingRow({ item, range, past, today, money, short, href }: { item: B
       href={href}
       className={cn(
         "grid items-center gap-5 border-t border-nd-line px-6 py-4 hover:bg-nd-sunken",
-        money ? "grid-cols-[88px_minmax(0,1fr)_auto_170px_88px]" : "grid-cols-[88px_minmax(0,1fr)_auto_88px]",
+        money ? "grid-cols-[88px_minmax(0,1fr)_auto_210px_88px]" : "grid-cols-[88px_minmax(0,1fr)_auto_88px]",
         past && "opacity-75",
       )}
     >
@@ -370,11 +373,31 @@ function UpcomingRow({ item, range, past, today, money, short, href }: { item: B
       {money && (
         <div className="text-right">
           <div className="nd-num text-[19px] font-extrabold">{item.money && item.money.revenue ? `${won(item.money.revenue)}원` : "—"}</div>
-          <div className="text-[14px] text-nd-fg-3">계약 · 공급가액</div>
+          <div className="text-[14px] text-nd-fg-3">{item.status === "planning" ? "견적" : "계약"} · 공급가액</div>
+          <PaidLines item={item} />
         </div>
       )}
       <div className="text-right text-[17px] font-bold">{item.todosLeft > 0 ? <span className="text-nd-warning-text">할 일 {item.todosLeft}</span> : <span className="text-[15px] font-medium text-nd-fg-4">할 일 없음</span>}</div>
     </Link>
+  );
+}
+
+/** 일정 줄의 받은 돈 · 받을 돈 (부가세 포함) — 위 「받을 돈」 칸과 같은 기준(진행 중 · 완료만) */
+function PaidLines({ item }: { item: BoardItem }) {
+  const m = item.money;
+  if (!m || !BOOKED_STATUSES.includes(item.status) || (m.received === 0 && m.unpaid === 0)) return null;
+  return (
+    <div className="mt-1.5 border-t border-nd-line pt-1.5">
+      <div className="flex items-baseline justify-end gap-2">
+        <span className="text-[14px] font-semibold text-nd-fg-3">받은 돈</span>
+        <span className={cn("nd-num text-[16px] font-extrabold", m.received > 0 ? "text-nd-income-text" : "text-nd-fg-4")}>{won(m.received)}원</span>
+      </div>
+      <div className="flex items-baseline justify-end gap-2">
+        <span className="text-[14px] font-semibold text-nd-fg-3">받을 돈</span>
+        {m.unpaid > 0 ? <span className="nd-num text-[16px] font-extrabold text-nd-warning-text">{won(m.unpaid)}원</span> : <span className="text-[16px] font-extrabold text-nd-income-text">다 받음</span>}
+      </div>
+      <div className="text-[13px] text-nd-fg-3">부가세 포함</div>
+    </div>
   );
 }
 
