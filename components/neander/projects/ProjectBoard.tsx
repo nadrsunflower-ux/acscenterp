@@ -249,13 +249,16 @@ function UpcomingView({
   const active = all.filter((p) => p.status === "active");
   const planning = all.filter((p) => p.status === "planning");
   const sum = (ps: BoardItem[], f: (m: NonNullable<BoardItem["money"]>) => number) => ps.reduce((s, p) => s + (p.money ? f(p.money) : 0), 0);
-  const unpaid = sum(all.filter((p) => p.status !== "cancelled"), (m) => m.unpaid);
+  // 받을 돈 · 받은 돈은 따낸 일(진행 중 · 완료)만 센다. 심사 중 견적은 받을 돈이 아니고,
+  // 보류 · 정기는 계약 합계가 실제 청구와 어긋나 숫자를 부풀린다.
+  const booked = all.filter((p) => p.status === "active" || p.status === "done");
+  const unpaid = sum(booked, (m) => m.unpaid);
   const tiles: { label: string; value: string; sub: string; tone: string }[] = [
     { label: "이번 달 행사", value: `${thisMonth.length}건`, sub: thisMonth[0] ? `다음: ${mdLabel(thisMonth[0].r!.from)} ${calName(thisMonth[0].p.name)}` : "남은 행사가 없습니다", tone: "text-nd-fg" },
     { label: "진행 중", value: `${active.length}건`, sub: money ? `계약 ${won(sum(active, (m) => m.revenue))}원 · 공급가액` : "수주해서 준비 · 운영 중", tone: "text-nd-accent-strong" },
     { label: "심사 중", value: `${planning.length}건`, sub: money ? `견적 ${won(sum(planning, (m) => m.revenue))}원 · 공급가액` : "견적을 보내고 답을 기다리는 건", tone: "text-nd-fg-2" },
     money
-      ? { label: "받을 돈", value: `${won(unpaid)}원`, sub: `받은 돈 ${won(sum(all.filter((p) => p.status !== "cancelled"), (m) => m.received))}원 · 부가세 포함`, tone: "text-nd-income-text" }
+      ? { label: "받을 돈", value: `${won(unpaid)}원`, sub: `진행 중 · 완료 · 받은 돈 ${won(sum(booked, (m) => m.received))}원 · 부가세 포함`, tone: "text-nd-income-text" }
       : { label: "장비가 모자라는 날", value: `${shortages.length}건`, sub: shortages[0] ? `가장 가까운 날 ${mdLabel(shortages[0].from)}` : "겹치는 날이 없습니다", tone: shortages.length ? "text-nd-danger-text" : "text-nd-success-text" },
   ];
 
