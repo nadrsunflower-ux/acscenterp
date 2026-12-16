@@ -17,7 +17,7 @@ import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Columns3, FolderOpen, List, SearchX, Table2 } from "lucide-react";
-import { Card, EmptyState, Icon, PageHeader, PageShell, SearchInput, cn, useStickyState, useToast } from "@/components/neander/ui";
+import { Card, EmptyState, Icon, Input, PageHeader, PageShell, SearchInput, Select, cn, useStickyState, useToast } from "@/components/neander/ui";
 import { addDays, todayStrKST } from "@/lib/neander/format";
 import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, equipmentByDay, type EquipmentProject } from "@/lib/neander/finance/equipment";
 import { useAppData } from "@/components/neander/app-data";
@@ -27,8 +27,21 @@ import { EVENT_ROW_PX, EquipmentByEvent } from "@/components/neander/projects/Eq
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { PIPELINE_TAB_LABEL, PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
 import {
+  EMPTY_SCHEDULE_FILTER,
+  MONEY_FILTER_LABEL,
   OWNED,
+  PERIOD_FILTER_LABEL,
   PROJECT_VIEW_LABEL,
+  SCHEDULE_ORDER_LABEL,
+  createdYmd,
+  registeredGroups,
+  type ScheduleOrder,
+  filterSchedule,
+  isFiltering,
+  type EquipFilter,
+  type MoneyFilter,
+  type PeriodFilter,
+  type ScheduleFilter,
   calendarWeeks,
   daysUntil,
   ddayLabel,
@@ -238,7 +251,15 @@ function UpcomingView({
   shortages: ReturnType<typeof shortagesAhead>;
   detailHref: (id: string) => string;
 }) {
-  const { groups, undated } = useMemo(() => upcomingGroups(items, today), [items, today]);
+  const [filter, setFilter] = useStickyState<ScheduleFilter>("projects.scheduleFilter", EMPTY_SCHEDULE_FILTER, isScheduleFilter);
+  // 돈 필터는 재무 권한이 있을 때만 — 없는 사람에게 기억된 값이 남아도 무시한다
+  const f = useMemo<ScheduleFilter>(() => (money ? filter : { ...filter, money: "all" }), [filter, money]);
+  const filtered = useMemo(() => filterSchedule(items, f, today, shortages), [items, f, today, shortages]);
+  const byCreated = f.order === "created";
+  const dated = useMemo(() => upcomingGroups(filtered, today), [filtered, today]);
+  const undated = dated.undated;
+  // 등록순이면 날짜가 없는 건도 목록에 넣어 등록한 달마다 묶는다
+  const groups = useMemo(() => (byCreated ? registeredGroups(filtered) : dated.groups), [byCreated, filtered, dated]);
   const ym = today.slice(0, 7);
   const monthEnd = addDays(`${shiftYm(ym, 1)}-01`, -1);
   const peak = useMemo(() => peakUse(byDay, today, monthEnd), [byDay, today, monthEnd]);
@@ -256,12 +277,25 @@ function UpcomingView({
   // 보류 · 정기는 계약 합계가 실제 청구와 어긋나 숫자를 부풀린다.
   const booked = all.filter((p) => BOOKED_STATUSES.includes(p.status));
   const unpaid = sum(booked, (m) => m.unpaid);
-  const tiles: { label: string; value: string; sub: string; tone: string }[] = [
+  // 끝났는데 못 받은 돈(받으러 가야 하는 돈)과 아직 진행 중이라 받을 돈을 나눠 보인다
+  const owing = (st: ProjectStatus) => booked.filter((p) => p.status === st && (p.money?.unpaid ?? 0) > 0);
+  const doneOwing = owing("done");
+  const activeOwing = owing("active");
+  const tiles: { label: string; value: string; sub: string; tone: string; split?: { label: string; value: number; count: number; tone: string }[] }[] = [
     { label: "이번 달 행사", value: `${thisMonth.length}건`, sub: thisMonth[0] ? `다음: ${mdLabel(thisMonth[0].r!.from)} ${calName(thisMonth[0].p.name)}` : "남은 행사가 없습니다", tone: "text-nd-fg" },
     { label: "진행 중", value: `${active.length}건`, sub: money ? `계약 ${won(sum(active, (m) => m.revenue))}원 · 공급가액` : "수주해서 준비 · 운영 중", tone: "text-nd-accent-strong" },
     { label: "심사 중", value: `${planning.length}건`, sub: money ? `견적 ${won(sum(planning, (m) => m.revenue))}원 · 공급가액` : "견적을 보내고 답을 기다리는 건", tone: "text-nd-fg-2" },
     money
-      ? { label: "받을 돈", value: `${won(unpaid)}원`, sub: `진행 중 · 완료 · 받은 돈 ${won(sum(booked, (m) => m.received))}원 · 부가세 포함`, tone: "text-nd-income-text" }
+      ? {
+          label: "받을 돈",
+          value: `${won(unpaid)}원`,
+          sub: `받은 돈 ${won(sum(booked, (m) => m.received))}원 · 부가세 포함`,
+          tone: "text-nd-income-text",
+          split: [
+            { label: "완료 · 못 받음", value: sum(doneOwing, (m) => m.unpaid), count: doneOwing.length, tone: "text-nd-danger-text" },
+            { label: "진행 중", value: sum(activeOwing, (m) => m.unpaid), count: activeOwing.length, tone: "text-nd-warning-text" },
+          ],
+        }
       : { label: "장비가 모자라는 날", value: `${shortages.length}건`, sub: shortages[0] ? `가장 가까운 날 ${mdLabel(shortages[0].from)}` : "겹치는 날이 없습니다", tone: shortages.length ? "text-nd-danger-text" : "text-nd-success-text" },
   ];
 
@@ -272,6 +306,17 @@ function UpcomingView({
           <Card key={t.label} className="px-6 py-5">
             <div className="text-[17px] font-bold text-nd-fg-2">{t.label}</div>
             <div className={cn("nd-num mt-1 text-[34px] font-extrabold leading-tight", t.tone)}>{t.value}</div>
+            {t.split && (
+              <div className="mt-1.5 space-y-0.5">
+                {t.split.map((r) => (
+                  <div key={r.label} className="flex items-baseline gap-2 text-[16px]">
+                    <span className="w-[112px] shrink-0 font-bold text-nd-fg-2">{r.label}</span>
+                    <span className={cn("nd-num font-extrabold", r.value > 0 ? r.tone : "text-nd-fg-4")}>{won(r.value)}원</span>
+                    {r.count > 0 && <span className="text-[15px] text-nd-fg-3">{r.count}건</span>}
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="mt-1 truncate text-[15px] text-nd-fg-3">{t.sub}</div>
           </Card>
         ))}
@@ -279,18 +324,41 @@ function UpcomingView({
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card as="section" aria-label="다가오는 일정" padding="none" className="overflow-hidden">
-          <h2 className="px-6 pb-3 pt-5 text-[22px] font-extrabold">일정</h2>
-          {groups.length === 0 && <p className="border-t border-nd-line px-6 py-8 text-[17px] text-nd-fg-3">날짜가 정해진 프로젝트가 없습니다. 오른쪽 「날짜가 아직 없는 건」 을 보세요.</p>}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-6 pb-4 pt-5">
+            <h2 className="mr-2 text-[22px] font-extrabold">일정</h2>
+            <ScheduleFilterBar filter={f} setFilter={setFilter} money={money} />
+          </div>
+          {groups.length === 0 && (
+            <p className="border-t border-nd-line px-6 py-8 text-[17px] text-nd-fg-3">
+              {isFiltering(f) ? "고른 조건에 맞는 일정이 없습니다." : "날짜가 정해진 프로젝트가 없습니다. 오른쪽 「날짜가 아직 없는 건」 을 보세요."}
+            </p>
+          )}
           {groups.map((g) => (
             <div key={g.key}>
-              <div className={cn("border-t border-nd-line bg-nd-sunken px-6 py-3 text-[18px] font-extrabold", g.past ? "text-nd-fg-3" : "text-nd-fg")}>
-                {g.label} <span className="font-semibold text-nd-fg-3">· {g.items.length}건</span>
+              <div className={cn("flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-nd-line bg-nd-sunken px-6 py-3 text-[18px] font-extrabold", g.past ? "text-nd-fg-3" : "text-nd-fg")}>
+                <span>
+                  {g.label} <span className="font-semibold text-nd-fg-3">· {g.items.length}건</span>
+                </span>
+                {money && <MoneyTotals items={g.items.map((x) => x.item)} />}
               </div>
               {g.items.map(({ item, range }) => (
-                <UpcomingRow key={item.id} item={item} range={range} past={g.past} today={today} money={money} short={inShortage(item.id, shortages)} href={detailHref(item.id)} />
+                <UpcomingRow key={item.id} item={item} range={range} past={byCreated ? !!range && range.to < today : g.past} today={today} money={money} short={inShortage(item.id, shortages)} href={detailHref(item.id)} showCreated={byCreated} />
               ))}
             </div>
           ))}
+          {money && groups.length > 0 && (
+            <div className="border-t-2 border-nd-line bg-nd-sunken px-6 py-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[19px] font-extrabold">
+                <span>
+                  합계 <span className="font-semibold text-nd-fg-3">· {groups.reduce((n, g) => n + g.items.length, 0)}건</span>
+                </span>
+                <MoneyTotals items={groups.flatMap((g) => g.items.map((x) => x.item))} />
+              </div>
+              <div className="mt-1 text-right text-[14px] text-nd-fg-3">
+                계약 · 견적은 공급가액, 받은 돈 · 받을 돈은 부가세 포함{!byCreated && ` · 날짜가 없는 건은 빠짐${undated.length ? ` (${undated.length}건)` : ""}`}
+              </div>
+            </div>
+          )}
         </Card>
 
         <div className="flex flex-col gap-5">
@@ -333,9 +401,30 @@ function UpcomingView({
   );
 }
 
-function UpcomingRow({ item, range, past, today, money, short, href }: { item: BoardItem; range: { from: string; to: string }; past: boolean; today: string; money: boolean; short: boolean; href: string }) {
-  const n = daysUntil(range.from, today);
-  const ongoingNow = range.from <= today && range.to >= today;
+function UpcomingRow({
+  item,
+  range,
+  past,
+  today,
+  money,
+  short,
+  href,
+  showCreated,
+}: {
+  item: BoardItem;
+  /** 등록순에서는 날짜가 없는 건도 온다 */
+  range: { from: string; to: string } | null;
+  past: boolean;
+  today: string;
+  money: boolean;
+  short: boolean;
+  href: string;
+  /** 등록순 — 언제 등록했는지 같이 보인다 */
+  showCreated?: boolean;
+}) {
+  const n = range ? daysUntil(range.from, today) : null;
+  const ongoingNow = !!range && range.from <= today && range.to >= today;
+  const created = showCreated ? createdYmd(item.createdAt) : null;
   const eq = equipWords(item.equipment);
   return (
     <Link
@@ -346,16 +435,29 @@ function UpcomingRow({ item, range, past, today, money, short, href }: { item: B
         past && "opacity-75",
       )}
     >
-      <div className="rounded-2xl bg-nd-page py-2 text-center">
-        <div className="text-[15px] font-bold text-nd-fg-3">{Number(range.from.slice(5, 7))}월</div>
-        <div className="nd-num text-[30px] font-extrabold leading-tight">{Number(range.from.slice(8, 10))}</div>
-        <div className="text-[15px] font-semibold text-nd-fg-2">{weekdayKo(range.from)}요일</div>
-      </div>
+      {range ? (
+        <div className="rounded-2xl bg-nd-page py-2 text-center">
+          <div className="text-[15px] font-bold text-nd-fg-3">{Number(range.from.slice(5, 7))}월</div>
+          <div className="nd-num text-[30px] font-extrabold leading-tight">{Number(range.from.slice(8, 10))}</div>
+          <div className="text-[15px] font-semibold text-nd-fg-2">{weekdayKo(range.from)}요일</div>
+        </div>
+      ) : (
+        <div className="flex h-full min-h-[88px] items-center justify-center rounded-2xl bg-nd-page text-center text-[16px] font-bold leading-snug text-nd-fg-3">
+          날짜
+          <br />
+          미정
+        </div>
+      )}
       <div className="min-w-0">
         <div className="mb-1.5 flex flex-wrap items-center gap-2.5">
-          {ongoingNow ? <span className="inline-flex h-[30px] items-center rounded-lg bg-nd-accent-soft px-3 text-[16px] font-extrabold text-nd-accent-strong">진행하는 날</span> : <DdayBadge n={n} />}
+          {ongoingNow ? (
+            <span className="inline-flex h-[30px] items-center rounded-lg bg-nd-accent-soft px-3 text-[16px] font-extrabold text-nd-accent-strong">진행하는 날</span>
+          ) : n !== null ? (
+            <DdayBadge n={n} />
+          ) : null}
           <StatusPill status={item.status} />
-          <span className="whitespace-nowrap text-[16px] font-semibold text-nd-fg-2">{rangeLabel(range)}</span>
+          {range && <span className="whitespace-nowrap text-[16px] font-semibold text-nd-fg-2">{rangeLabel(range)}</span>}
+          {created && <span className="whitespace-nowrap rounded-lg bg-nd-sunken px-2.5 py-0.5 text-[15px] font-semibold text-nd-fg-2">{mdLabel(created)} 등록</span>}
         </div>
         <div className="truncate text-[20px] font-extrabold tracking-tight">{item.name}</div>
         <div className="mt-0.5 truncate text-[16px] text-nd-fg-3">{item.client || "발주처 없음"}</div>
@@ -382,10 +484,120 @@ function UpcomingRow({ item, range, past, today, money, short, href }: { item: B
   );
 }
 
+const isScheduleFilter = (v: unknown): boolean => {
+  const o = v as Partial<ScheduleFilter> | null;
+  return !!o && typeof o === "object" && !!o.period && o.period in PERIOD_FILTER_LABEL && !!o.money && o.money in MONEY_FILTER_LABEL && typeof o.equip === "string";
+};
+
+const EQUIP_FILTER_LABEL: Record<EquipFilter, string> = {
+  all: "전체",
+  any: "장비 쓰는 건",
+  photobooth: "포토부스",
+  sajuBooth: "로봇 부스",
+  kiosk: "키오스크",
+  short: "장비가 모자라는 건",
+};
+
+/** 일정 목록 머리의 걸러내기 — 기간 · 돈 상태(재무 권한만) · 장비. 고른 값은 이 컴퓨터에 기억된다 */
+function ScheduleFilterBar({ filter, setFilter, money }: { filter: ScheduleFilter; setFilter: (f: ScheduleFilter) => void; money: boolean }) {
+  const set = (patch: Partial<ScheduleFilter>) => setFilter({ ...filter, ...patch });
+  // 이름 글자(기간 · 돈 · 장비)는 줄지도 줄바꿈되지도 않게 — 좁아지면 칸 전체가 다음 줄로 넘어간다
+  const label = "flex shrink-0 items-center gap-2 whitespace-nowrap text-[16px] font-bold text-nd-fg-2";
+  const select = "text-[16px] font-semibold";
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <label className={label}>
+        정렬
+        <Select size="lg" className={select} value={filter.order ?? "date"} onChange={(e) => set({ order: e.target.value as ScheduleOrder })}>
+          {(Object.keys(SCHEDULE_ORDER_LABEL) as ScheduleOrder[]).map((k) => (
+            <option key={k} value={k}>
+              {SCHEDULE_ORDER_LABEL[k]}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className={label}>
+        기간
+        <Select size="lg" className={select} value={filter.period} onChange={(e) => set({ period: e.target.value as PeriodFilter })}>
+          {(Object.keys(PERIOD_FILTER_LABEL) as PeriodFilter[]).map((k) => (
+            <option key={k} value={k}>
+              {PERIOD_FILTER_LABEL[k]}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {filter.period === "custom" && (
+        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[16px] text-nd-fg-2">
+          <Input size="lg" type="date" aria-label="처음 날" className="text-[16px]" value={filter.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} />~
+          <Input size="lg" type="date" aria-label="끝날" className="text-[16px]" value={filter.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} />
+        </span>
+      )}
+      {money && (
+        <label className={label}>
+          돈
+          <Select size="lg" className={select} value={filter.money} onChange={(e) => set({ money: e.target.value as MoneyFilter })}>
+            {(Object.keys(MONEY_FILTER_LABEL) as MoneyFilter[]).map((k) => (
+              <option key={k} value={k}>
+                {MONEY_FILTER_LABEL[k]}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      <label className={label}>
+        장비
+        <Select size="lg" className={select} value={filter.equip} onChange={(e) => set({ equip: e.target.value as EquipFilter })}>
+          {(Object.keys(EQUIP_FILTER_LABEL) as EquipFilter[]).map((k) => (
+            <option key={k} value={k}>
+              {EQUIP_FILTER_LABEL[k]}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {isFiltering(filter) && (
+        <button type="button" onClick={() => setFilter({ ...EMPTY_SCHEDULE_FILTER, order: filter.order })} className="h-ctl-lg shrink-0 whitespace-nowrap rounded-nd-md px-3 text-[16px] font-bold text-nd-accent-strong hover:bg-nd-sunken">
+          조건 지우기
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** 일정 묶음의 소계 · 맨 아래 합계 — 계약 · 견적(공급가액)과 받은 돈 · 받을 돈 · 못 받은 돈(부가세 포함).
+ *  보류 · 취소는 계약에도 견적에도 넣지 않는다. 받은 돈 · 받을 돈은 위 「받을 돈」 칸과 같은 기준(진행 중 · 완료만). */
+function MoneyTotals({ items }: { items: BoardItem[] }) {
+  const add = (ps: BoardItem[], f: (m: NonNullable<BoardItem["money"]>) => number) => ps.reduce((s, p) => s + (p.money ? f(p.money) : 0), 0);
+  const quote = add(items.filter((p) => p.status === "planning"), (m) => m.revenue);
+  const contract = add(items.filter((p) => p.status === "active" || p.status === "done" || p.status === "ongoing"), (m) => m.revenue);
+  const booked = items.filter((p) => BOOKED_STATUSES.includes(p.status));
+  const received = add(booked, (m) => m.received);
+  const toCome = add(booked.filter((p) => p.status === "active"), (m) => m.unpaid);
+  const late = add(booked.filter((p) => p.status === "done"), (m) => m.unpaid);
+  const parts = [
+    { k: "계약", v: contract, tone: "text-nd-fg" },
+    { k: "견적", v: quote, tone: "text-nd-fg-2" },
+    { k: "받은 돈", v: received, tone: "text-nd-income-text" },
+    { k: "받을 돈", v: toCome, tone: "text-nd-warning-text" },
+    { k: "못 받은 돈", v: late, tone: "text-nd-danger-text" },
+  ].filter((x) => x.v > 0);
+  if (parts.length === 0) return null;
+  return (
+    <span className="flex flex-wrap items-baseline justify-end gap-x-5 gap-y-1 text-[16px]">
+      {parts.map((x) => (
+        <span key={x.k} className="whitespace-nowrap">
+          <span className="font-semibold text-nd-fg-3">{x.k}</span> <span className={cn("nd-num font-extrabold", x.tone)}>{won(x.v)}원</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** 일정 줄의 받은 돈 · 받을 돈 (부가세 포함) — 위 「받을 돈」 칸과 같은 기준(진행 중 · 완료만) */
 function PaidLines({ item }: { item: BoardItem }) {
   const m = item.money;
   if (!m || !BOOKED_STATUSES.includes(item.status) || (m.received === 0 && m.unpaid === 0)) return null;
+  // 끝난 일인데 덜 받았으면 받으러 가야 하는 돈 — 진행 중의 받을 돈과 글과 색을 달리한다
+  const late = item.status === "done" && m.unpaid > 0;
   return (
     <div className="mt-1.5 border-t border-nd-line pt-1.5">
       <div className="flex items-baseline justify-end gap-2">
@@ -393,8 +605,8 @@ function PaidLines({ item }: { item: BoardItem }) {
         <span className={cn("nd-num text-[16px] font-extrabold", m.received > 0 ? "text-nd-income-text" : "text-nd-fg-4")}>{won(m.received)}원</span>
       </div>
       <div className="flex items-baseline justify-end gap-2">
-        <span className="text-[14px] font-semibold text-nd-fg-3">받을 돈</span>
-        {m.unpaid > 0 ? <span className="nd-num text-[16px] font-extrabold text-nd-warning-text">{won(m.unpaid)}원</span> : <span className="text-[16px] font-extrabold text-nd-income-text">다 받음</span>}
+        <span className="text-[14px] font-semibold text-nd-fg-3">{late ? "못 받은 돈" : "받을 돈"}</span>
+        {m.unpaid > 0 ? <span className={cn("nd-num text-[16px] font-extrabold", late ? "text-nd-danger-text" : "text-nd-warning-text")}>{won(m.unpaid)}원</span> : <span className="text-[16px] font-extrabold text-nd-income-text">다 받음</span>}
       </div>
       <div className="text-[13px] text-nd-fg-3">부가세 포함</div>
     </div>

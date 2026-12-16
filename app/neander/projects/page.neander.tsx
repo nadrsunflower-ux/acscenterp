@@ -74,6 +74,7 @@ function ProjectsFinance() {
           deliveryDate: p.deliveryDate,
           equipment: p.equipment,
           todosLeft: todosLeft(p),
+          createdAt: p.createdAt,
           money: { revenue: s.revenue, received: s.received, unpaid: s.unpaid, profit: s.profitActual, margin: s.marginActual },
         };
       }),
@@ -129,6 +130,7 @@ function ProjectsOps() {
         deliveryDate: p.deliveryDate,
         equipment: p.equipment,
         todosLeft: todosLeft(p),
+        createdAt: p.createdAt,
       })),
     [projects],
   );

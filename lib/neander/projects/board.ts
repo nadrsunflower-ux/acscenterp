@@ -41,6 +41,8 @@ export interface BoardItem {
   equipment?: ProjectEquipment;
   /** 아직 안 끝낸 할 일 수 */
   todosLeft: number;
+  /** 등록한 시각 (ms) — 일정 「등록순」 */
+  createdAt?: number;
   money?: BoardMoney;
 }
 
@@ -82,7 +84,8 @@ export interface UpcomingGroup {
   label: string;
   /** 지난 일정 묶음인가 */
   past: boolean;
-  items: { item: BoardItem; range: { from: string; to: string } }[];
+  /** 등록순 묶음에서는 날짜가 없는 건도 들어와 range 가 null 일 수 있다 */
+  items: { item: BoardItem; range: { from: string; to: string } | null }[];
 }
 
 /**
@@ -127,7 +130,9 @@ export function upcomingGroups(items: BoardItem[], today: string): { groups: Upc
     return `3:${g.key.slice(2)}`;
   };
   const list = [...groups.values()].sort((a, b) => order(a).localeCompare(order(b)));
-  for (const g of list) g.items.sort((a, b) => (g.past ? b.range.from.localeCompare(a.range.from) : a.range.from.localeCompare(b.range.from)) || a.item.name.localeCompare(b.item.name, "ko"));
+  // 날짜순 묶음에는 날짜가 있는 건만 들어온다 (없는 건은 undated)
+  const from = (x: UpcomingGroup["items"][number]) => x.range?.from ?? "";
+  for (const g of list) g.items.sort((a, b) => (g.past ? from(b).localeCompare(from(a)) : from(a).localeCompare(from(b))) || a.item.name.localeCompare(b.item.name, "ko"));
   return { groups: list, undated };
 }
 
@@ -200,4 +205,126 @@ export function weekBars(week: string[], items: BoardItem[]): { bars: WeekBar[];
     bars.push({ item, col: daysUntil(s, a), span: daysUntil(e, s) + 1, lane, fromBefore: range.from < a, toAfter: range.to > b });
   }
   return { bars, lanes: laneEnds.length };
+}
+
+// ---- 일정 걸러내기 (기간 · 돈 상태 · 장비) ---------------------------
+
+export type PeriodFilter = "all" | "ahead" | "thisMonth" | "nextMonth" | "3m" | "custom";
+export type MoneyFilter = "all" | "toCome" | "late" | "paid" | "quote";
+export type EquipFilter = "all" | "any" | EquipmentKind | "short";
+
+export const PERIOD_FILTER_LABEL: Record<PeriodFilter, string> = {
+  all: "전체 기간",
+  ahead: "지난 일정 빼기",
+  thisMonth: "이번 달",
+  nextMonth: "다음 달",
+  "3m": "앞으로 3개월",
+  custom: "직접 고르기",
+};
+export const MONEY_FILTER_LABEL: Record<MoneyFilter, string> = {
+  all: "전체",
+  toCome: "받을 돈 있음 (진행 중)",
+  late: "못 받은 돈 있음 (완료)",
+  paid: "다 받음",
+  quote: "계약 전 (심사 중)",
+};
+
+/** 일정 목록 줄 세우기 — 행사 날짜순(이번 주 · 다음 주 · 달마다) 또는 등록순(최근 등록부터 · 등록한 달마다) */
+export type ScheduleOrder = "date" | "created";
+export const SCHEDULE_ORDER_LABEL: Record<ScheduleOrder, string> = { date: "행사 날짜순", created: "등록순 (최근부터)" };
+
+export interface ScheduleFilter {
+  /** 없으면 행사 날짜순 (예전에 기억된 값) */
+  order?: ScheduleOrder;
+  period: PeriodFilter;
+  from?: string;
+  to?: string;
+  money: MoneyFilter;
+  equip: EquipFilter;
+}
+export const EMPTY_SCHEDULE_FILTER: ScheduleFilter = { period: "all", money: "all", equip: "all" };
+export const isFiltering = (f: ScheduleFilter) => f.period !== "all" || f.money !== "all" || f.equip !== "all";
+
+/** 기간 필터의 [처음, 끝] — 전체면 null. 직접 고르기에서 한쪽만 비면 그쪽은 열어 둔다 */
+export function periodBounds(f: Pick<ScheduleFilter, "period" | "from" | "to">, today: string): { from: string; to: string } | null {
+  const ym = today.slice(0, 7);
+  const monthEnd = (m: string) => addDays(`${shiftYm(m, 1)}-01`, -1);
+  switch (f.period) {
+    case "all":
+      return null;
+    case "ahead":
+      return { from: today, to: "9999-12-31" };
+    case "thisMonth":
+      return { from: `${ym}-01`, to: monthEnd(ym) };
+    case "nextMonth": {
+      const n = shiftYm(ym, 1);
+      return { from: `${n}-01`, to: monthEnd(n) };
+    }
+    case "3m":
+      return { from: today, to: addDays(today, 91) };
+    case "custom": {
+      const from = f.from || "0000-01-01";
+      const to = f.to || "9999-12-31";
+      return from <= to ? { from, to } : { from: to, to: from };
+    }
+  }
+}
+
+/** 받은 돈 · 받을 돈은 진행 중 · 완료만 센다 (위 「받을 돈」 칸과 같은 기준) */
+export function moneyMatches(p: Pick<BoardItem, "status" | "money">, f: MoneyFilter): boolean {
+  const m = p.money;
+  switch (f) {
+    case "all":
+      return true;
+    case "toCome":
+      return p.status === "active" && (m?.unpaid ?? 0) > 0;
+    case "late":
+      return p.status === "done" && (m?.unpaid ?? 0) > 0;
+    case "paid":
+      return (p.status === "active" || p.status === "done") && (m?.unpaid ?? 0) === 0 && (m?.received ?? 0) > 0;
+    case "quote":
+      return p.status === "planning";
+  }
+}
+
+export function equipMatches(p: Pick<BoardItem, "id" | "equipment">, f: EquipFilter, shortages: EquipmentConflict[]): boolean {
+  if (f === "all") return true;
+  if (f === "short") return inShortage(p.id, shortages);
+  if (f === "any") return EQUIPMENT_KINDS.some((k) => (p.equipment?.[k] ?? 0) > 0);
+  return (p.equipment?.[f] ?? 0) > 0;
+}
+
+/**
+ * 일정 목록 걸러내기. 기간은 행사 날짜(납기 ~ 종료)가 기간과 하루라도 겹치면 넣는다.
+ * 날짜가 없는 건은 기간 필터와 상관없이 「날짜가 아직 없는 건」 쪽에 남긴다 — 돈 · 장비 필터만 받는다.
+ */
+export function filterSchedule(items: BoardItem[], f: ScheduleFilter, today: string, shortages: EquipmentConflict[]): BoardItem[] {
+  const b = periodBounds(f, today);
+  return items.filter((p) => {
+    if (!moneyMatches(p, f.money) || !equipMatches(p, f.equip, shortages)) return false;
+    if (!b) return true;
+    const r = itemRange(p);
+    return !r || (r.to >= b.from && r.from <= b.to);
+  });
+}
+
+const KST_MS = 9 * 3_600_000;
+/** 등록한 날 (KST · YYYY-MM-DD) */
+export const createdYmd = (ms: number | undefined): string | null => (ms ? new Date(ms + KST_MS).toISOString().slice(0, 10) : null);
+
+/**
+ * 등록순 — 최근에 등록한 것부터, 등록한 달마다 묶는다. 날짜가 없는 건도 넣는다(등록순은 행사 날짜와 상관없다).
+ * 한꺼번에 옮겨 넣어 등록 시각이 같은 건은 코드 역순(PJ-2612-10 → 09 …)으로. 등록 시각이 없으면 맨 뒤 「등록일 모름」.
+ */
+export function registeredGroups(items: BoardItem[]): UpcomingGroup[] {
+  const sorted = [...items].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0) || b.code.localeCompare(a.code));
+  const groups = new Map<string, UpcomingGroup>();
+  for (const item of sorted) {
+    const ymd = createdYmd(item.createdAt);
+    const key = ymd ? `c:${ymd.slice(0, 7)}` : "c:none";
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = { key, label: ymd ? `${monthTitle(ymd.slice(0, 7))} 등록` : "등록일 모름", past: false, items: [] }));
+    g.items.push({ item, range: itemRange(item) });
+  }
+  return [...groups.values()];
 }
