@@ -109,6 +109,8 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
   const [q, setQ] = useState("");
   const [month, setMonth] = useState(today.slice(0, 7));
   const [week, setWeek] = useState(() => sundayOf(today));
+  // 휴대폰의 「주」 보기가 펼치는 하루 — 장비 부족 띠에서 넘어오면 그날
+  const [day, setDay] = useState(today);
   const { members } = useAppData();
 
   // 팀 일정 — 「주」 보기의 시간 칸, 그리고 장비를 시간으로 세는 근거 (equipment.ts EquipmentBlock)
@@ -136,7 +138,7 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
 
       {/* ---- 상태 탭 · 검색 · 보기 ---- */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
           <div role="tablist" aria-label="프로젝트 상태" className="flex flex-wrap gap-1 rounded-2xl bg-nd-content p-1.5 shadow-nd-card">
             {tabs.map((t) => (
               <button
@@ -146,7 +148,7 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
                 aria-selected={status === t.key}
                 onClick={() => setStatus(t.key)}
                 className={cn(
-                  "flex h-11 items-center gap-2 rounded-xl px-4 text-[17px] font-semibold transition-colors",
+                  "flex h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[16px] font-semibold transition-colors sm:gap-2 sm:px-4 sm:text-[17px]",
                   status === t.key ? "bg-nd-fg text-white" : "text-nd-fg-2 hover:bg-nd-sunken",
                 )}
               >
@@ -155,9 +157,9 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
               </button>
             ))}
           </div>
-          <SearchInput size="lg" className="w-80 [&_input]:text-[16px]" value={q} onValueChange={setQ} placeholder="프로젝트 · 발주처 찾기" ariaLabel="프로젝트 찾기" />
+          <SearchInput size="lg" className="w-full sm:w-80 [&_input]:text-[16px]" value={q} onValueChange={setQ} placeholder="프로젝트 · 발주처 찾기" ariaLabel="프로젝트 찾기" />
         </div>
-        <div role="tablist" aria-label="보기" className="flex rounded-2xl bg-slate-200/70 p-1">
+        <div role="tablist" aria-label="보기" className="flex w-full rounded-2xl sm:w-auto bg-slate-200/70 p-1">
           {(Object.keys(PROJECT_VIEW_LABEL) as ProjectView3[]).map((v) => (
             <button
               key={v}
@@ -165,7 +167,7 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={cn("flex h-10 items-center gap-2 rounded-xl px-4 text-[16px] font-semibold", view === v ? "bg-nd-content text-nd-fg shadow-sm" : "text-nd-fg-2 hover:text-nd-fg")}
+              className={cn("flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1 text-[16px] font-semibold sm:h-10 sm:flex-none sm:gap-2 sm:px-4", view === v ? "bg-nd-content text-nd-fg shadow-sm" : "text-nd-fg-2 hover:text-nd-fg")}
             >
               <Icon icon={VIEW_ICON[v]} size={17} />
               {PROJECT_VIEW_LABEL[v]}
@@ -180,6 +182,7 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
           shortages={shortages}
           onShow={() => {
             setWeek(sundayOf(shortages[0].from));
+            setDay(shortages[0].from);
             setView("week");
           }}
         />
@@ -190,7 +193,7 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
       ) : view === "table" ? (
         renderTable(status, q)
       ) : view === "week" ? (
-        <WeekView items={shown} all={items} schedules={schedules} members={members} byDay={byDay} shortages={shortages} today={today} week={week} setWeek={setWeek} detailHref={detailHref} />
+        <WeekView items={shown} all={items} schedules={schedules} members={members} byDay={byDay} shortages={shortages} today={today} week={week} setWeek={setWeek} day={day} setDay={setDay} detailHref={detailHref} />
       ) : shown.length === 0 && view !== "calendar" ? (
         <EmptyState icon={SearchX} title="조건에 맞는 프로젝트가 없습니다" className="py-12" />
       ) : view === "upcoming" ? (
@@ -210,19 +213,19 @@ function ShortageBanner({ shortages, onShow }: { shortages: ReturnType<typeof sh
   const c = shortages[0];
   const when = c.from === c.to ? `${Number(c.from.slice(5, 7))}월 ${Number(c.from.slice(8, 10))}일(${weekdayKo(c.from)})` : rangeLabel(c);
   return (
-    <div role="alert" className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl border-2 border-red-300 bg-nd-danger-soft px-6 py-4">
+    <div role="alert" className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border-2 border-red-300 bg-nd-danger-soft px-4 py-4 sm:gap-4 sm:px-6">
       <Icon icon={AlertTriangle} size={30} className="shrink-0 text-nd-danger" />
       <div className="min-w-0 flex-1">
-        <div className="text-[20px] font-extrabold text-nd-danger-text">
+        <div className="break-keep text-[18px] font-extrabold leading-snug text-nd-danger-text sm:text-[20px] sm:leading-normal">
           {when}
           {c.time ? ` ${c.time}` : ""} {EQUIPMENT_LABEL[c.kind]}가 {c.need - c.owned}대 모자랍니다
         </div>
-        <div className="mt-1 text-[16px] text-red-900">
+        <div className="mt-1 break-keep text-[16px] text-red-900">
           필요 {c.need}대 · 보유 {c.owned}대 — {c.users.map((u) => `${calName(u.name)} ${u.count}대`).join(" + ")}
           {shortages.length > 1 && <span className="font-semibold"> · 다른 날 {shortages.length - 1}건 더</span>}
         </div>
       </div>
-      <button type="button" onClick={onShow} className="h-11 rounded-xl border border-red-300 bg-white px-5 text-[16px] font-bold text-nd-danger-text hover:bg-red-50">
+      <button type="button" onClick={onShow} className="h-11 w-full whitespace-nowrap rounded-xl border border-red-300 bg-white px-5 sm:w-auto text-[16px] font-bold text-nd-danger-text hover:bg-red-50">
         그 주 시간표 보기 →
       </button>
     </div>
@@ -301,11 +304,11 @@ function UpcomingView({
 
   return (
     <>
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {tiles.map((t) => (
-          <Card key={t.label} className="px-6 py-5">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {tiles.map((t, i) => (
+          <Card key={t.label} padding="none" className={cn("px-4 py-4 sm:px-6 sm:py-5", (i === 0 || i === 3) && "col-span-2 sm:col-span-1")}>
             <div className="text-[17px] font-bold text-nd-fg-2">{t.label}</div>
-            <div className={cn("nd-num mt-1 text-[34px] font-extrabold leading-tight", t.tone)}>{t.value}</div>
+            <div className={cn("nd-num mt-1 text-[28px] font-extrabold leading-tight sm:text-[34px]", t.tone)}>{t.value}</div>
             {t.split && (
               <div className="mt-1.5 space-y-0.5">
                 {t.split.map((r) => (
@@ -317,25 +320,25 @@ function UpcomingView({
                 ))}
               </div>
             )}
-            <div className="mt-1 truncate text-[15px] text-nd-fg-3">{t.sub}</div>
+            <div className="mt-1 break-keep text-[15px] text-nd-fg-3 sm:truncate">{t.sub}</div>
           </Card>
         ))}
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <Card as="section" aria-label="다가오는 일정" padding="none" className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-6 pb-4 pt-5">
+        <Card as="section" aria-label="다가오는 일정" padding="none" className="nd-wide-box overflow-hidden">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 pb-4 pt-5 sm:px-6">
             <h2 className="mr-2 text-[22px] font-extrabold">일정</h2>
             <ScheduleFilterBar filter={f} setFilter={setFilter} money={money} />
           </div>
           {groups.length === 0 && (
-            <p className="border-t border-nd-line px-6 py-8 text-[17px] text-nd-fg-3">
-              {isFiltering(f) ? "고른 조건에 맞는 일정이 없습니다." : "날짜가 정해진 프로젝트가 없습니다. 오른쪽 「날짜가 아직 없는 건」 을 보세요."}
+            <p className="border-t border-nd-line px-4 py-8 text-[17px] sm:px-6 text-nd-fg-3">
+              {isFiltering(f) ? "고른 조건에 맞는 일정이 없습니다." : "날짜가 정해진 프로젝트가 없습니다. 옆이나 아래의 「날짜가 아직 없는 건」 을 보세요."}
             </p>
           )}
           {groups.map((g) => (
             <div key={g.key}>
-              <div className={cn("flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-nd-line bg-nd-sunken px-6 py-3 text-[18px] font-extrabold", g.past ? "text-nd-fg-3" : "text-nd-fg")}>
+              <div className={cn("flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-nd-line bg-nd-sunken px-4 py-3 text-[18px] sm:px-6 font-extrabold", g.past ? "text-nd-fg-3" : "text-nd-fg")}>
                 <span>
                   {g.label} <span className="font-semibold text-nd-fg-3">· {g.items.length}건</span>
                 </span>
@@ -347,14 +350,14 @@ function UpcomingView({
             </div>
           ))}
           {money && groups.length > 0 && (
-            <div className="border-t-2 border-nd-line bg-nd-sunken px-6 py-4">
+            <div className="border-t-2 border-nd-line bg-nd-sunken px-4 py-4 sm:px-6">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[19px] font-extrabold">
                 <span>
                   합계 <span className="font-semibold text-nd-fg-3">· {groups.reduce((n, g) => n + g.items.length, 0)}건</span>
                 </span>
                 <MoneyTotals items={groups.flatMap((g) => g.items.map((x) => x.item))} />
               </div>
-              <div className="mt-1 text-right text-[14px] text-nd-fg-3">
+              <div className="mt-1 break-keep text-[14px] text-nd-fg-3 sm:text-right">
                 계약 · 견적은 공급가액, 받은 돈 · 받을 돈은 부가세 포함{!byCreated && ` · 날짜가 없는 건은 빠짐${undated.length ? ` (${undated.length}건)` : ""}`}
               </div>
             </div>
@@ -362,7 +365,7 @@ function UpcomingView({
         </Card>
 
         <div className="flex flex-col gap-5">
-          <Card as="section" aria-label="이번 달 장비" className="px-6 py-5">
+          <Card as="section" aria-label="이번 달 장비" padding="none" className="px-4 py-5 sm:px-6">
             <h2 className="mb-1 text-[20px] font-extrabold">{Number(ym.slice(5, 7))}월 장비</h2>
             {EQUIPMENT_KINDS.map((k) => {
               const p = peak[k];
@@ -380,7 +383,7 @@ function UpcomingView({
               );
             })}
           </Card>
-          <Card as="section" aria-label="날짜가 아직 없는 건" className="px-6 py-5">
+          <Card as="section" aria-label="날짜가 아직 없는 건" padding="none" className="px-4 py-5 sm:px-6">
             <h2 className="text-[20px] font-extrabold">
               날짜가 아직 없는 건 <span className="text-nd-fg-3">{undated.length}</span>
             </h2>
@@ -430,26 +433,27 @@ function UpcomingRow({
     <Link
       href={href}
       className={cn(
-        "grid items-center gap-5 border-t border-nd-line px-6 py-4 hover:bg-nd-sunken",
-        money ? "grid-cols-[88px_minmax(0,1fr)_auto_210px_88px]" : "grid-cols-[88px_minmax(0,1fr)_auto_88px]",
+        // 좁으면 날짜 | 나머지 두 칸으로 쌓고, 넓으면 한 줄로 편다
+        "grid grid-cols-[60px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-2 border-t border-nd-line px-4 py-4 hover:bg-nd-sunken sm:px-6 wide:items-center wide:gap-5",
+        money ? "wide:grid-cols-[88px_minmax(0,1fr)_auto_210px_88px]" : "wide:grid-cols-[88px_minmax(0,1fr)_auto_88px]",
         past && "opacity-75",
       )}
     >
       {range ? (
-        <div className="rounded-2xl bg-nd-page py-2 text-center">
+        <div className="row-span-4 rounded-2xl bg-nd-page py-2 text-center wide:row-span-1">
           <div className="text-[15px] font-bold text-nd-fg-3">{Number(range.from.slice(5, 7))}월</div>
-          <div className="nd-num text-[30px] font-extrabold leading-tight">{Number(range.from.slice(8, 10))}</div>
-          <div className="text-[15px] font-semibold text-nd-fg-2">{weekdayKo(range.from)}요일</div>
+          <div className="nd-num text-[26px] font-extrabold leading-tight wide:text-[30px]">{Number(range.from.slice(8, 10))}</div>
+          <div className="text-[15px] font-semibold text-nd-fg-2">{weekdayKo(range.from)}<span className="hidden wide:inline">요일</span></div>
         </div>
       ) : (
-        <div className="flex h-full min-h-[88px] items-center justify-center rounded-2xl bg-nd-page text-center text-[16px] font-bold leading-snug text-nd-fg-3">
+        <div className="row-span-4 flex min-h-[88px] items-center justify-center rounded-2xl bg-nd-page text-center text-[16px] font-bold leading-snug text-nd-fg-3 wide:row-span-1 wide:h-full">
           날짜
           <br />
           미정
         </div>
       )}
       <div className="min-w-0">
-        <div className="mb-1.5 flex flex-wrap items-center gap-2.5">
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 wide:gap-2.5">
           {ongoingNow ? (
             <span className="inline-flex h-[30px] items-center rounded-lg bg-nd-accent-soft px-3 text-[16px] font-extrabold text-nd-accent-strong">진행하는 날</span>
           ) : n !== null ? (
@@ -459,13 +463,13 @@ function UpcomingRow({
           {range && <span className="whitespace-nowrap text-[16px] font-semibold text-nd-fg-2">{rangeLabel(range)}</span>}
           {created && <span className="whitespace-nowrap rounded-lg bg-nd-sunken px-2.5 py-0.5 text-[15px] font-semibold text-nd-fg-2">{mdLabel(created)} 등록</span>}
         </div>
-        <div className="truncate text-[20px] font-extrabold tracking-tight">{item.name}</div>
+        <div className="break-keep text-[18px] font-extrabold leading-snug tracking-tight wide:truncate wide:text-[20px] wide:leading-normal">{item.name}</div>
         <div className="mt-0.5 truncate text-[16px] text-nd-fg-3">{item.client || "발주처 없음"}</div>
       </div>
-      <div>
+      <div className={cn("col-start-2 min-w-0 wide:col-start-auto", !eq && "hidden wide:block")}>
         {eq ? (
-          <span className={cn("inline-flex h-8 items-center whitespace-nowrap rounded-lg px-3 text-[15px] font-semibold", short ? "bg-nd-danger-soft text-nd-danger-text ring-1 ring-inset ring-red-300" : "bg-nd-page text-nd-fg")}>
-            {short && <Icon icon={AlertTriangle} size={15} className="mr-1.5" />}
+          <span className={cn("inline-flex min-h-8 items-center break-keep rounded-lg px-3 py-1 text-[15px] font-semibold leading-snug wide:h-8 wide:whitespace-nowrap wide:py-0", short ? "bg-nd-danger-soft text-nd-danger-text ring-1 ring-inset ring-red-300" : "bg-nd-page text-nd-fg")}>
+            {short && <Icon icon={AlertTriangle} size={15} className="mr-1.5 shrink-0" />}
             {eq}
           </span>
         ) : (
@@ -473,13 +477,13 @@ function UpcomingRow({
         )}
       </div>
       {money && (
-        <div className="text-right">
+        <div className="col-start-2 flex flex-wrap items-baseline gap-x-2 wide:col-start-auto wide:block wide:text-right">
           <div className="nd-num text-[19px] font-extrabold">{item.money && item.money.revenue ? `${won(item.money.revenue)}원` : "—"}</div>
           <div className="text-[14px] text-nd-fg-3">{item.status === "planning" ? "견적" : "계약"} · 공급가액</div>
           <PaidLines item={item} />
         </div>
       )}
-      <div className="text-right text-[17px] font-bold">{item.todosLeft > 0 ? <span className="text-nd-warning-text">할 일 {item.todosLeft}</span> : <span className="text-[15px] font-medium text-nd-fg-4">할 일 없음</span>}</div>
+      <div className={cn("col-start-2 text-[17px] font-bold wide:col-start-auto wide:text-right", item.todosLeft === 0 && "hidden wide:block")}>{item.todosLeft > 0 ? <span className="text-nd-warning-text">할 일 {item.todosLeft}</span> : <span className="text-[15px] font-medium text-nd-fg-4">할 일 없음</span>}</div>
     </Link>
   );
 }
@@ -502,10 +506,10 @@ const EQUIP_FILTER_LABEL: Record<EquipFilter, string> = {
 function ScheduleFilterBar({ filter, setFilter, money }: { filter: ScheduleFilter; setFilter: (f: ScheduleFilter) => void; money: boolean }) {
   const set = (patch: Partial<ScheduleFilter>) => setFilter({ ...filter, ...patch });
   // 이름 글자(기간 · 돈 · 장비)는 줄지도 줄바꿈되지도 않게 — 좁아지면 칸 전체가 다음 줄로 넘어간다
-  const label = "flex shrink-0 items-center gap-2 whitespace-nowrap text-[16px] font-bold text-nd-fg-2";
+  const label = "flex min-w-0 items-center gap-2 whitespace-nowrap text-[16px] font-bold text-nd-fg-2 sm:shrink-0";
   const select = "text-[16px] font-semibold";
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+    <div className="grid w-full grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-x-5">
       <label className={label}>
         정렬
         <Select size="lg" className={select} value={filter.order ?? "date"} onChange={(e) => set({ order: e.target.value as ScheduleOrder })}>
@@ -527,7 +531,7 @@ function ScheduleFilterBar({ filter, setFilter, money }: { filter: ScheduleFilte
         </Select>
       </label>
       {filter.period === "custom" && (
-        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[16px] text-nd-fg-2">
+        <span className="col-span-2 flex items-center gap-2 whitespace-nowrap text-[16px] text-nd-fg-2 sm:shrink-0">
           <Input size="lg" type="date" aria-label="처음 날" className="text-[16px]" value={filter.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} />~
           <Input size="lg" type="date" aria-label="끝날" className="text-[16px]" value={filter.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} />
         </span>
@@ -555,7 +559,7 @@ function ScheduleFilterBar({ filter, setFilter, money }: { filter: ScheduleFilte
         </Select>
       </label>
       {isFiltering(filter) && (
-        <button type="button" onClick={() => setFilter({ ...EMPTY_SCHEDULE_FILTER, order: filter.order })} className="h-ctl-lg shrink-0 whitespace-nowrap rounded-nd-md px-3 text-[16px] font-bold text-nd-accent-strong hover:bg-nd-sunken">
+        <button type="button" onClick={() => setFilter({ ...EMPTY_SCHEDULE_FILTER, order: filter.order })} className="col-span-2 h-ctl-lg shrink-0 whitespace-nowrap rounded-nd-md px-3 text-[16px] font-bold text-nd-accent-strong hover:bg-nd-sunken">
           조건 지우기
         </button>
       )}
@@ -582,7 +586,7 @@ function MoneyTotals({ items }: { items: BoardItem[] }) {
   ].filter((x) => x.v > 0);
   if (parts.length === 0) return null;
   return (
-    <span className="flex flex-wrap items-baseline justify-end gap-x-5 gap-y-1 text-[16px]">
+    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[16px] sm:justify-end sm:gap-x-5">
       {parts.map((x) => (
         <span key={x.k} className="whitespace-nowrap">
           <span className="font-semibold text-nd-fg-3">{x.k}</span> <span className={cn("nd-num font-extrabold", x.tone)}>{won(x.v)}원</span>
@@ -599,12 +603,12 @@ function PaidLines({ item }: { item: BoardItem }) {
   // 끝난 일인데 덜 받았으면 받으러 가야 하는 돈 — 진행 중의 받을 돈과 글과 색을 달리한다
   const late = item.status === "done" && m.unpaid > 0;
   return (
-    <div className="mt-1.5 border-t border-nd-line pt-1.5">
-      <div className="flex items-baseline justify-end gap-2">
+    <div className="mt-1.5 w-full border-t border-nd-line pt-1.5">
+      <div className="flex items-baseline gap-2 wide:justify-end">
         <span className="text-[14px] font-semibold text-nd-fg-3">받은 돈</span>
         <span className={cn("nd-num text-[16px] font-extrabold", m.received > 0 ? "text-nd-income-text" : "text-nd-fg-4")}>{won(m.received)}원</span>
       </div>
-      <div className="flex items-baseline justify-end gap-2">
+      <div className="flex items-baseline gap-2 wide:justify-end">
         <span className="text-[14px] font-semibold text-nd-fg-3">{late ? "못 받은 돈" : "받을 돈"}</span>
         {m.unpaid > 0 ? <span className={cn("nd-num text-[16px] font-extrabold", late ? "text-nd-danger-text" : "text-nd-warning-text")}>{won(m.unpaid)}원</span> : <span className="text-[16px] font-extrabold text-nd-income-text">다 받음</span>}
       </div>
@@ -686,7 +690,7 @@ function BoardView({
 
   return (
     <>
-      {onStatusChange && <p className="mb-3 text-[15px] text-nd-fg-3">카드를 다른 기둥으로 끌어 놓으면 상태가 바뀝니다.</p>}
+      {onStatusChange && <p className="mb-3 hidden text-[15px] text-nd-fg-3 md:block">카드를 다른 기둥으로 끌어 놓으면 상태가 바뀝니다.</p>}
       <div className={cn("grid items-start gap-5", wide ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1 md:grid-cols-2 2xl:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]")}>
         {cols.map((st) => {
           const ps = items.filter((p) => p.status === st).sort((a, b) => (st === "done" || st === "cancelled" ? sortKey(b).localeCompare(sortKey(a)) : upcomingFirst(a, b)));
@@ -819,24 +823,24 @@ function CalendarView({
   const LANE = 60;
 
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[16px] font-semibold text-nd-fg-2">
+    <div className="nd-wide-box">
+      <div className="mb-4 hidden wide:flex flex-wrap items-center gap-x-6 gap-y-2 text-[16px] font-semibold text-nd-fg-2">
         <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md bg-nd-accent" />진행 중</span>
         <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md border-2 border-dashed border-slate-500" />심사 중 · 그 밖</span>
         <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md bg-nd-danger-soft ring-2 ring-inset ring-red-300" />장비가 모자라는 날</span>
         <span className="font-medium text-nd-fg-3">날짜 칸의 「포토부스 3/3」 = 그날 쓰는 대수 / 가진 대수 · 그 밑 = 행사별 대수</span>
       </div>
       <Card as="section" aria-label="프로젝트 달력" padding="none" className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-5 sm:px-6">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-3">
             <button type="button" aria-label="지난달" onClick={() => setMonth(shiftYm(month, -1))} className="grid h-11 w-11 place-items-center rounded-xl border border-nd-border bg-nd-content hover:bg-nd-sunken">
               <Icon icon={ChevronLeft} size={20} />
             </button>
-            <h2 className="min-w-[10rem] text-center text-[26px] font-extrabold">{monthTitle(month)}</h2>
+            <h2 className="whitespace-nowrap text-center text-[22px] font-extrabold sm:min-w-[10rem] sm:text-[26px]">{monthTitle(month)}</h2>
             <button type="button" aria-label="다음 달" onClick={() => setMonth(shiftYm(month, 1))} className="grid h-11 w-11 place-items-center rounded-xl border border-nd-border bg-nd-content hover:bg-nd-sunken">
               <Icon icon={ChevronRight} size={20} />
             </button>
-            <button type="button" onClick={() => setMonth(today.slice(0, 7))} className="h-11 rounded-xl border border-nd-border bg-nd-content px-4 text-[16px] font-bold hover:bg-nd-sunken">
+            <button type="button" onClick={() => setMonth(today.slice(0, 7))} className="h-11 whitespace-nowrap rounded-xl border border-nd-border bg-nd-content px-4 text-[16px] font-bold hover:bg-nd-sunken">
               오늘
             </button>
           </div>
@@ -844,6 +848,8 @@ function CalendarView({
             이 달 프로젝트 {inMonth.length}건{undated > 0 && ` · 날짜 없는 건 ${undated}건은 「일정」 보기에`}
           </div>
         </div>
+        <MonthAgenda key={month} month={month} weeks={weeks} items={items} today={today} byDay={byDay} shortages={shortages} detailHref={detailHref} />
+        <div className="hidden wide:block">
         <div className="grid grid-cols-7 border-t border-nd-line">
           {"일월화수목금토".split("").map((w, i) => (
             <div key={w} className={cn("py-3 text-center text-[17px] font-extrabold", i === 0 ? "text-nd-danger-text" : i === 6 ? "text-nd-accent-strong" : "text-nd-fg-2")}>
@@ -926,7 +932,131 @@ function CalendarView({
             </div>
           );
         })}
+        </div>
       </Card>
-    </>
+    </div>
+  );
+}
+
+/** 달력 칸이 좁을 때(휴대폰) — 점만 찍은 작은 달력 + 그 밑에 일정 목록.
+ *  날짜를 누르면 그날 일정과 그날 쓰는 장비만, 한 번 더 누르면 다시 이 달 전부. */
+function MonthAgenda({
+  month,
+  weeks,
+  items,
+  today,
+  byDay,
+  shortages,
+  detailHref,
+}: {
+  month: string;
+  weeks: string[][];
+  items: BoardItem[];
+  today: string;
+  byDay: ReturnType<typeof equipmentByDay>;
+  shortages: ReturnType<typeof shortagesAhead>;
+  detailHref: (id: string) => string;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const dated = useMemo(
+    () =>
+      items
+        .map((item) => ({ item, range: itemRange(item) }))
+        .filter((x): x is { item: BoardItem; range: { from: string; to: string } } => !!x.range)
+        .sort((a, b) => a.range.from.localeCompare(b.range.from) || a.range.to.localeCompare(b.range.to)),
+    [items],
+  );
+  const on = (d: string) => dated.filter((x) => x.range.from <= d && x.range.to >= d);
+  const isShort = (d: string) => EQUIPMENT_KINDS.some((k) => (byDay.get(d)?.used[k] ?? 0) > OWNED[k]);
+  const list = picked ? on(picked) : dated.filter((x) => x.range.from <= `${month}-31` && x.range.to >= `${month}-01`);
+  const day = picked ? byDay.get(picked) : undefined;
+
+  return (
+    <div className="border-t border-nd-line wide:hidden">
+      <div className="grid grid-cols-7 px-2 pt-2">
+        {"일월화수목금토".split("").map((w, i) => (
+          <div key={w} className={cn("pb-1 text-center text-[15px] font-bold", i === 0 ? "text-nd-danger-text" : i === 6 ? "text-nd-accent-strong" : "text-nd-fg-2")}>
+            {w}
+          </div>
+        ))}
+        {weeks.flat().map((d, i) => {
+          if (d.slice(0, 7) !== month) return <div key={d} />;
+          const its = on(d);
+          const bad = isShort(d);
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={picked === d}
+              aria-label={`${mdLabel(d)} 일정 ${its.length}건${bad ? " · 장비 모자람" : ""}`}
+              onClick={() => setPicked((p) => (p === d ? null : d))}
+              className={cn("m-0.5 flex h-[52px] flex-col items-center justify-center gap-1 rounded-xl", bad && "bg-nd-danger-soft", picked === d && "ring-2 ring-inset ring-nd-fg")}
+            >
+              <span
+                className={cn(
+                  "nd-num grid h-7 min-w-7 place-items-center rounded-full text-[18px] font-bold leading-none",
+                  d === today ? "bg-nd-accent text-white" : i % 7 === 0 ? "text-nd-danger-text" : i % 7 === 6 ? "text-nd-accent-strong" : "text-nd-fg",
+                )}
+              >
+                {Number(d.slice(8, 10))}
+              </span>
+              <span aria-hidden className="flex h-2 items-center gap-0.5">
+                {its.slice(0, 4).map(({ item }) => (
+                  <span key={item.id} className={cn("h-2 w-2 rounded-full", item.status === "active" ? "bg-nd-accent" : item.status === "done" ? "bg-nd-success" : "border-2 border-slate-500")} />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 pt-2 text-[14px] font-semibold text-nd-fg-2">
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-nd-accent" />진행 중</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-slate-500" />심사 중 · 그 밖</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-nd-success" />완료</span>
+        <span className="flex items-center gap-1.5"><span className="h-4 w-4 rounded bg-nd-danger-soft ring-1 ring-inset ring-red-300" />장비 모자람</span>
+      </div>
+      <div className="flex items-center justify-between gap-3 border-t border-nd-line bg-nd-sunken px-4 py-2.5">
+        <h3 className="text-[18px] font-extrabold">
+          {picked ? mdLabel(picked) : `${Number(month.slice(5, 7))}월 일정`} <span className="font-semibold text-nd-fg-3">· {list.length}건</span>
+        </h3>
+        {picked && (
+          <button type="button" onClick={() => setPicked(null)} className="h-9 whitespace-nowrap rounded-lg px-2 text-[16px] font-bold text-nd-accent-strong">
+            이 달 전부
+          </button>
+        )}
+      </div>
+      {day && day.byProject.length > 0 && (
+        <div className="border-t border-nd-line px-4 py-3">
+          <div className="flex flex-wrap gap-1.5">
+            {EQUIPMENT_KINDS.filter((k) => day.used[k] > 0).map((k) => (
+              <span key={k} className={cn("inline-flex h-8 items-center rounded-lg px-2.5 text-[15px] font-extrabold", day.used[k] > OWNED[k] ? "bg-nd-danger text-white" : "bg-slate-100 text-nd-fg")}>
+                {EQUIPMENT_LABEL[k]} {day.used[k]}/{OWNED[k]}
+              </span>
+            ))}
+          </div>
+          <EquipmentByEvent day={day} className="mt-2" />
+        </div>
+      )}
+      {list.length === 0 && <p className="border-t border-nd-line px-4 py-6 text-[16px] text-nd-fg-3">{picked ? "이날은 일정이 없습니다." : "이 달은 일정이 없습니다."}</p>}
+      {list.map(({ item, range }) => {
+        const eq = equipWords(item.equipment);
+        const short = inShortage(item.id, shortages);
+        return (
+          <Link key={item.id} href={detailHref(item.id)} className={cn("block border-t border-nd-line px-4 py-3.5 hover:bg-nd-sunken", range.to < today && "opacity-75")}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[16px] font-bold text-nd-fg-2">{rangeLabel(range)}</span>
+              <StatusPill status={item.status} className="h-[26px] px-2.5 text-[14px]" />
+            </div>
+            <div className="mt-1 break-keep text-[18px] font-extrabold leading-snug">{calName(item.name)}</div>
+            {eq && (
+              <div className={cn("mt-1 flex items-center gap-1.5 text-[15px] font-semibold", short ? "text-nd-danger-text" : "text-nd-fg-2")}>
+                {short && <Icon icon={AlertTriangle} size={15} className="shrink-0" />}
+                {eq}
+              </div>
+            )}
+          </Link>
+        );
+      })}
+    </div>
   );
 }

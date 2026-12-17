@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import tailwindcssAnimate from "tailwindcss-animate";
+import plugin from "tailwindcss/plugin";
 
 const config: Config = {
   content: [
@@ -131,7 +132,15 @@ const config: Config = {
       },
     },
   },
-  plugins: [tailwindcssAnimate],
+  plugins: [
+    tailwindcssAnimate,
+    // 화면이 아니라 **담는 칸**의 너비로 가른다 — 프로젝트 일정 줄 · 달력은 옆 칸(사이드바 · 장비)이 붙으면
+    // 큰 화면에서도 좁아진다. 담는 칸에 nd-wide-box 를 달고, 넓을 때 모양에 wide: 를 붙인다.
+    plugin(({ addVariant, addUtilities }) => {
+      addUtilities({ ".nd-wide-box": { "container-type": "inline-size", "container-name": "nd-wide" } });
+      addVariant("wide", "@container nd-wide (min-width: 820px)");
+    }),
+  ],
 };
 
 export default config;

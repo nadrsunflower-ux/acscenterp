@@ -58,7 +58,7 @@ export function DateStepper({
         className,
       )}
     >
-      {icon && <Icon icon={CalendarDays} size={15} className="ml-1.5 mr-0.5 text-nd-fg-3" />}
+      {icon && <Icon icon={CalendarDays} size={15} className="ml-1.5 mr-0.5 hidden text-nd-fg-3 sm:block" />}
       <button type="button" className={btn} onClick={onPrev} disabled={prevDisabled} aria-label={prevLabel} title={prevLabel}>
         <Icon icon={ChevronLeft} size={16} />
       </button>

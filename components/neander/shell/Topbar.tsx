@@ -31,7 +31,8 @@ export function Topbar() {
       )}
 
       {/* 브레드크럼 */}
-      <nav aria-label="현재 위치" className="flex shrink-0 items-center gap-1.5 text-nd-body">
+      {/* 휴대폰은 도구(월 고르기 · 비서)가 먼저다 — 모자라면 이름이 줄어든다. 같은 이름이 바로 밑 제목에 있다 */}
+      <nav aria-label="현재 위치" className="flex min-w-[2.5rem] shrink-[999] items-center sm:min-w-0 sm:shrink-0 gap-1.5 text-nd-body">
         {crumb.module && (
           <>
             <Link href={crumb.module.href} className="hidden shrink-0 rounded-[6px] px-1 text-nd-fg-2 hover:text-nd-fg sm:inline">
@@ -61,7 +62,7 @@ export function Topbar() {
             </span>
           </>
         ) : (
-          <span className="max-w-[40vw] truncate px-1 font-semibold text-nd-fg sm:max-w-none" aria-current="page">
+          <span className="min-w-0 truncate px-1 font-semibold text-nd-fg sm:max-w-none" aria-current="page">
             {crumb.page}
           </span>
         )}

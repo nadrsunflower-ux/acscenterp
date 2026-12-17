@@ -1432,7 +1432,7 @@ export default function ReviewPage() {
             id="rv-acct"
             size="sm"
             value={acctFilter}
-            className="w-auto max-w-[20rem]"
+            className="w-auto min-w-0 max-w-[20rem] shrink"
             onChange={(e) => {
               setAcctFilter(e.target.value);
               setSelected(new Set()); // 안 보이는 행이 선택된 채로 남으면 안 된다
@@ -1624,7 +1624,7 @@ export default function ReviewPage() {
                   aria-label="프로젝트"
                   value={bulkProject}
                   onChange={(e) => setBulkProject(e.target.value)}
-                  className="w-auto max-w-[20rem]"
+                  className="w-auto min-w-0 max-w-[20rem] shrink"
                 >
                   <option value="">프로젝트 고르기</option>
                   {projectOptions.map((p) => (

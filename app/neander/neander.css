@@ -571,3 +571,60 @@ html[data-pwa-card] [data-nd-main] {
   font-weight: 800;
   line-height: 1.3;
 }
+
+/* ============================================================
+   휴대폰 (767px 이하 — 셸이 드로어로 바뀌는 폭, 2026-12-17)
+   ------------------------------------------------------------
+   · 13px 아래 글씨를 13px 로 올린다 (표 · 배지의 11~12px 꼬리 글씨).
+   · 입력칸은 16px — 아이폰 사파리는 그보다 작은 입력칸을 누르면 화면을 확대하고 되돌리지 않는다.
+   · 조작 높이 · 체크 상자를 손가락 크기로.
+   종이(견적서 · 계약서 · 보조금 서식)와 시트(지출 장부)는 자기 배율로 그리므로 건드리지 않는다.
+   ============================================================ */
+@media (max-width: 767px) {
+  [data-app="neander"] {
+    --nd-ctl-sm: 34px;
+    --nd-ctl-md: 40px;
+  }
+  [data-app="neander"] .ledger-sheet {
+    --nd-ctl-sm: 28px;
+    --nd-ctl-md: 36px;
+  }
+  [data-app="neander"]
+    :is(
+      .nd-field-label,
+      .nd-field-hint,
+      .nd-empty-desc,
+      .nd-kpi-label,
+      .nd-kpi-hint,
+      .text-nd-caption,
+      .text-nd-micro,
+      .text-xs,
+      .text-\[9px\],
+      .text-\[10px\],
+      .text-\[11px\],
+      .text-\[12px\],
+      .text-\[12\.5px\]
+    ):not(:is(.ledger-sheet, .sheet, .csheet, .grant-payment-sheet) *) {
+    font-size: 13px;
+  }
+  [data-app="neander"]
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):not(
+      :is(.ledger-sheet, .sheet, .csheet, .grant-payment-sheet) *
+    ) {
+    font-size: 16px;
+  }
+  [data-app="neander"] :is(input[type="checkbox"], input[type="radio"]):not(:is(.ledger-sheet, .sheet, .csheet, .grant-payment-sheet) *) {
+    width: 22px;
+    height: 22px;
+  }
+  /* 표 안의 작은 글자 단추 · 링크 — 모양은 그대로 두고 누르는 자리만 위아래로 넓힌다.
+     :where 라 스스로 자리를 잡은(absolute 등) 것은 건드리지 않는다. */
+  :where([data-app="neander"] td) :where(a, button) {
+    position: relative;
+  }
+  :where([data-app="neander"] td) :where(a, button)::after {
+    content: "";
+    position: absolute;
+    inset: -7px -2px;
+  }
+}

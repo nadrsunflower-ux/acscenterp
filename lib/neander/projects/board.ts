@@ -189,7 +189,8 @@ export interface WeekBar {
 /** 한 주에 놓을 막대 — 빈 줄에 차례로(시작일 · 긴 것 먼저) */
 export function weekBars(week: string[], items: BoardItem[]): { bars: WeekBar[]; lanes: number } {
   const a = week[0];
-  const b = week[6];
+  // 휴대폰의 「주」 보기는 하루만 넘긴다
+  const b = week[week.length - 1];
   const placed = items
     .map((item) => ({ item, range: itemRange(item) }))
     .filter((x): x is { item: BoardItem; range: { from: string; to: string } } => !!x.range && x.range.from <= b && x.range.to >= a)

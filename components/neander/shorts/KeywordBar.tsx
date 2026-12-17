@@ -175,7 +175,7 @@ export function KeywordBar({ use, onSaved, className }: { use: string; onSaved?:
           조사 키워드
           {state && <span className="nd-num font-normal text-nd-fg-3">{state.keywords.length}/{state.max}</span>}
         </p>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           {state ? (
             <KeywordChips value={state.keywords} onChange={(n) => void save(n)} editable={state.admin} />
           ) : (

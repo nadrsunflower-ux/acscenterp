@@ -252,15 +252,15 @@ export default function SubscriptionReport() {
           <ul className="divide-y divide-nd-line border-t border-nd-line">
             {alerts.map((v) => (
               <li key={v.matcher.service} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2 text-nd-body">
-                <span className="min-w-[150px] font-medium text-nd-fg">{v.matcher.service}</span>
+                <span className="font-medium text-nd-fg sm:min-w-[150px]">{v.matcher.service}</span>
                 <span className="flex flex-wrap gap-1">
                   {v.alerts.map((a) => (
                     <AlertChip key={a.kind} alert={a} />
                   ))}
                 </span>
-                <span className="min-w-0 flex-1 text-nd-caption text-nd-fg-2">{v.alerts[0].message}</span>
+                <span className="order-last min-w-0 basis-full break-keep text-nd-caption text-nd-fg-2 sm:order-none sm:flex-1 sm:basis-0">{v.alerts[0].message}</span>
                 {v.current && (
-                  <span className="shrink-0">
+                  <span className="ml-auto shrink-0">
                     <Money value={v.current.net} unit={false} flow="expense" />
                   </span>
                 )}

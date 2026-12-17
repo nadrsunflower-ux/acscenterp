@@ -452,7 +452,7 @@ export default function AutoPage() {
               const amount = rows.reduce((n, t) => n + netAmount(t), 0);
               return (
                 <li key={cell}>
-                  <div className="flex items-start gap-3 px-5 py-3">
+                  <div className="flex flex-col items-stretch gap-2 px-5 py-3 sm:flex-row sm:items-start sm:gap-3">
                     <button
                       type="button"
                       onClick={() => setOpen(expanded ? null : cell)}
@@ -476,7 +476,7 @@ export default function AutoPage() {
                         <p className="nd-num text-nd-table text-nd-fg-3">{won(amount)}원</p>
                       </div>
                     </button>
-                    <Button variant="ghost" size="sm" icon={Undo2} disabled={busy} onClick={() => void sendBack(rows)}>
+                    <Button variant="ghost" size="sm" icon={Undo2} disabled={busy} className="self-end sm:self-auto" onClick={() => void sendBack(rows)}>
                       묶음 돌려보내기
                     </Button>
                   </div>

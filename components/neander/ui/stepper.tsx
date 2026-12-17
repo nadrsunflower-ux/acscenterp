@@ -29,7 +29,7 @@ export function Stepper({
   ariaLabel?: string;
 }) {
   return (
-    <ol className={cn("flex flex-wrap items-center gap-x-3 gap-y-3", className)} aria-label={ariaLabel}>
+    <ol className={cn("flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center", className)} aria-label={ariaLabel}>
       {steps.map((s, i) => {
         const done = i < current;
         const now = i === current;

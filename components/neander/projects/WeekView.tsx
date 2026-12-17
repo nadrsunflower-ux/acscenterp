@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Maximize2, Minus, Plus, Trash2 } from "lucide-react";
-import { Button, Card, Dialog, Field, Icon, Input, MemberAvatar, Select, Textarea, Tooltip, cn, useConfirm, useStickyState, useToast } from "@/components/neander/ui";
+import { Button, Card, Dialog, Field, Icon, Input, MemberAvatar, Select, Textarea, Tooltip, cn, useConfirm, useMediaQuery, useStickyState, useToast } from "@/components/neander/ui";
 import { EQUIPMENT_ICON, EquipmentStepper } from "@/components/neander/finance/EquipmentFields";
 import { addSchedule, deleteSchedule, updateSchedule } from "@/lib/neander/db/schedules";
 import { addDays } from "@/lib/neander/format";
@@ -86,6 +86,8 @@ export function WeekView({
   today,
   week,
   setWeek,
+  day: pickedDay,
+  setDay,
   detailHref,
 }: {
   /** 막대로 그릴 프로젝트(탭 · 검색을 거친 것) */
@@ -100,6 +102,9 @@ export function WeekView({
   /** 그 주의 일요일 */
   week: string;
   setWeek: (sunday: string) => void;
+  /** 휴대폰에서 펼치는 하루 — 그 주 밖이면 그 주에서 고른다 */
+  day: string;
+  setDay: (ymd: string) => void;
   detailHref: (id: string) => string;
 }) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
@@ -110,7 +115,15 @@ export function WeekView({
   const [editing, setEditing] = useState<{ schedule?: Schedule; draft?: Partial<Schedule> } | null>(null);
 
   const liveItems = useMemo(() => items.filter((p) => p.status !== "cancelled"), [items]);
-  const { bars, lanes } = useMemo(() => weekBars(days, liveItems), [days, liveItems]);
+  // 휴대폰은 일곱 칸이 안 들어간다 — 위에 요일 줄을 두고 고른 하루만 펼친다 (2026-12-17)
+  const phone = useMediaQuery("(max-width: 767px)");
+  const viewDays = useMemo(() => {
+    if (!phone) return days;
+    if (days.includes(pickedDay)) return [pickedDay];
+    return [days.includes(today) ? today : (days.find((d) => weekItems.some((s) => s.date === d)) ?? days[0])];
+  }, [phone, days, pickedDay, today, weekItems]);
+  const GRID = `${GUTTER} repeat(${viewDays.length}, minmax(0, 1fr))`;
+  const { bars, lanes } = useMemo(() => weekBars(viewDays, liveItems), [viewDays, liveItems]);
   const colors = useMemo(
     () => colorMap([...bars.map((b) => b.item.id), ...weekItems.slice().sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? "").localeCompare(b.startTime ?? "")).map((s) => s.projectId)]),
     [bars, weekItems],
@@ -147,10 +160,11 @@ export function WeekView({
       window.removeEventListener("resize", measure);
     };
   }, [zoom, hours.length]);
-  const HOUR_PX = zoom === "fit" ? fitPx : zoom;
+  // 휴대폰은 화면 높이에 맞추면 글씨가 안 들어간다 — 한 시간을 손가락으로 누를 만한 높이로
+  const HOUR_PX = phone ? 52 : zoom === "fit" ? fitPx : zoom;
   const stepZoom = (d: number) => setZoom(Math.max(HOUR_MIN, Math.min(HOUR_MAX, Math.round((HOUR_PX + d) / HOUR_STEP) * HOUR_STEP || HOUR_MIN)));
   const untimed = (d: string) => weekItems.filter((s) => s.date === d && !slotOf(s));
-  const maxUntimed = Math.max(0, ...days.map((d) => untimed(d).length));
+  const maxUntimed = Math.max(0, ...viewDays.map((d) => untimed(d).length));
   const alldayLanes = lanes + maxUntimed;
 
   // 이번 주에 나오는 사람 — 팀원 먼저, 외부 인력 뒤
@@ -193,25 +207,25 @@ export function WeekView({
     <>
       <Card as="section" aria-label="주 보기" padding="none" className="overflow-hidden">
         {/* ---- 머리: 주 넘기기 · 사람 ---- */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-5 sm:px-6">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:justify-start md:gap-3">
             <button type="button" aria-label="지난주" onClick={() => setWeek(addDays(week, -7))} className="grid h-11 w-11 place-items-center rounded-xl border border-nd-border bg-nd-content hover:bg-nd-sunken">
               <Icon icon={ChevronLeft} size={20} />
             </button>
-            <h2 className="min-w-[14rem] text-center text-[24px] font-extrabold">
+            <h2 className="min-w-0 basis-[calc(100%-104px)] whitespace-nowrap text-center text-[19px] font-extrabold md:min-w-[14rem] md:basis-auto md:text-[24px]">
               {Number(days[0].slice(5, 7))}월 {Number(days[0].slice(8))}일 ~ {days[6].slice(5, 7) !== days[0].slice(5, 7) && `${Number(days[6].slice(5, 7))}월 `}
               {Number(days[6].slice(8))}일
             </h2>
             <button type="button" aria-label="다음 주" onClick={() => setWeek(addDays(week, 7))} className="grid h-11 w-11 place-items-center rounded-xl border border-nd-border bg-nd-content hover:bg-nd-sunken">
               <Icon icon={ChevronRight} size={20} />
             </button>
-            <button type="button" onClick={() => setWeek(sundayOf(today))} className="h-11 rounded-xl border border-nd-border bg-nd-content px-4 text-[16px] font-bold hover:bg-nd-sunken">
-              이번 주
+            <button type="button" onClick={() => { setWeek(sundayOf(today)); setDay(today); }} className="h-11 flex-1 whitespace-nowrap rounded-xl md:flex-none border border-nd-border bg-nd-content px-4 text-[16px] font-bold hover:bg-nd-sunken">
+              {phone ? "오늘" : "이번 주"}
             </button>
-            <Button icon={Plus} size="lg" variant="secondary" onClick={() => openNew(today >= days[0] && today <= days[6] ? today : days[1])}>
+            <Button icon={Plus} size="lg" variant="secondary" className="flex-1 md:flex-none" onClick={() => openNew(phone ? viewDays[0] : today >= days[0] && today <= days[6] ? today : days[1])}>
               새 일정
             </Button>
-            <div role="group" aria-label="시간 칸 크기" className="flex items-center rounded-xl border border-nd-border bg-nd-content">
+            <div role="group" aria-label="시간 칸 크기" className="hidden items-center md:flex rounded-xl border border-nd-border bg-nd-content">
               <button type="button" aria-label="칸 작게" onClick={() => stepZoom(-HOUR_STEP)} disabled={HOUR_PX <= HOUR_MIN} className="grid h-11 w-11 place-items-center rounded-l-xl hover:bg-nd-sunken disabled:opacity-35">
                 <Icon icon={Minus} size={18} />
               </button>
@@ -253,7 +267,7 @@ export function WeekView({
         </div>
 
         {weekShort.length > 0 && (
-          <div role="alert" className="mx-6 mb-3 flex flex-col gap-1 rounded-xl bg-nd-danger-soft px-4 py-3 text-[15px] text-nd-danger-text">
+          <div role="alert" className="mx-4 mb-3 flex flex-col gap-1 rounded-xl sm:mx-6 bg-nd-danger-soft px-4 py-3 text-[15px] text-nd-danger-text">
             {weekShort.map((c) => (
               <div key={`${c.kind}:${c.from}`} className="flex items-start gap-2">
                 <Icon icon={AlertTriangle} size={17} className="mt-0.5 shrink-0" />
@@ -269,12 +283,37 @@ export function WeekView({
           </div>
         )}
 
+        {phone && (
+          <div role="group" aria-label="날짜 고르기" className="grid grid-cols-7 gap-1 border-t border-nd-line px-2 py-2">
+            {days.map((d, i) => {
+              const on = d === viewDays[0];
+              const n = weekItems.filter((s) => s.date === d).length;
+              const load = byDay.get(d);
+              const bad = !!load && EQUIPMENT_KINDS.some((k) => load.over[k].length > 0);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${mdLabel(d)} 일정 ${n}건${bad ? " · 장비 모자람" : ""}`}
+                  onClick={() => setDay(d)}
+                  className={cn("flex h-[68px] flex-col items-center justify-center rounded-xl", on ? "bg-nd-fg text-white" : bad ? "bg-nd-danger-soft" : "bg-nd-page")}
+                >
+                  <span className={cn("text-[14px] font-bold", !on && (i === 0 ? "text-nd-danger-text" : i === 6 ? "text-nd-accent-strong" : "text-nd-fg-2"))}>{weekdayKo(d)}</span>
+                  <span className={cn("nd-num text-[20px] font-extrabold leading-tight", !on && d === today && "text-nd-accent-strong underline underline-offset-4")}>{Number(d.slice(8))}</span>
+                  <span className={cn("text-[13px] font-semibold leading-tight", on ? "text-white/85" : bad ? "text-nd-danger-text" : "text-nd-fg-3")}>{n > 0 ? `${n}건` : "\u00a0"}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="overflow-x-auto">
-          <div className="min-w-[980px]">
+          <div className="md:min-w-[980px]">
             {/* ---- 날짜 줄 ---- */}
-            <div className="grid border-t border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))` }}>
-              <div />
-              {days.map((d, i) => {
+            <div className="grid border-t border-nd-line" style={{ gridTemplateColumns: phone ? "minmax(0, 1fr)" : GRID }}>
+              {!phone && <div />}
+              {viewDays.map((d) => {
                 const day = byDay.get(d);
                 const people = (() => {
                   const seen = new Map<string, Person>();
@@ -285,7 +324,7 @@ export function WeekView({
                 return (
                   <div key={d} className={cn("min-w-0 border-l border-nd-line px-2.5 py-2.5", day && EQUIPMENT_KINDS.some((k) => day.over[k].length > 0) && "bg-nd-danger-soft")}>
                     <div className="flex items-baseline gap-2">
-                      <span className={cn("text-[16px] font-bold", i === 0 ? "text-nd-danger-text" : i === 6 ? "text-nd-accent-strong" : "text-nd-fg-2")}>{weekdayKo(d)}</span>
+                      <span className={cn("text-[16px] font-bold", weekdayKo(d) === "일" ? "text-nd-danger-text" : weekdayKo(d) === "토" ? "text-nd-accent-strong" : "text-nd-fg-2")}>{weekdayKo(d)}</span>
                       <span className={cn("nd-num text-[24px] font-extrabold leading-none", isToday && "grid h-10 w-10 place-items-center rounded-full bg-nd-accent text-white")}>{Number(d.slice(8))}</span>
                     </div>
                     {day && <DayEquipment day={day} />}
@@ -303,9 +342,9 @@ export function WeekView({
             </div>
 
             {/* ---- 하루 종일: 프로젝트 막대 + 시간 없는 일정 ---- */}
-            <div className="relative grid border-t border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))`, minHeight: Math.max(1, alldayLanes) * ALLDAY_LANE + 6 }}>
+            <div className="relative grid border-t border-nd-line" style={{ gridTemplateColumns: GRID, minHeight: Math.max(1, alldayLanes) * ALLDAY_LANE + 6 }}>
               <div className="px-1.5 pt-2 text-right text-[13px] font-semibold text-nd-fg-3">하루 종일</div>
-              {days.map((d) => (
+              {viewDays.map((d) => (
                 <div key={d} className="relative border-l border-nd-line" onDoubleClick={() => openNew(d)}>
                   {untimed(d).map((s, j) => {
                     const c = colorOf(s.projectId);
@@ -341,8 +380,8 @@ export function WeekView({
                     )}
                     style={{
                       top: 3 + b.lane * ALLDAY_LANE,
-                      left: `calc(${GUTTER} + ${b.col} * (100% - ${GUTTER}) / 7 + 4px)`,
-                      width: `calc(${b.span} * (100% - ${GUTTER}) / 7 - 8px)`,
+                      left: `calc(${GUTTER} + ${b.col} * (100% - ${GUTTER}) / ${viewDays.length} + 4px)`,
+                      width: `calc(${b.span} * (100% - ${GUTTER}) / ${viewDays.length} - 8px)`,
                       backgroundColor: b.item.status === "active" ? c.bar : c.bg,
                       borderColor: c.bar,
                       color: b.item.status === "active" ? "#fff" : c.text,
@@ -360,7 +399,7 @@ export function WeekView({
             </div>
 
             {/* ---- 시간 칸 ---- */}
-            <div ref={gridRef} className="grid border-t-2 border-nd-line" style={{ gridTemplateColumns: `${GUTTER} repeat(7, minmax(0, 1fr))` }}>
+            <div ref={gridRef} className="grid border-t-2 border-nd-line" style={{ gridTemplateColumns: GRID }}>
               <div className="relative" style={{ height: hours.length * HOUR_PX }}>
                 {hours.map((h, i) => (
                   <div key={h} className="absolute right-2 -translate-y-1/2 text-[13px] font-semibold text-nd-fg-3" style={{ top: i * HOUR_PX }}>
@@ -368,7 +407,7 @@ export function WeekView({
                   </div>
                 ))}
               </div>
-              {days.map((d) => {
+              {viewDays.map((d) => {
                 const day = byDay.get(d);
                 const placed = layoutDay(weekItems.filter((s) => s.date === d));
                 return (
@@ -472,7 +511,7 @@ export function WeekView({
             </div>
           </div>
         </div>
-        <p className="border-t border-nd-line px-6 py-3 text-[14px] text-nd-fg-3">빈 칸을 누르면 그 시각에 새 일정 · 일정을 누르면 고치기 · 위 사람 배지를 누르면 그 사람 일정만 진하게 · − / + 로 칸 크기</p>
+        <p className="break-keep border-t border-nd-line px-4 py-3 text-[14px] text-nd-fg-3 sm:px-6">빈 칸을 누르면 그 시각에 새 일정 · 일정을 누르면 고치기 · 위 사람 배지를 누르면 그 사람 일정만 진하게<span className="hidden md:inline"> · − / + 로 칸 크기</span></p>
       </Card>
 
       {editing && (
