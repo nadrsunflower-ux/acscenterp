@@ -115,6 +115,11 @@ export const NEANDER_COL = {
    */
   phoneCalls: "neander_phone_calls",
   /**
+   * 매장 기기 문제 알림 — acscent 사이트가 보낸 기기(펀그라운드 별내 체험기 등) 꺼짐 · 카메라 · 프린터 · 인쇄 실패 (device/server/device-alert.ts).
+   * 노션 「기기알림」 표의 원본. 보안 규칙에 없어 서버(api/neander/device/alert)만 접근한다
+   */
+  deviceAlerts: "neander_device_alerts",
+  /**
    * 세금 고지서 — 국세 · 지방세 전자고지 알림(문자 · 카톡 · 메일)과 사람이 넣은 고지서 (finance/tax-notice.ts).
    * 돈 나가는 날 표에 납기 줄이 된다. 보안 규칙에 없어 서버(api/neander/finance/tax-notices · sms · cron)만 접근한다
    */
