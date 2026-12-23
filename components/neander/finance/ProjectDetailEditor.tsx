@@ -994,9 +994,12 @@ export function ProjectDetailEditor({
         }
         titleSuffix={
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <Badge tone={PROJECT_STATUS_TONE[form.status]} dot>
-              {PROJECT_STATUS_LABEL[form.status]}
-            </Badge>
+            {/* 「한눈에」에서는 상태가 맨 위 띠의 남은 날 옆에 있다 (누르면 바로 바꿈) */}
+            {!glance && (
+              <Badge tone={PROJECT_STATUS_TONE[form.status]} dot>
+                {PROJECT_STATUS_LABEL[form.status]}
+              </Badge>
+            )}
             <span className="font-mono text-nd-caption text-nd-fg-2">{form.code || "코드 없음"}</span>
             {entityView.entities.length > 0 && (
               <span
@@ -1112,7 +1115,7 @@ export function ProjectDetailEditor({
         }}
       />
 
-      {glance && <ProjectFacts className="mb-5" project={{ ...form, clientId: saved.clientId }} />}
+      {glance && <ProjectFacts className="mb-5" project={{ ...form, clientId: saved.clientId }} onStatusChange={(st) => setField("status", st)} />}
 
       {/* 워크스페이스는 탭 줄과 「한눈에」 밖의 탭을 큰 글씨 범위에 둔다 (neander.css data-nd-text="large") */}
       <div data-nd-text={glance ? "large" : undefined} className="contents">

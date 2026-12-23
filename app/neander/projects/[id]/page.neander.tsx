@@ -14,7 +14,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Check, Lock } from "lucide-react";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -28,7 +27,6 @@ import {
   PageShell,
   SectionHeader,
   Textarea,
-  type Tone,
   buttonClass,
 } from "@/components/neander/ui";
 import { useCrumbTail } from "@/components/neander/shell/context";
@@ -42,14 +40,11 @@ import { EquipmentConflictList, EquipmentStepper, mdRange } from "@/components/n
 import { equipmentByDay, equipmentConflicts, equipmentRange, hasEquipment } from "@/lib/neander/finance/equipment";
 import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { calName } from "@/lib/neander/finance/project-calendar";
-import { PROJECT_STATUS_LABEL, type ProjectStatus } from "@/lib/neander/finance/project";
 import { patchProject } from "@/lib/neander/projects/client";
 import { putProject, useProjects } from "@/lib/neander/projects/useProjects";
 import type { OpsPatch, ProjectView } from "@/lib/neander/projects/view";
 
 const AUTOSAVE_MS = 800;
-
-const STATUS_TONE: Record<ProjectStatus, Tone> = { planning: "neutral", hold: "neutral", active: "accent", ongoing: "info", done: "success", cancelled: "danger" };
 
 type OpsForm = Pick<ProjectView, "startDate" | "endDate" | "deliveryDate" | "equipment" | "todos" | "lessons" | "note" | "noteRich">;
 const FORM_KEYS = ["startDate", "endDate", "deliveryDate", "equipment", "todos", "lessons", "note", "noteRich"] as const;
@@ -191,7 +186,6 @@ function ProjectOps({ id }: { id: string }) {
     <PageShell>
       <PageHeader
         title={saved.name}
-        titleSuffix={<Badge tone={STATUS_TONE[saved.status]} dot>{PROJECT_STATUS_LABEL[saved.status]}</Badge>}
         description={[saved.code, saved.client].filter(Boolean).join(" · ")}
         className="mb-4"
         actions={
@@ -207,7 +201,7 @@ function ProjectOps({ id }: { id: string }) {
         }
       />
 
-      <ProjectFacts className="mb-5" project={{ ...form, client: saved.client, clientId: saved.clientId }} />
+      <ProjectFacts className="mb-5" project={{ ...form, client: saved.client, clientId: saved.clientId, status: saved.status }} />
 
       {/* ---- 일정 ---- */}
       <Card as="section" aria-label="일정" padding="sm" className="mb-5">

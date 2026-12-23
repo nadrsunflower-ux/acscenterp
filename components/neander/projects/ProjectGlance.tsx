@@ -4,6 +4,8 @@
 //  프로젝트 상세 — 「한눈에」 (2026-12-05 사용자 승인 목업 D)
 // ------------------------------------------------------------
 //  ProjectFacts — 맨 위 띠: 남은 날(D-day) · 행사 기간 · 설치(납기) · 발주처. 팀원 상세도 같이 쓴다.
+//    남은 날 숫자 바로 오른쪽에 상태 알약 — 누르면 목록이 열려 바로 바꾼다 (2026-12-24 사용자).
+//    바꿀 권한이 없으면(onStatusChange 없음) 알약만 보인다.
 //  ProjectGlance — 재무 권한자 상세의 첫 탭: 돈 네 칸 · 메모 · 장비 · 견적 · 계약.
 //  순서는 실제로 채워 쓰는 비율대로 (2026-12-17 최근 54건: 메모 98% · 장비 54%) —
 //  가장 많이 쓰는 메모를 왼쪽 넓은 칸에, 나머지를 오른쪽에 쌓는다.
@@ -21,6 +23,8 @@ import { formatMargin, type ProjectSummary } from "@/lib/neander/finance/project
 import { CONTRACT_STATUS_LABEL, QUOTE_STATUS_LABEL, quoteTotals, type FinDoc } from "@/lib/neander/finance/docs";
 import { daysUntil, ddayLabel, ddayTone, rangeLabel } from "@/lib/neander/projects/board";
 import { todayStrKST } from "@/lib/neander/format";
+import { StatusPicker } from "@/components/neander/projects/StatusPicker";
+import type { ProjectStatus } from "@/lib/neander/finance/project";
 
 const won = (n: number) => `${n < 0 ? "-" : ""}${Math.abs(Math.round(n)).toLocaleString("ko-KR")}`;
 
@@ -30,10 +34,19 @@ interface FactsProject {
   deliveryDate?: string;
   client?: string;
   clientId?: string;
+  status?: ProjectStatus;
 }
 
 /** 맨 위 띠 — 남은 날 · 행사 기간 · 설치 · 발주처 */
-export function ProjectFacts({ project, className }: { project: FactsProject; className?: string }) {
+export function ProjectFacts({
+  project,
+  onStatusChange,
+  className,
+}: {
+  project: FactsProject;
+  onStatusChange?: (status: ProjectStatus) => void | Promise<void>;
+  className?: string;
+}) {
   const today = todayStrKST();
   const range = equipmentRange(project);
   const n = range ? daysUntil(range.from, today) : null;
@@ -65,7 +78,10 @@ export function ProjectFacts({ project, className }: { project: FactsProject; cl
     <Card padding="none" className={cn("grid grid-cols-2 gap-y-4 py-4 sm:flex sm:flex-wrap sm:gap-y-0 sm:py-5", className)}>
       <div className="min-w-0 px-4 py-1 sm:px-7">
         <div className="text-[15px] font-bold text-nd-fg-3 sm:text-[16px]">남은 날</div>
-        <div className={cn("nd-num text-[30px] font-black leading-tight sm:text-[42px]", running ? "text-nd-accent-strong" : ddColor)}>{running ? "진행 중" : n === null ? "미정" : ddayLabel(n)}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div className={cn("nd-num text-[30px] font-black leading-tight sm:text-[42px]", running ? "text-nd-accent-strong" : ddColor)}>{running ? "진행하는 날" : n === null ? "미정" : ddayLabel(n)}</div>
+          {project.status && <StatusPicker status={project.status} onChange={onStatusChange} className="h-[34px] px-3.5 text-[16px]" />}
+        </div>
       </div>
       {facts.map((f) => (
         <div key={f.k} className="min-w-0 border-l border-nd-line px-4 py-1 [overflow-wrap:anywhere] odd:max-sm:border-l-0 sm:min-w-[12rem] sm:px-7">

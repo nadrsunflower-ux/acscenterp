@@ -23,6 +23,7 @@ import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, equipmentByDay, type EquipmentProject
 import { useAppData } from "@/components/neander/app-data";
 import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { WeekView } from "@/components/neander/projects/WeekView";
+import { StatusPicker, StatusPill } from "@/components/neander/projects/StatusPicker";
 import { EVENT_ROW_PX, EquipmentByEvent } from "@/components/neander/projects/EquipmentByEvent";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, type ProjectStatus } from "@/lib/neander/finance/project";
@@ -74,18 +75,7 @@ const equipWords = (e: BoardItem["equipment"]) =>
     .map((k) => `${EQUIPMENT_LABEL[k]} ${e![k]}대`)
     .join(" · ");
 
-/** 상태 알약 — 심사 중은 점선(달력의 점선 막대와 같은 뜻), 진행 중은 파랑 */
-const STATUS_PILL: Record<ProjectStatus, string> = {
-  planning: "border-2 border-dashed border-slate-400 bg-white text-nd-fg-2",
-  active: "bg-nd-accent text-white",
-  ongoing: "bg-nd-info-soft text-nd-info-text",
-  hold: "bg-slate-100 text-nd-fg-2",
-  done: "bg-nd-success-soft text-nd-success-text",
-  cancelled: "bg-nd-danger-soft text-nd-danger-text",
-};
-export function StatusPill({ status, className }: { status: ProjectStatus; className?: string }) {
-  return <span className={cn("inline-flex h-[30px] items-center whitespace-nowrap rounded-full px-3 text-[15px] font-bold", STATUS_PILL[status], className)}>{PROJECT_STATUS_LABEL[status]}</span>;
-}
+export { StatusPill } from "@/components/neander/projects/StatusPicker";
 
 const DD_TONE = { hot: "bg-nd-danger-soft text-nd-danger-text", warm: "bg-nd-warning-soft text-nd-warning-text", cool: "bg-slate-100 text-nd-fg-2" } as const;
 export function DdayBadge({ n, className }: { n: number; className?: string }) {
@@ -178,6 +168,20 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
   // 휴대폰의 「주」 보기가 펼치는 하루 — 장비 부족 띠에서 넘어오면 그날
   const [day, setDay] = useState(today);
   const { members } = useAppData();
+  const toast = useToast();
+
+  // 목록 줄의 상태 알약에서 바로 바꾼다 (2026-12-24) — 켜 두지 않은 상태로 바꾸면 목록에서 빠진다고 알린다
+  const pickStatus = onStatusChange
+    ? async (p: BoardItem, to: ProjectStatus) => {
+        try {
+          await onStatusChange(p.id, to);
+          const hidden = !status.includes(to);
+          toast.success(`「${calName(p.name)}」 을 ${PROJECT_STATUS_LABEL[to]}(으)로 바꿨습니다.${hidden ? ` 「${PROJECT_STATUS_LABEL[to]}」이 꺼져 있어 목록에서 빠집니다.` : ""}`);
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "상태를 바꾸지 못했습니다.");
+        }
+      }
+    : undefined;
 
   // 팀 일정 — 「주」 보기의 시간 칸, 그리고 장비를 시간으로 세는 근거 (equipment.ts EquipmentBlock)
   const schedules = useTeamSchedules();
@@ -266,7 +270,7 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
       ) : shown.length === 0 && view !== "calendar" ? (
         <EmptyState icon={SearchX} title="조건에 맞는 프로젝트가 없습니다" className="py-12" />
       ) : view === "upcoming" ? (
-        <UpcomingView items={shown} all={items} money={money} today={today} byDay={byDay} shortages={shortages} detailHref={detailHref} />
+        <UpcomingView items={shown} all={items} money={money} today={today} byDay={byDay} shortages={shortages} detailHref={detailHref} onPickStatus={pickStatus} />
       ) : view === "board" ? (
         <BoardView items={shown} status={status} money={money} today={today} shortages={shortages} detailHref={detailHref} onStatusChange={onStatusChange} />
       ) : (
@@ -314,6 +318,7 @@ function UpcomingView({
   byDay,
   shortages,
   detailHref,
+  onPickStatus,
 }: {
   items: BoardItem[];
   all: BoardItem[];
@@ -322,6 +327,7 @@ function UpcomingView({
   byDay: ReturnType<typeof equipmentByDay>;
   shortages: ReturnType<typeof shortagesAhead>;
   detailHref: (id: string) => string;
+  onPickStatus?: (p: BoardItem, to: ProjectStatus) => Promise<void>;
 }) {
   const [filter, setFilter] = useStickyState<ScheduleFilter>("projects.scheduleFilter", EMPTY_SCHEDULE_FILTER, isScheduleFilter);
   // 돈 필터는 재무 권한이 있을 때만 — 없는 사람에게 기억된 값이 남아도 무시한다
@@ -414,7 +420,7 @@ function UpcomingView({
                 {money && <MoneyTotals items={g.items.map((x) => x.item)} />}
               </div>
               {g.items.map(({ item, range }) => (
-                <UpcomingRow key={item.id} item={item} range={range} past={byCreated ? !!range && range.to < today : g.past} today={today} money={money} short={inShortage(item.id, shortages)} href={detailHref(item.id)} showCreated={byCreated} />
+                <UpcomingRow key={item.id} item={item} range={range} past={byCreated ? !!range && range.to < today : g.past} today={today} money={money} short={inShortage(item.id, shortages)} href={detailHref(item.id)} showCreated={byCreated} onPickStatus={onPickStatus} />
               ))}
             </div>
           ))}
@@ -482,6 +488,7 @@ function UpcomingRow({
   short,
   href,
   showCreated,
+  onPickStatus,
 }: {
   item: BoardItem;
   /** 등록순에서는 날짜가 없는 건도 온다 */
@@ -493,6 +500,8 @@ function UpcomingRow({
   href: string;
   /** 등록순 — 언제 등록했는지 같이 보인다 */
   showCreated?: boolean;
+  /** 있으면 상태 알약을 눌러 바로 바꾼다 */
+  onPickStatus?: (p: BoardItem, to: ProjectStatus) => Promise<void>;
 }) {
   const n = range ? daysUntil(range.from, today) : null;
   const ongoingNow = !!range && range.from <= today && range.to >= today;
@@ -528,7 +537,7 @@ function UpcomingRow({
           ) : n !== null ? (
             <DdayBadge n={n} />
           ) : null}
-          <StatusPill status={item.status} />
+          <StatusPicker status={item.status} onChange={onPickStatus ? (to) => onPickStatus(item, to) : undefined} />
           {range && <PhasedDates item={item} className="text-[16px] font-semibold text-nd-fg-2" />}
           {created && <span className="whitespace-nowrap rounded-lg bg-nd-sunken px-2.5 py-0.5 text-[15px] font-semibold text-nd-fg-2">{mdLabel(created)} 등록</span>}
         </div>
