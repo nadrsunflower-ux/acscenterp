@@ -160,7 +160,7 @@ export default function ClientsPage() {
               if (!f) return <span className="text-nd-fg-3">이은 계약 없음</span>;
               return (
                 <span className="block whitespace-nowrap">
-                  {f.received === null ? <Unknown title="회차가 없어 받은 돈을 셀 수 없습니다" /> : <Won value={f.received} flow="income" className="font-semibold" />}
+                  {f.received === null ? <Unknown title="회차가 없어 입금 완료 금액을 셀 수 없습니다" /> : <Won value={f.received} flow="income" className="font-semibold" />}
                   <span className="text-nd-fg-3"> 받음</span>
                   <span className="block text-[13px] text-nd-fg-3">
                     / {f.contract.toLocaleString("ko-KR")}원 계약 · {vatText(f.vat)}

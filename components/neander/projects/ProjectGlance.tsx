@@ -4,21 +4,20 @@
 //  프로젝트 상세 — 「한눈에」 (2026-12-05 사용자 승인 목업 D)
 // ------------------------------------------------------------
 //  ProjectFacts — 맨 위 띠: 남은 날(D-day) · 행사 기간 · 설치(납기) · 발주처. 팀원 상세도 같이 쓴다.
-//  ProjectGlance — 재무 권한자 상세의 첫 탭: 돈 네 칸 · 메모 · 남은 일 · 장비 · 견적 · 계약.
-//  순서는 실제로 채워 쓰는 비율대로 (2026-12-17 최근 54건: 메모 98% · 남은 일 80% · 장비 54%) —
+//  ProjectGlance — 재무 권한자 상세의 첫 탭: 돈 네 칸 · 메모 · 장비 · 견적 · 계약.
+//  순서는 실제로 채워 쓰는 비율대로 (2026-12-17 최근 54건: 메모 98% · 장비 54%) —
 //  가장 많이 쓰는 메모를 왼쪽 넓은 칸에, 나머지를 오른쪽에 쌓는다.
+//  「남은 일」은 2026-12-23 사용자 「확인도 체크도 안 한다」로 화면에서 뺐다 (적힌 기록은 DB 에 그대로).
+//  돈 글자: 받은 돈 → 「입금 완료」, 남은 돈 → 「미수금」 (2026-12-23 사용자 — 「남은 돈」을 이익으로 읽었다).
 //  고치는 것은 상세 편집기의 초안(edit)으로 보낸다 — 자동 저장은 편집기가 한다.
 //  글씨는 13px 아래로 내리지 않는다 (사용자: 작은 글씨를 읽기 힘들다).
 // ============================================================
-import { useState } from "react";
 import Link from "next/link";
-import { Plus, X } from "lucide-react";
-import { Button, Card, Checkbox, IconButton, Input, cn } from "@/components/neander/ui";
-import { TodoText } from "@/components/neander/projects/TodoText";
+import { Card, cn } from "@/components/neander/ui";
 import { EquipmentConflictList, EquipmentStepper } from "@/components/neander/finance/EquipmentFields";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { equipmentRange, hasEquipment, type EquipmentConflict, type ProjectEquipment } from "@/lib/neander/finance/equipment";
-import { formatMargin, type FinProjectTodo, type ProjectSummary } from "@/lib/neander/finance/project";
+import { formatMargin, type ProjectSummary } from "@/lib/neander/finance/project";
 import { CONTRACT_STATUS_LABEL, QUOTE_STATUS_LABEL, quoteTotals, type FinDoc } from "@/lib/neander/finance/docs";
 import { daysUntil, ddayLabel, ddayTone, rangeLabel } from "@/lib/neander/projects/board";
 import { todayStrKST } from "@/lib/neander/format";
@@ -167,29 +166,19 @@ export interface ProjectGlanceProps {
   equipment: ProjectEquipment | undefined;
   range: { from: string; to: string } | null;
   conflicts: EquipmentConflict[];
-  todos: FinProjectTodo[];
   docs: FinDoc[];
   onEquipment: (next: ProjectEquipment | undefined) => void;
-  onTodo: (tid: string, patch: Partial<FinProjectTodo>) => void;
-  onTodoRemove: (tid: string) => void;
-  onTodoAdd: (text: string) => void;
   /** 다른 탭으로 (docs · revenue · expense) */
   goTab: (key: string) => void;
   /** 메모 편집기 — 편집기 쪽에서 만들어 넘긴다(자동 저장 · 「■ 원가」 처리를 거기서 한다) */
   memo?: React.ReactNode;
 }
 
-const TODO_LIMIT = 8;
-
-export function ProjectGlance({ id, summary, equipment, range, conflicts, todos, docs, onEquipment, onTodo, onTodoRemove, onTodoAdd, goTab, memo }: ProjectGlanceProps) {
-  const [allTodos, setAllTodos] = useState(false);
-  const left = todos.filter((t) => !t.done);
-  const ordered = [...left, ...todos.filter((t) => t.done)];
-  const shownTodos = allTodos ? ordered : ordered.slice(0, TODO_LIMIT);
+export function ProjectGlance({ id, summary, equipment, range, conflicts, docs, onEquipment, goTab, memo }: ProjectGlanceProps) {
   const tiles: { k: string; v: number; s: string; tone: string; tab: string }[] = [
     { k: "계약금액", v: summary.revenue, s: "공급가액 · 부가세 별도", tone: "text-nd-income-text", tab: "revenue" },
-    { k: "받은 돈", v: summary.received, s: "부가세 포함", tone: "text-nd-fg", tab: "revenue" },
-    { k: "남은 돈", v: summary.unpaid, s: summary.unpaid > 0 ? "부가세 포함 · 받을 돈" : "다 받았습니다", tone: summary.unpaid > 0 ? "text-nd-warning-text" : "text-nd-success-text", tab: "revenue" },
+    { k: "입금 완료", v: summary.received, s: "부가세 포함", tone: "text-nd-fg", tab: "revenue" },
+    { k: "미수금", v: summary.unpaid, s: summary.unpaid > 0 ? "부가세 포함 · 아직 입금 안 됨" : "다 입금됐습니다", tone: summary.unpaid > 0 ? "text-nd-warning-text" : "text-nd-success-text", tab: "revenue" },
     {
       k: "예상 이익",
       v: summary.profitActual,
@@ -214,33 +203,6 @@ export function ProjectGlance({ id, summary, equipment, range, conflicts, todos,
         )}
 
         <div className="flex flex-col gap-5">
-          <Card as="section" aria-label="남은 일" className="px-7 py-6">
-            <h2 className="text-[22px] font-extrabold">
-              남은 일 <span className={left.length ? "text-nd-warning-text" : "text-nd-fg-3"}>{left.length}</span>
-            </h2>
-            <ul className="mt-2">
-              {shownTodos.map((t) => (
-                <li key={t.id} className="flex items-start gap-3 border-t border-nd-line py-2.5 first:border-t-0 [&>input]:mt-2.5 [&>button]:mt-1.5">
-                  <Checkbox checked={!!t.done} onChange={(e) => onTodo(t.id, { done: e.target.checked || undefined })} aria-label={`${t.text} 끝냄`} className="h-6 w-6" />
-                  <TodoText
-                    value={t.text}
-                    onChange={(text) => onTodo(t.id, { text })}
-                    className={cn("border-transparent bg-transparent !py-2 !text-[18px] shadow-none hover:border-nd-border focus:border-nd-border", t.done && "text-nd-fg-3 line-through")}
-                    aria-label="남은 일"
-                  />
-                  <IconButton icon={X} label="지우기" size="sm" onClick={() => onTodoRemove(t.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
-                </li>
-              ))}
-              {todos.length === 0 && <li className="py-3 text-[17px] text-nd-fg-3">아직 적은 일이 없습니다.</li>}
-            </ul>
-            {ordered.length > shownTodos.length && (
-              <button type="button" onClick={() => setAllTodos(true)} className="pb-2 pt-1 text-[17px] font-bold text-nd-accent-strong hover:underline">
-                {ordered.length - shownTodos.length}개 더 보기 ↓
-              </button>
-            )}
-            <TodoAdd onAdd={onTodoAdd} />
-          </Card>
-
           <Card as="section" aria-label="장비" className="px-7 py-6">
             <h2 className="mb-3 text-[22px] font-extrabold">장비</h2>
             <EquipmentStepper value={equipment} onChange={onEquipment} />
@@ -297,26 +259,5 @@ export function ProjectGlance({ id, summary, equipment, range, conflicts, todos,
         </div>
       </div>
     </>
-  );
-}
-
-function TodoAdd({ onAdd }: { onAdd: (text: string) => void }) {
-  const [text, setText] = useState("");
-  return (
-    <form
-      className="mt-3 flex flex-wrap items-center gap-2 sm:flex-nowrap"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const t = text.trim();
-        if (!t) return;
-        onAdd(t);
-        setText("");
-      }}
-    >
-      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="할 일 더하기 — 예: 잔금 세금계산서 발행" aria-label="남은 일 더하기" size="lg" className="min-w-0 flex-1 basis-[14rem] !text-[17px]" />
-      <Button type="submit" variant="secondary" size="lg" icon={Plus} disabled={!text.trim()} className="max-sm:w-full">
-        더하기
-      </Button>
-    </form>
   );
 }

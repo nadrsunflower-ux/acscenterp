@@ -751,13 +751,13 @@ function ListEditor({
 /** 월 금액을 부가세 기준에 따라 풀어 보인다 — 공급가액 · 부가세 · 받을 돈을 나란히 */
 function VatBreakdown({ fee, vat }: { fee: number | null; vat: ClientDoc["contract"]["vat"] }) {
   if (fee === null || !(fee > 0)) {
-    return <p className="rounded-nd-md bg-nd-sunken px-4 py-3 text-[13px] text-nd-fg-3">월 금액을 적으면 공급가액 · 부가세 · 받을 돈을 나눠 보여 줍니다.</p>;
+    return <p className="rounded-nd-md bg-nd-sunken px-4 py-3 text-[13px] text-nd-fg-3">월 금액을 적으면 공급가액 · 부가세 · 합계를 나눠 보여 줍니다.</p>;
   }
   const s = splitVat(fee, vat);
   const rows: [string, number, boolean][] = [
     ["공급가액", s.supply, vat === "excluded"],
     ["부가세 10%", s.vat, false],
-    ["월 받을 돈", s.total, vat === "included"],
+    ["월 합계 (부가세 포함)", s.total, vat === "included"],
   ];
   return (
     <div className="rounded-nd-md border border-nd-line bg-nd-sunken/60 px-4 py-3">
@@ -1334,7 +1334,7 @@ function FinanceTab({
       {overdue.length > 0 && (
         <StudioNotice
           tone="danger"
-          title={`기한이 지난 받을 돈 ${overdue.length}건`}
+          title={`기한이 지난 미수금 ${overdue.length}건`}
           action={
             overdue[0].projectId && (
               <Link href={`/neander/finance/projects/${overdue[0].projectId}`} className={buttonClass("secondary", "sm", "gap-1.5")}>
@@ -1383,7 +1383,7 @@ function FinanceTab({
           compact
           icon={FileSignature}
           title="이은 재무 계약이 없습니다"
-          description="재무 계약 프로젝트를 이으면 계약 금액 · 받은 돈 · 다음 받을 날 · 계약서가 여기에 보입니다."
+          description="재무 계약 프로젝트를 이으면 계약 금액 · 입금 완료 · 다음 받을 날 · 계약서가 여기에 보입니다."
           action={
             !readOnly &&
             options === null && (
@@ -1463,11 +1463,11 @@ function FinanceTab({
               </StudioCard>
               {r && r.projectId && (
                 <>
-                  <StudioCard flush title="받을 돈 일정" description="재무의 회차 기록 그대로 — 받음 · 연체 · 예정">
+                  <StudioCard flush title="입금 일정" description="재무의 회차 기록 그대로 — 받음 · 연체 · 예정">
                     <RecordTable
                       rows={r.installments.map((i, n) => ({ ...i, n: n + 1 }))}
                       rowKey={(i) => i.id}
-                      ariaLabel="받을 돈 일정"
+                      ariaLabel="입금 일정"
                       className="[&>ul]:px-4 [&>ul]:pb-4"
                       empty={<p className="px-5 pb-5 text-[14px] text-nd-fg-3 sm:px-6">회차가 없습니다 — 재무에서 받을 날을 나눠 적으면 여기에 보입니다.</p>}
                       columns={[

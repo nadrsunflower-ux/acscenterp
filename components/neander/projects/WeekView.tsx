@@ -15,7 +15,7 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronLeft, ChevronRight, Maximize2, Minus, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Maximize2, Minus, Plus, Trash2, Truck, Wrench } from "lucide-react";
 import { Button, Card, Dialog, Field, Icon, Input, MemberAvatar, Select, Textarea, Tooltip, cn, useConfirm, useMediaQuery, useStickyState, useToast } from "@/components/neander/ui";
 import { EQUIPMENT_ICON, EquipmentStepper } from "@/components/neander/finance/EquipmentFields";
 import { addSchedule, deleteSchedule, updateSchedule } from "@/lib/neander/db/schedules";
@@ -23,7 +23,7 @@ import { addDays } from "@/lib/neander/format";
 import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, EQUIPMENT_OWNED, equipmentText, hasEquipment, minToHm, type EquipmentDay, type ProjectEquipment } from "@/lib/neander/finance/equipment";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { PROJECT_STATUS_LABEL } from "@/lib/neander/finance/project";
-import { inShortage, itemRange, mdLabel, sundayOf, weekBars, weekdayKo, type BoardItem, type shortagesAhead } from "@/lib/neander/projects/board";
+import { barSegments, inShortage, itemRange, mdLabel, phasedLabel, sundayOf, weekBars, weekdayKo, type BoardItem, type shortagesAhead } from "@/lib/neander/projects/board";
 import { NO_PROJECT_COLOR, colorMap, hourRange, layoutDay, shortName, slotOf, splitTitle, type WeekSchedule } from "@/lib/neander/projects/week";
 import type { Member, Schedule } from "@/lib/neander/types";
 import { EquipmentByEvent } from "@/components/neander/projects/EquipmentByEvent";
@@ -366,33 +366,59 @@ export function WeekView({
               {bars.map((b) => {
                 const c = colorOf(b.item.id);
                 const short = inShortage(b.item.id, shortages);
+                // 세팅 · 철수하는 날 = 그 프로젝트 색을 굵고 진하게, 진행하는 날 = 얇고 연하게 (달력 막대와 같은 규칙, 2026-12-23).
+                // 심사 중 · 그 밖은 점선.
+                const act = b.item.status === "active";
+                const segs = barSegments(b);
+                const runAt = segs.findIndex((x) => x.kind === "run");
+                const nameAt = runAt >= 0 ? runAt : segs.length - 1;
                 return (
                   <Link
                     key={b.item.id}
                     href={detailHref(b.item.id)}
-                    title={`${b.item.name} · ${PROJECT_STATUS_LABEL[b.item.status]}${hasEquipment(b.item.equipment) ? ` · ${equipmentText(b.item.equipment)}` : ""}`}
-                    className={cn(
-                      "absolute flex h-[30px] items-center overflow-hidden px-3 text-[14px] font-bold text-white hover:brightness-95",
-                      b.item.status !== "active" && "border-2 border-dashed",
-                      short && "ring-[3px] ring-red-400",
-                      b.fromBefore ? "rounded-l-none" : "rounded-l-lg",
-                      b.toAfter ? "rounded-r-none" : "rounded-r-lg",
-                    )}
+                    title={`${b.item.name} · ${PROJECT_STATUS_LABEL[b.item.status]} · ${phasedLabel(b.item)}${hasEquipment(b.item.equipment) ? ` · ${equipmentText(b.item.equipment)}` : ""}`}
+                    className="absolute flex h-[30px] items-center text-[14px] font-bold hover:brightness-95"
                     style={{
                       top: 3 + b.lane * ALLDAY_LANE,
                       left: `calc(${GUTTER} + ${b.col} * (100% - ${GUTTER}) / ${viewDays.length} + 4px)`,
                       width: `calc(${b.span} * (100% - ${GUTTER}) / ${viewDays.length} - 8px)`,
-                      backgroundColor: b.item.status === "active" ? c.bar : c.bg,
-                      borderColor: c.bar,
-                      color: b.item.status === "active" ? "#fff" : c.text,
                     }}
                   >
-                    <span className="truncate">
-                      {b.fromBefore && "← "}
-                      {calName(b.item.name)}
-                      {b.item.status !== "active" && ` · ${PROJECT_STATUS_LABEL[b.item.status]}`}
-                      {b.toAfter && " →"}
-                    </span>
+                    {segs.map((g, i) => {
+                      const thick = g.kind !== "run";
+                      const lastSeg = i === segs.length - 1;
+                      return (
+                        <span
+                          key={g.kind}
+                          className={cn(
+                            "flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap",
+                            thick ? "h-full flex-none px-2.5" : "h-[22px] flex-1 border-2 px-3",
+                            !act && "border-2 border-dashed",
+                            short && "ring-[3px] ring-red-400",
+                            i === 0 && !b.fromBefore && "rounded-l-lg",
+                            lastSeg && !b.toAfter && "rounded-r-lg",
+                          )}
+                          style={{
+                            width: thick ? (segs.length > 1 ? `calc(${g.span} / ${b.span} * 100%)` : "100%") : undefined,
+                            backgroundColor: thick ? (act ? c.bar : "#fff") : c.bg,
+                            borderColor: c.bar,
+                            color: thick && act ? "#fff" : c.text,
+                          }}
+                        >
+                          {i === 0 && b.fromBefore && "← "}
+                          {thick && <Icon icon={g.kind === "setup" ? Wrench : Truck} size={14} className="flex-none" />}
+                          {thick && <span className="flex-none font-extrabold">{g.kind === "setup" ? "세팅" : "철수"}</span>}
+                          {i === nameAt && (
+                            <span className="truncate">
+                              {thick && "· "}
+                              {calName(b.item.name)}
+                              {!act && !thick && ` · ${PROJECT_STATUS_LABEL[b.item.status]}`}
+                            </span>
+                          )}
+                          {lastSeg && b.toAfter && " →"}
+                        </span>
+                      );
+                    })}
                   </Link>
                 );
               })}

@@ -1237,8 +1237,13 @@ export const OPEN_PROJECT_STATUSES: ProjectStatus[] = ["active", "ongoing", "pla
 export type ProjectStatusTab = ProjectStatus | "all" | "pipeline";
 export const PIPELINE_STATUSES: readonly ProjectStatus[] = ["active", "planning"];
 export const PIPELINE_TAB_LABEL = "심사·진행";
-export const inStatusTab = (status: ProjectStatus, tab: ProjectStatusTab): boolean =>
-  tab === "all" || (tab === "pipeline" ? PIPELINE_STATUSES.includes(status) : status === tab);
+/**
+ * 상태 거르기 — 탭 하나, 또는 켠 상태 목록(프로젝트 워크스페이스의 체크 칩, 2026-12-23 사용자:
+ * 「체크박스처럼 켜고 꺼서 거르게 · 맨 앞 「전체」로 한 번에」). 빈 목록이면 아무것도 안 보인다.
+ */
+export type ProjectStatusFilter = ProjectStatusTab | readonly ProjectStatus[];
+export const inStatusTab = (status: ProjectStatus, tab: ProjectStatusFilter): boolean =>
+  Array.isArray(tab) ? tab.includes(status) : tab === "all" || (tab === "pipeline" ? PIPELINE_STATUSES.includes(status) : status === tab);
 
 /** 납기를 세는 상태 — 끝나는 날이 있는 건만. 정기는 끝나는 날이 없어 뺀다 */
 const DEADLINE_PROJECT_STATUSES: ProjectStatus[] = ["active", "planning"];

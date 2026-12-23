@@ -12,17 +12,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Check, Lock, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, Lock } from "lucide-react";
 import {
   Badge,
   Button,
   Card,
-  Checkbox,
   EmptyState,
   ErrorState,
   Field,
   Icon,
-  IconButton,
   InlineNotice,
   Input,
   LoadingState,
@@ -32,7 +30,6 @@ import {
   Textarea,
   type Tone,
   buttonClass,
-  cn,
 } from "@/components/neander/ui";
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { ProjectClientButton } from "@/components/neander/clients/parts";
@@ -45,7 +42,7 @@ import { EquipmentConflictList, EquipmentStepper, mdRange } from "@/components/n
 import { equipmentByDay, equipmentConflicts, equipmentRange, hasEquipment } from "@/lib/neander/finance/equipment";
 import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { calName } from "@/lib/neander/finance/project-calendar";
-import { PROJECT_STATUS_LABEL, newTodo, type FinProjectTodo, type ProjectStatus } from "@/lib/neander/finance/project";
+import { PROJECT_STATUS_LABEL, type ProjectStatus } from "@/lib/neander/finance/project";
 import { patchProject } from "@/lib/neander/projects/client";
 import { putProject, useProjects } from "@/lib/neander/projects/useProjects";
 import type { OpsPatch, ProjectView } from "@/lib/neander/projects/view";
@@ -190,9 +187,6 @@ function ProjectOps({ id }: { id: string }) {
     );
   }
 
-  const todos = form.todos ?? [];
-  const setTodos = (next: FinProjectTodo[]) => edit((f) => ({ ...f, todos: next.length ? next : undefined }));
-
   return (
     <PageShell>
       <PageHeader
@@ -250,45 +244,17 @@ function ProjectOps({ id }: { id: string }) {
         ) : null}
       </Card>
 
-      {/* ---- 남은 일 · 다음엔 ---- */}
-      <Card as="section" aria-label="남은 일 · 다음엔" padding="sm" className="mb-5">
-        <SectionHeader title="남은 일 · 다음엔" />
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div>
-            <h3 className="mb-1.5 text-nd-caption font-medium text-nd-fg-2">남은 일</h3>
-            <ul className="mb-2 flex flex-col gap-1.5">
-              {todos.map((t) => (
-                <li key={t.id} className="flex items-center gap-2">
-                  <Checkbox
-                    checked={!!t.done}
-                    onChange={(e) => setTodos(todos.map((x) => (x.id === t.id ? { ...x, done: e.target.checked || undefined } : x)))}
-                    aria-label={`${t.text} 끝냄`}
-                  />
-                  <Input
-                    size="sm"
-                    value={t.text}
-                    onChange={(e) => setTodos(todos.map((x) => (x.id === t.id ? { ...x, text: e.target.value } : x)))}
-                    className={cn(t.done && "text-nd-fg-3 line-through")}
-                    aria-label="남은 일"
-                  />
-                  <IconButton icon={X} label="지우기" size="sm" onClick={() => setTodos(todos.filter((x) => x.id !== t.id))} className="text-nd-fg-3 hover:text-nd-danger-text" />
-                </li>
-              ))}
-            </ul>
-            <TodoAdder onAdd={(text) => setTodos([...todos, newTodo(text)])} />
-          </div>
-          <div>
-            <h3 className="mb-1.5 text-nd-caption font-medium text-nd-fg-2">다음엔</h3>
-            <Textarea
-              size="sm"
-              rows={4}
-              className="w-full"
-              value={form.lessons ?? ""}
-              onChange={(e) => edit((f) => ({ ...f, lessons: e.target.value || undefined }))}
-              placeholder="이 건에서 배운 것 · 다음 행사에 넘길 것"
-            />
-          </div>
-        </div>
+      {/* ---- 다음엔 — 「남은 일」은 2026-12-23 사용자 「확인도 체크도 안 한다」로 뺐다 (적힌 기록은 DB 에 그대로) ---- */}
+      <Card as="section" aria-label="다음엔" padding="sm" className="mb-5">
+        <SectionHeader title="다음엔" />
+        <Textarea
+          size="sm"
+          rows={4}
+          className="w-full"
+          value={form.lessons ?? ""}
+          onChange={(e) => edit((f) => ({ ...f, lessons: e.target.value || undefined }))}
+          placeholder="이 건에서 배운 것 · 다음 행사에 넘길 것"
+        />
       </Card>
 
       {/* ---- 메모 ---- */}
@@ -329,28 +295,4 @@ function SaveState({ saving, savedAt, failed, onRetry }: { saving: boolean; save
       </span>
     );
   return null;
-}
-
-function TodoAdder({ onAdd }: { onAdd: (text: string) => void }) {
-  const [text, setText] = useState("");
-  const add = () => {
-    const t = text.trim();
-    if (!t) return;
-    onAdd(t);
-    setText("");
-  };
-  return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        add();
-      }}
-    >
-      <Input size="sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 회신 받기 · 장비 반납" aria-label="남은 일 더하기" />
-      <Button type="submit" variant="secondary" size="sm" icon={Plus} disabled={!text.trim()}>
-        추가
-      </Button>
-    </form>
-  );
 }

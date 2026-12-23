@@ -91,7 +91,7 @@ export function buildAlerts({ today, cash, open, minCash = 0 }: Pick<BriefingInp
         key: `overdue:${o.key}`,
         kind: "overdue",
         title: `${o.projectName} ${o.kind} — 받을 날 ${md(o.dueDate!)} 에서 ${Math.round((Date.parse(today) - Date.parse(o.dueDate!)) / DAY)}일 지났습니다`,
-        detail: `남은 돈 ${won(o.remaining)}${o.client ? ` · ${o.client}` : ""}`,
+        detail: `미수금 ${won(o.remaining)}${o.client ? ` · ${o.client}` : ""}`,
         href: `/neander/finance/projects/${o.projectId}`,
       }),
     );
@@ -122,7 +122,7 @@ export function buildBriefing(input: BriefingInput): FinBriefing {
   }
   lines.push(
     {
-      label: "받을 돈",
+      label: "미수금",
       text: open.length
         ? `${open.length}건 ${won(open.reduce((s, o) => s + o.remaining, 0))}${
             sure.length ? ` — 장부에 들어온 것으로 보이는 입금 ${sure.length}건, 받음 처리만 하면 됩니다` : ""

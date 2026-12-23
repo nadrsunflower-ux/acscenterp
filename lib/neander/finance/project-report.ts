@@ -292,7 +292,7 @@ export function verdictLine(
   s: ProjectSummary,
   phase: ReportPhase,
   checks: CheckItem[],
-  extra: { labor?: number; openTodos?: number } = {},
+  extra: { labor?: number } = {},
 ): string[] {
   const parts: string[] = [];
   if (s.lineCount > 0 && s.marginEstimate !== null && s.marginActual !== null) {
@@ -310,7 +310,6 @@ export function verdictLine(
   if (s.revenueTotal > 0) {
     parts.push(s.unpaid > 0 ? `미수 ${won(s.unpaid)}원${s.overdueCount > 0 ? ` (연체 ${s.overdueCount}건)` : ""}` : "다 받음");
   }
-  if ((extra.openTodos ?? 0) > 0) parts.push(`남은 일 ${extra.openTodos}건`);
   const need = checks.filter((c) => c.tone !== "info").length;
   parts.push(need > 0 ? `확인할 것 ${need}건` : "확인할 것 없음");
   return parts;

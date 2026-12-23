@@ -60,4 +60,7 @@ test("「심사·진행」 탭은 심사 중 + 진행 중만 — 정기 · 보�
   assert.deepEqual(all.filter((s) => inStatusTab(s, "pipeline")), ["planning", "active"]);
   assert.equal(all.every((s) => inStatusTab(s, "all")), true);
   assert.deepEqual(all.filter((s) => inStatusTab(s, "hold")), ["hold"]);
+  // 켠 상태 목록 — 체크 칩
+  assert.deepEqual(all.filter((s) => inStatusTab(s, ["hold", "done"])), ["hold", "done"]);
+  assert.deepEqual(all.filter((s) => inStatusTab(s, [])), []);
 });

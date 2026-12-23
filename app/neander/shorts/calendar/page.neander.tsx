@@ -78,7 +78,7 @@ const GROUPS = [
   { key: "publish", label: "게시 · 예약", sources: ["publish", "published"] },
   { key: "review", label: "고객 검토 · 승인", sources: ["review", "approved", "revision"] },
   { key: "contract", label: "업체 계약", sources: ["contract", "finance-contract"] },
-  { key: "money", label: "받을 돈 · 받은 돈", sources: ["finance-due", "finance-overdue", "finance-paid"] },
+  { key: "money", label: "입금 예정 · 입금 완료", sources: ["finance-due", "finance-overdue", "finance-paid"] },
   { key: "team", label: "ERP 팀 일정", sources: ["team"] },
 ] as const;
 type GroupKey = (typeof GROUPS)[number]["key"];
@@ -223,7 +223,7 @@ export default function CalendarPage() {
         kicker="AI STUDIO 워크스페이스"
         kickerIcon={FolderOpen}
         title="일정"
-        description="촬영 · 미팅 · 마감을 적고, 게시 예약 · 고객 검토 · 업체 계약 · 받을 돈 같은 일정은 자료에서 저절로 모아 함께 봅니다. 대행 프로젝트 일정은 관리자와 그 업체 담당자에게만 보입니다."
+        description="촬영 · 미팅 · 마감을 적고, 게시 예약 · 고객 검토 · 업체 계약 · 입금 예정 같은 일정은 자료에서 저절로 모아 함께 봅니다. 대행 프로젝트 일정은 관리자와 그 업체 담당자에게만 보입니다."
         actions={
           <Button icon={Plus} onClick={() => setEditing({ event: null, date: today })}>
             일정 적기
@@ -272,7 +272,7 @@ export default function CalendarPage() {
               |
             </span>{" "}
             저절로 모이는 일정은 원본 기록이 바뀌면 함께 바뀝니다.
-            {!d.financeAccess && " 받을 돈 · 받은 돈은 재무 권한이 있는 사람에게만 보입니다."}
+            {!d.financeAccess && " 입금 예정 · 입금 완료는 재무 권한이 있는 사람에게만 보입니다."}
           </p>
         </div>
       </StudioCard>
@@ -370,7 +370,7 @@ export default function CalendarPage() {
         )}
       </StudioCard>
 
-      <StudioSection title="다가오는 2주" icon={CalendarDays} description={`${fmtDay(today)} ~ ${fmtDay(until)} · ${scopeText} · 게시 · 고객 검토 · 계약과 받을 돈까지 함께 (지난 받을 돈은 맨 위)`} className="mb-6">
+      <StudioSection title="다가오는 2주" icon={CalendarDays} description={`${fmtDay(today)} ~ ${fmtDay(until)} · ${scopeText} · 게시 · 고객 검토 · 계약과 입금까지 함께 (지난 받을 돈은 맨 위)`} className="mb-6">
         <StudioCard flush bodyClassName="p-3 md:p-0">
           <RecordTable
             rows={upcoming}
@@ -386,7 +386,7 @@ export default function CalendarPage() {
       </StudioSection>
 
       <StudioNotice tone="info" title="저절로 모이는 일정">
-        게시 예약 · 게시됨 · 고객 검토 보냄 · 승인 · 수정 요청 · 업체 계약 시작/끝{d.financeAccess ? " · 받을 돈(연체는 빨강) · 받은 돈" : ""} · 계약서 체결. 바꾸려면 원본 화면에서 바꿉니다. ERP 팀 일정은 겹쳐 보기만 합니다.
+        게시 예약 · 게시됨 · 고객 검토 보냄 · 승인 · 수정 요청 · 업체 계약 시작/끝{d.financeAccess ? " · 입금 예정(연체는 빨강) · 입금 완료" : ""} · 계약서 체결. 바꾸려면 원본 화면에서 바꿉니다. ERP 팀 일정은 겹쳐 보기만 합니다.
       </StudioNotice>
 
       {more && <DayDialog date={more} items={byDate.get(more) ?? []} onClose={() => setMore(null)} onPick={(it) => (setMore(null), setOpen(it))} />}

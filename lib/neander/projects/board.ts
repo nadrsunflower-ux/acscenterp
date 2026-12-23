@@ -38,9 +38,9 @@ export interface BoardItem {
   startDate?: string;
   endDate?: string;
   deliveryDate?: string;
+  /** 철수하는 날 — 진행 종료일 뒤에 따로 있을 때만. 팀 일정의 「철수」에서 채운다(withTeardown) */
+  teardownDate?: string;
   equipment?: ProjectEquipment;
-  /** 아직 안 끝낸 할 일 수 */
-  todosLeft: number;
   /** 등록한 시각 (ms) — 일정 「등록순」 */
   createdAt?: number;
   money?: BoardMoney;
@@ -60,6 +60,68 @@ export interface BoardMoney {
 
 /** 행사 날짜 — 납기(설치 첫날) ~ 진행 종료일. 날짜가 하나도 없으면 null */
 export const itemRange = (p: Pick<BoardItem, "startDate" | "endDate" | "deliveryDate">) => equipmentRange(p);
+
+/**
+ * 세팅하는 날 — 납기(설치 첫날)부터 진행 시작 전날까지 (2026-12-23 사용자: 달력에서 세팅과 진행을 구분).
+ * 납기가 진행 시작일보다 이를 때만 있다(제천 12/22 세팅 → 12/23 시작). 같은 날 설치하는 행사 · 시작일이
+ * 문의 받은 날인 옛 건(시작일이 납기보다 이름)은 세팅 날이 따로 없다 — null.
+ */
+export function setupRange(p: Pick<BoardItem, "startDate" | "endDate" | "deliveryDate">): { from: string; to: string } | null {
+  const r = itemRange(p);
+  const st = p.startDate;
+  if (!r || !p.deliveryDate || !st || r.from !== p.deliveryDate || !(st > p.deliveryDate) || st > r.to) return null;
+  return { from: r.from, to: addDays(st, -1) };
+}
+
+type DatesOf = Pick<BoardItem, "startDate" | "endDate" | "deliveryDate" | "teardownDate">;
+
+/**
+ * 철수하는 날 — 진행 종료일 다음 날부터 철수일까지 (2026-12-23 사용자: 철수일도 세팅처럼 굵게).
+ * 종료일에 바로 철수하는 행사(대부분)는 따로 없다 — null.
+ */
+export function teardownRange(p: DatesOf): { from: string; to: string } | null {
+  const r = itemRange(p);
+  if (!r || !p.teardownDate || !(p.teardownDate > r.to)) return null;
+  return { from: addDays(r.to, 1), to: p.teardownDate };
+}
+
+/** 달력 막대가 덮는 날 — 세팅 첫날부터 철수일까지 (장비 · 일정 묶음은 itemRange 그대로) */
+export function barRange(p: DatesOf): { from: string; to: string } | null {
+  const r = itemRange(p);
+  if (!r) return null;
+  const td = teardownRange(p);
+  return td ? { from: r.from, to: td.to } : r;
+}
+
+/** 철수로 보는 팀 일정 제목 · 진행 종료일에서 이만큼 안의 날만 */
+const TEARDOWN_TITLE = /철수/;
+const TEARDOWN_MAX_DAYS = 14;
+
+/** 팀 일정에서 철수일을 찾아 붙인다 — 그 프로젝트의 「철수」 일정 중 진행 종료일보다 뒤인 가장 늦은 날 */
+export function withTeardown<T extends BoardItem>(items: T[], schedules: { projectId?: string; date: string; title: string }[]): T[] {
+  const last = new Map<string, string>();
+  for (const s of schedules) {
+    if (!s.projectId || typeof s.date !== "string" || !TEARDOWN_TITLE.test(s.title ?? "")) continue;
+    if ((last.get(s.projectId) ?? "") < s.date) last.set(s.projectId, s.date);
+  }
+  return items.map((p) => {
+    const d = last.get(p.id);
+    const r = itemRange(p);
+    if (!d || !r || !(d > r.to) || daysUntil(d, r.to) > TEARDOWN_MAX_DAYS) return p.teardownDate ? { ...p, teardownDate: undefined } : p;
+    return p.teardownDate === d ? p : { ...p, teardownDate: d };
+  });
+}
+
+/** 「세팅 12/22(월) · 진행 12/23(화) ~ 1/30(토) · 철수 1/31(일)」 — 세팅 · 철수가 따로 없으면 rangeLabel 과 같다 */
+export function phasedLabel(p: DatesOf): string {
+  const r = itemRange(p);
+  if (!r) return "";
+  const su = setupRange(p);
+  const td = teardownRange(p);
+  if (!su && !td) return rangeLabel(r);
+  const run = { from: su ? addDays(su.to, 1) : r.from, to: r.to };
+  return [su && `세팅 ${rangeLabel(su)}`, `진행 ${rangeLabel(run)}`, td && `철수 ${rangeLabel(td)}`].filter(Boolean).join(" · ");
+}
 
 const dayMs = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`);
 /** 오늘부터 그날까지 며칠 (지난 날이면 음수) */
@@ -184,6 +246,21 @@ export interface WeekBar {
   /** 앞 주에서 이어짐 · 다음 주로 이어짐 */
   fromBefore: boolean;
   toAfter: boolean;
+  /** 이 주 막대의 앞쪽 몇 칸이 세팅하는 날인가 (setupRange · 없으면 0) */
+  setup: number;
+  /** 이 주 막대의 뒤쪽 몇 칸이 철수하는 날인가 (teardownRange · 없으면 0) */
+  teardown: number;
+}
+
+export type BarSegmentKind = "setup" | "run" | "teardown";
+/** 막대를 세팅 · 진행 · 철수 조각으로 — 칸 수가 0 인 조각은 뺀다 */
+export function barSegments(b: Pick<WeekBar, "span" | "setup" | "teardown">): { kind: BarSegmentKind; span: number }[] {
+  const run = b.span - b.setup - b.teardown;
+  return [
+    { kind: "setup" as const, span: b.setup },
+    { kind: "run" as const, span: run },
+    { kind: "teardown" as const, span: b.teardown },
+  ].filter((x) => x.span > 0);
 }
 
 /** 한 주에 놓을 막대 — 빈 줄에 차례로(시작일 · 긴 것 먼저) */
@@ -192,7 +269,7 @@ export function weekBars(week: string[], items: BoardItem[]): { bars: WeekBar[];
   // 휴대폰의 「주」 보기는 하루만 넘긴다
   const b = week[week.length - 1];
   const placed = items
-    .map((item) => ({ item, range: itemRange(item) }))
+    .map((item) => ({ item, range: barRange(item) }))
     .filter((x): x is { item: BoardItem; range: { from: string; to: string } } => !!x.range && x.range.from <= b && x.range.to >= a)
     .sort((x, y) => x.range.from.localeCompare(y.range.from) || y.range.to.localeCompare(x.range.to) || x.item.name.localeCompare(y.item.name, "ko"));
   const laneEnds: string[] = [];
@@ -203,7 +280,11 @@ export function weekBars(week: string[], items: BoardItem[]): { bars: WeekBar[];
     let lane = laneEnds.findIndex((end) => end < s);
     if (lane < 0) lane = laneEnds.push(e) - 1;
     else laneEnds[lane] = e;
-    bars.push({ item, col: daysUntil(s, a), span: daysUntil(e, s) + 1, lane, fromBefore: range.from < a, toAfter: range.to > b });
+    const su = setupRange(item);
+    const setup = su && su.to >= s ? daysUntil(su.to < e ? su.to : e, s) + 1 : 0;
+    const td = teardownRange(item);
+    const teardown = td && td.from <= e ? daysUntil(e, td.from > s ? td.from : s) + 1 : 0;
+    bars.push({ item, col: daysUntil(s, a), span: daysUntil(e, s) + 1, lane, fromBefore: range.from < a, toAfter: range.to > b, setup, teardown });
   }
   return { bars, lanes: laneEnds.length };
 }
@@ -224,8 +305,8 @@ export const PERIOD_FILTER_LABEL: Record<PeriodFilter, string> = {
 };
 export const MONEY_FILTER_LABEL: Record<MoneyFilter, string> = {
   all: "전체",
-  toCome: "받을 돈 있음 (진행 중)",
-  late: "못 받은 돈 있음 (완료)",
+  toCome: "미수금 있음 (진행 중)",
+  late: "밀린 미수금 있음 (완료)",
   paid: "다 받음",
   quote: "계약 전 (심사 중)",
 };

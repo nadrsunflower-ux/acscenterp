@@ -3,7 +3,7 @@
 // ============================================================
 //  프로젝트 워크스페이스 — 목록 (2026-12-05 사용자 승인 목업 A · B · C)
 // ------------------------------------------------------------
-//  상태 탭 · 검색 · 보기(일정 · 보드 · 달력 · 표)를 한 줄에, 그 밑에 장비가 모자라는 날을 큰 띠로.
+//  상태 칩(켜고 끄기 · 맨 앞 「전체」 — 2026-12-23) · 검색 · 보기(일정 · 보드 · 달력 · 표)를 한 줄에, 그 밑에 장비가 모자라는 날을 큰 띠로.
 //    일정 — 날짜 순 큰 줄(이번 주 · 다음 주 · 이번 달 남은 날 · 달마다 · 지난 일정) + 오른쪽 장비 · 날짜 없는 건
 //    보드 — 상태별 기둥에 큰 카드. 옮길 수 있으면(onStatusChange) 카드를 끌어 다른 기둥에 놓아 상태를 바꾼다
 //    달력 — 일주일이 한 줄인 보통 달력. 날짜 칸에 그날 쓰는 장비를 글로, 모자라면 칸이 빨갛다
@@ -16,7 +16,7 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Columns3, FolderOpen, List, SearchX, Table2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Columns3, FolderOpen, List, Check, Minus, SearchX, Table2, Truck, Wrench } from "lucide-react";
 import { Card, EmptyState, Icon, Input, PageHeader, PageShell, SearchInput, Select, cn, useStickyState, useToast } from "@/components/neander/ui";
 import { addDays, todayStrKST } from "@/lib/neander/format";
 import { EQUIPMENT_KINDS, EQUIPMENT_LABEL, equipmentByDay, type EquipmentProject } from "@/lib/neander/finance/equipment";
@@ -25,7 +25,7 @@ import { useTeamSchedules } from "@/lib/neander/projects/useTeamSchedules";
 import { WeekView } from "@/components/neander/projects/WeekView";
 import { EVENT_ROW_PX, EquipmentByEvent } from "@/components/neander/projects/EquipmentByEvent";
 import { calName } from "@/lib/neander/finance/project-calendar";
-import { PIPELINE_TAB_LABEL, PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
+import { PROJECT_STATUSES, PROJECT_STATUS_LABEL, inStatusTab, type ProjectStatus } from "@/lib/neander/finance/project";
 import {
   EMPTY_SCHEDULE_FILTER,
   MONEY_FILTER_LABEL,
@@ -51,7 +51,13 @@ import {
   mdLabel,
   monthTitle,
   peakUse,
+  phasedLabel,
   rangeLabel,
+  setupRange,
+  teardownRange,
+  withTeardown,
+  barRange,
+  barSegments,
   shiftYm,
   shortagesAhead,
   sundayOf,
@@ -86,6 +92,60 @@ export function DdayBadge({ n, className }: { n: number; className?: string }) {
   return <span className={cn("inline-flex h-[30px] items-center whitespace-nowrap rounded-lg px-3 text-[16px] font-extrabold", DD_TONE[n < 0 ? "cool" : ddayTone(n)], className)}>{ddayLabel(n)}</span>;
 }
 
+/** 날짜 글자 — 세팅 · 철수하는 날이 따로 있으면 진한 파랑 칩 「세팅 12/22(화)」 · 「진행 12/23(수) ~ 1/30(토)」 · 「철수 1/31(일)」 (2026-12-23) */
+function PhasedDates({ item, className }: { item: BoardItem; className?: string }) {
+  const r = itemRange(item);
+  if (!r) return null;
+  const su = setupRange(item);
+  const td = teardownRange(item);
+  if (!su && !td) return <span className={cn("whitespace-nowrap", className)}>{rangeLabel(r)}</span>;
+  const chip = "inline-flex h-[28px] items-center gap-1 whitespace-nowrap rounded-lg bg-blue-800 px-2.5 text-[15px] font-extrabold text-white";
+  return (
+    <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)}>
+      {su && (
+        <span className={chip}>
+          <Icon icon={Wrench} size={15} />
+          세팅 {rangeLabel(su)}
+        </span>
+      )}
+      <span className="whitespace-nowrap">진행 {rangeLabel({ from: su ? addDays(su.to, 1) : r.from, to: r.to })}</span>
+      {td && (
+        <span className={chip}>
+          <Icon icon={Truck} size={15} />
+          철수 {rangeLabel(td)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** 상태 거르기 칩 — 켜면 진하게 + 체크, 끄면 흰 바탕 + 빈 네모. 「전체」가 일부만 켜졌으면 가로줄 */
+function StatusChip({ label, n, on, partial, onClick }: { label: string; n: number; on: boolean; partial?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={partial ? "mixed" : on}
+      onClick={onClick}
+      className={cn(
+        "flex h-11 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-[16px] font-semibold transition-colors sm:px-3.5 sm:text-[17px]",
+        on ? "bg-nd-fg text-white" : "text-nd-fg-2 hover:bg-nd-sunken",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "grid h-5 w-5 flex-none place-items-center rounded-md border-2",
+          on ? "border-white bg-white text-nd-fg" : partial ? "border-nd-fg bg-nd-fg text-white" : "border-slate-400 bg-white",
+        )}
+      >
+        {on ? <Icon icon={Check} size={14} strokeWidth={3} /> : partial ? <Icon icon={Minus} size={14} strokeWidth={3} /> : null}
+      </span>
+      {label}
+      <span className={cn("rounded-full px-2.5 py-0.5 text-[15px] font-bold", on ? "bg-white/20 text-white" : "bg-nd-page text-nd-fg-3")}>{n}</span>
+    </button>
+  );
+}
+
 const VIEW_ICON = { upcoming: List, board: Columns3, calendar: CalendarDays, week: CalendarClock, table: Table2 } as const;
 
 export interface ProjectBoardProps {
@@ -96,7 +156,7 @@ export interface ProjectBoardProps {
   /** 있으면 보드에서 카드를 끌어 상태를 바꾼다 */
   onStatusChange?: (id: string, status: ProjectStatus) => Promise<void>;
   /** 「표」 보기 — 바깥이 그린다 */
-  renderTable: (status: ProjectStatusTab, q: string) => ReactNode;
+  renderTable: (status: ProjectStatus[], q: string) => ReactNode;
   /** 제목 줄 오른쪽 (새 프로젝트 등) */
   actions?: ReactNode;
   description: string;
@@ -104,7 +164,13 @@ export interface ProjectBoardProps {
 
 export function ProjectBoard({ items, money, detailHref, onStatusChange, renderTable, actions, description }: ProjectBoardProps) {
   const today = todayStrKST();
-  const [status, setStatus] = useStickyState<ProjectStatusTab>("projects.status", "pipeline");
+  // 상태 거르기 — 켠 상태들만 보인다 (2026-12-23 사용자: 체크박스처럼 켜고 끄기 · 맨 앞 「전체」로 한 번에).
+  // 처음엔 예전 「심사·진행」 탭과 같게 심사 중 + 진행 중.
+  const [status, setStatus] = useStickyState<ProjectStatus[]>(
+    "projects.statuses",
+    ["planning", "active"],
+    (v) => Array.isArray(v) && v.every((x) => (PROJECT_STATUSES as readonly string[]).includes(x as string)),
+  );
   const [view, setView] = useStickyState<ProjectView3>("projects.view", "upcoming");
   const [q, setQ] = useState("");
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -121,16 +187,21 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
   const shortages = useMemo(() => shortagesAhead(equipProjects, today, schedules), [equipProjects, today, schedules]);
 
   const needle = q.trim().toLowerCase();
+  // 철수일은 팀 일정의 「철수」에서 — 달력 · 주 막대가 그날까지 이어진다 (2026-12-23)
+  const dressed = useMemo(() => withTeardown(items, schedules), [items, schedules]);
   const shown = useMemo(
-    () => items.filter((p) => inStatusTab(p.status, status)).filter((p) => !needle || [p.name, p.code, p.client ?? ""].some((s) => s.toLowerCase().includes(needle))),
-    [items, status, needle],
+    () => dressed.filter((p) => inStatusTab(p.status, status)).filter((p) => !needle || [p.name, p.code, p.client ?? ""].some((s) => s.toLowerCase().includes(needle))),
+    [dressed, status, needle],
   );
 
-  const tabs: { key: ProjectStatusTab; label: string; n: number }[] = [
-    { key: "pipeline", label: PIPELINE_TAB_LABEL, n: items.filter((p) => inStatusTab(p.status, "pipeline")).length },
-    ...PROJECT_STATUSES.map((st) => ({ key: st as ProjectStatusTab, label: PROJECT_STATUS_LABEL[st], n: items.filter((p) => p.status === st).length })).filter((t) => t.n > 0),
-    { key: "all", label: "전체", n: items.length },
-  ];
+  // 건이 없는 상태는 칩을 그리지 않는다 — 켜 둔 것은 0건이어도 남긴다(끌 수 있게)
+  const chips = PROJECT_STATUSES.map((st) => ({ key: st, label: PROJECT_STATUS_LABEL[st], n: items.filter((p) => p.status === st).length })).filter(
+    (t) => t.n > 0 || status.includes(t.key),
+  );
+  const allOn = chips.every((t) => status.includes(t.key));
+  const noneOn = status.length === 0;
+  const toggle = (st: ProjectStatus) => setStatus((cur) => (cur.includes(st) ? cur.filter((x) => x !== st) : PROJECT_STATUSES.filter((x) => x === st || cur.includes(x))));
+  const toggleAll = () => setStatus(allOn ? [] : [...PROJECT_STATUSES]);
 
   return (
     <PageShell width="wide">
@@ -139,22 +210,11 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
       {/* ---- 상태 탭 · 검색 · 보기 ---- */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
-          <div role="tablist" aria-label="프로젝트 상태" className="flex flex-wrap gap-1 rounded-2xl bg-nd-content p-1.5 shadow-nd-card">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={status === t.key}
-                onClick={() => setStatus(t.key)}
-                className={cn(
-                  "flex h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[16px] font-semibold transition-colors sm:gap-2 sm:px-4 sm:text-[17px]",
-                  status === t.key ? "bg-nd-fg text-white" : "text-nd-fg-2 hover:bg-nd-sunken",
-                )}
-              >
-                {t.label}
-                <span className={cn("rounded-full px-2.5 py-0.5 text-[15px] font-bold", status === t.key ? "bg-white/20 text-white" : "bg-nd-page text-nd-fg-3")}>{t.n}</span>
-              </button>
+          <div role="group" aria-label="프로젝트 상태 — 켠 상태만 보입니다" className="flex flex-wrap items-center gap-1 rounded-2xl bg-nd-content p-1.5 shadow-nd-card">
+            <StatusChip label="전체" n={items.length} on={allOn} partial={!allOn && !noneOn} onClick={toggleAll} />
+            <span aria-hidden className="mx-1 h-7 w-px bg-nd-line" />
+            {chips.map((t) => (
+              <StatusChip key={t.key} label={t.label} n={t.n} on={status.includes(t.key)} onClick={() => toggle(t.key)} />
             ))}
           </div>
           <SearchInput size="lg" className="w-full sm:w-80 [&_input]:text-[16px]" value={q} onValueChange={setQ} placeholder="프로젝트 · 발주처 찾기" ariaLabel="프로젝트 찾기" />
@@ -190,6 +250,15 @@ export function ProjectBoard({ items, money, detailHref, onStatusChange, renderT
 
       {items.length === 0 ? (
         <EmptyState icon={FolderOpen} title="아직 프로젝트가 없습니다" />
+      ) : noneOn ? (
+        <Card className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+          <Icon icon={SearchX} size={32} className="text-nd-fg-3" />
+          <p className="text-[21px] font-extrabold">켠 상태가 없습니다</p>
+          <p className="text-[17px] text-nd-fg-2">위에서 보고 싶은 상태를 눌러 켜거나, 「전체」를 눌러 한 번에 켜세요.</p>
+          <button type="button" onClick={toggleAll} className="mt-2 h-12 rounded-xl bg-nd-fg px-6 text-[17px] font-bold text-white hover:brightness-110">
+            전체 켜기
+          </button>
+        </Card>
       ) : view === "table" ? (
         renderTable(status, q)
       ) : view === "week" ? (
@@ -290,9 +359,9 @@ function UpcomingView({
     { label: "심사 중", value: `${planning.length}건`, sub: money ? `견적 ${won(sum(planning, (m) => m.revenue))}원 · 공급가액` : "견적을 보내고 답을 기다리는 건", tone: "text-nd-fg-2" },
     money
       ? {
-          label: "받을 돈",
+          label: "미수금",
           value: `${won(unpaid)}원`,
-          sub: `받은 돈 ${won(sum(booked, (m) => m.received))}원 · 부가세 포함`,
+          sub: `입금 완료 ${won(sum(booked, (m) => m.received))}원 · 부가세 포함`,
           tone: "text-nd-income-text",
           split: [
             { label: "완료 · 못 받음", value: sum(doneOwing, (m) => m.unpaid), count: doneOwing.length, tone: "text-nd-danger-text" },
@@ -358,7 +427,7 @@ function UpcomingView({
                 <MoneyTotals items={groups.flatMap((g) => g.items.map((x) => x.item))} />
               </div>
               <div className="mt-1 break-keep text-[14px] text-nd-fg-3 sm:text-right">
-                계약 · 견적은 공급가액, 받은 돈 · 받을 돈은 부가세 포함{!byCreated && ` · 날짜가 없는 건은 빠짐${undated.length ? ` (${undated.length}건)` : ""}`}
+                계약 · 견적은 공급가액, 입금 완료 · 미수금은 부가세 포함{!byCreated && ` · 날짜가 없는 건은 빠짐${undated.length ? ` (${undated.length}건)` : ""}`}
               </div>
             </div>
           )}
@@ -435,18 +504,18 @@ function UpcomingRow({
       className={cn(
         // 좁으면 날짜 | 나머지 두 칸으로 쌓고, 넓으면 한 줄로 편다
         "grid grid-cols-[60px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-2 border-t border-nd-line px-4 py-4 hover:bg-nd-sunken sm:px-6 wide:items-center wide:gap-5",
-        money ? "wide:grid-cols-[88px_minmax(0,1fr)_auto_210px_88px]" : "wide:grid-cols-[88px_minmax(0,1fr)_auto_88px]",
+        money ? "wide:grid-cols-[88px_minmax(0,1fr)_auto_210px]" : "wide:grid-cols-[88px_minmax(0,1fr)_auto]",
         past && "opacity-75",
       )}
     >
       {range ? (
-        <div className="row-span-4 rounded-2xl bg-nd-page py-2 text-center wide:row-span-1">
+        <div className="row-span-3 rounded-2xl bg-nd-page py-2 text-center wide:row-span-1">
           <div className="text-[15px] font-bold text-nd-fg-3">{Number(range.from.slice(5, 7))}월</div>
           <div className="nd-num text-[26px] font-extrabold leading-tight wide:text-[30px]">{Number(range.from.slice(8, 10))}</div>
           <div className="text-[15px] font-semibold text-nd-fg-2">{weekdayKo(range.from)}<span className="hidden wide:inline">요일</span></div>
         </div>
       ) : (
-        <div className="row-span-4 flex min-h-[88px] items-center justify-center rounded-2xl bg-nd-page text-center text-[16px] font-bold leading-snug text-nd-fg-3 wide:row-span-1 wide:h-full">
+        <div className="row-span-3 flex min-h-[88px] items-center justify-center rounded-2xl bg-nd-page text-center text-[16px] font-bold leading-snug text-nd-fg-3 wide:row-span-1 wide:h-full">
           날짜
           <br />
           미정
@@ -460,7 +529,7 @@ function UpcomingRow({
             <DdayBadge n={n} />
           ) : null}
           <StatusPill status={item.status} />
-          {range && <span className="whitespace-nowrap text-[16px] font-semibold text-nd-fg-2">{rangeLabel(range)}</span>}
+          {range && <PhasedDates item={item} className="text-[16px] font-semibold text-nd-fg-2" />}
           {created && <span className="whitespace-nowrap rounded-lg bg-nd-sunken px-2.5 py-0.5 text-[15px] font-semibold text-nd-fg-2">{mdLabel(created)} 등록</span>}
         </div>
         <div className="break-keep text-[18px] font-extrabold leading-snug tracking-tight wide:truncate wide:text-[20px] wide:leading-normal">{item.name}</div>
@@ -483,7 +552,6 @@ function UpcomingRow({
           <PaidLines item={item} />
         </div>
       )}
-      <div className={cn("col-start-2 text-[17px] font-bold wide:col-start-auto wide:text-right", item.todosLeft === 0 && "hidden wide:block")}>{item.todosLeft > 0 ? <span className="text-nd-warning-text">할 일 {item.todosLeft}</span> : <span className="text-[15px] font-medium text-nd-fg-4">할 일 없음</span>}</div>
     </Link>
   );
 }
@@ -580,9 +648,9 @@ function MoneyTotals({ items }: { items: BoardItem[] }) {
   const parts = [
     { k: "계약", v: contract, tone: "text-nd-fg" },
     { k: "견적", v: quote, tone: "text-nd-fg-2" },
-    { k: "받은 돈", v: received, tone: "text-nd-income-text" },
-    { k: "받을 돈", v: toCome, tone: "text-nd-warning-text" },
-    { k: "못 받은 돈", v: late, tone: "text-nd-danger-text" },
+    { k: "입금 완료", v: received, tone: "text-nd-income-text" },
+    { k: "미수금", v: toCome, tone: "text-nd-warning-text" },
+    { k: "밀린 미수금", v: late, tone: "text-nd-danger-text" },
   ].filter((x) => x.v > 0);
   if (parts.length === 0) return null;
   return (
@@ -605,12 +673,12 @@ function PaidLines({ item }: { item: BoardItem }) {
   return (
     <div className="mt-1.5 w-full border-t border-nd-line pt-1.5">
       <div className="flex items-baseline gap-2 wide:justify-end">
-        <span className="text-[14px] font-semibold text-nd-fg-3">받은 돈</span>
+        <span className="text-[14px] font-semibold text-nd-fg-3">입금 완료</span>
         <span className={cn("nd-num text-[16px] font-extrabold", m.received > 0 ? "text-nd-income-text" : "text-nd-fg-4")}>{won(m.received)}원</span>
       </div>
       <div className="flex items-baseline gap-2 wide:justify-end">
-        <span className="text-[14px] font-semibold text-nd-fg-3">{late ? "못 받은 돈" : "받을 돈"}</span>
-        {m.unpaid > 0 ? <span className={cn("nd-num text-[16px] font-extrabold", late ? "text-nd-danger-text" : "text-nd-warning-text")}>{won(m.unpaid)}원</span> : <span className="text-[16px] font-extrabold text-nd-income-text">다 받음</span>}
+        <span className="text-[14px] font-semibold text-nd-fg-3">{late ? "밀린 미수금" : "미수금"}</span>
+        {m.unpaid > 0 ? <span className={cn("nd-num text-[16px] font-extrabold", late ? "text-nd-danger-text" : "text-nd-warning-text")}>{won(m.unpaid)}원</span> : <span className="text-[16px] font-extrabold text-nd-income-text">없음 · 다 입금</span>}
       </div>
       <div className="text-[13px] text-nd-fg-3">부가세 포함</div>
     </div>
@@ -647,7 +715,7 @@ function BoardView({
   onStatusChange,
 }: {
   items: BoardItem[];
-  status: ProjectStatusTab;
+  status: ProjectStatus[];
   money: boolean;
   today: string;
   shortages: ReturnType<typeof shortagesAhead>;
@@ -658,7 +726,7 @@ function BoardView({
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [over, setOver] = useState<ProjectStatus | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
-  const cols: ProjectStatus[] = status === "all" ? [...PROJECT_STATUSES] : status === "pipeline" ? ["planning", "active"] : [status];
+  const cols: ProjectStatus[] = PROJECT_STATUSES.filter((st) => status.includes(st));
   const wide = cols.length <= 2;
 
   const sortKey = (p: BoardItem) => itemRange(p)?.from ?? "9999";
@@ -771,7 +839,7 @@ function BoardCard({ item, today, money, short, href, draggable, moving }: { ite
         ) : (
           <>
             <DdayBadge n={n!} />
-            <span className="text-[16px] font-bold text-nd-fg-2">{rangeLabel(range)}</span>
+            <PhasedDates item={item} className="text-[16px] font-bold text-nd-fg-2" />
           </>
         )}
       </div>
@@ -785,10 +853,9 @@ function BoardCard({ item, today, money, short, href, draggable, moving }: { ite
           </span>
         </div>
       )}
-      {(money || item.todosLeft > 0) && (
-        <div className="mt-3 flex items-center justify-between border-t border-nd-line pt-3">
-          {money ? <span className="nd-num text-[18px] font-extrabold">{item.money?.revenue ? `${won(item.money.revenue)}원` : <span className="text-[16px] font-semibold text-nd-fg-3">금액 미정</span>}</span> : <span />}
-          {item.todosLeft > 0 && <span className="text-[16px] font-bold text-nd-warning-text">할 일 {item.todosLeft}</span>}
+      {money && (
+        <div className="mt-3 border-t border-nd-line pt-3">
+          <span className="nd-num text-[18px] font-extrabold">{item.money?.revenue ? `${won(item.money.revenue)}원` : <span className="text-[16px] font-semibold text-nd-fg-3">금액 미정</span>}</span>
         </div>
       )}
     </div>
@@ -816,7 +883,7 @@ function CalendarView({
 }) {
   const weeks = useMemo(() => calendarWeeks(month), [month]);
   const inMonth = items.filter((p) => {
-    const r = itemRange(p);
+    const r = barRange(p);
     return r && r.from <= weeks.at(-1)![6] && r.to >= weeks[0][0];
   });
   const undated = items.filter((p) => !itemRange(p)).length;
@@ -825,8 +892,9 @@ function CalendarView({
   return (
     <div className="nd-wide-box">
       <div className="mb-4 hidden wide:flex flex-wrap items-center gap-x-6 gap-y-2 text-[16px] font-semibold text-nd-fg-2">
-        <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md bg-nd-accent" />진행 중</span>
-        <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md border-2 border-dashed border-slate-500" />심사 중 · 그 밖</span>
+        <span className="flex items-center gap-2"><span className="grid h-7 w-10 place-items-center rounded-md bg-blue-800 text-white"><Icon icon={Wrench} size={15} /></span>세팅 · 철수하는 날 (굵고 진하게)</span>
+        <span className="flex items-center gap-2"><span className="h-4 w-10 rounded-md bg-blue-200" />진행하는 날 (얇고 연하게)</span>
+        <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md border-2 border-dashed border-slate-500" />심사 중 · 그 밖 (점선)</span>
         <span className="flex items-center gap-2"><span className="h-5 w-9 rounded-md bg-nd-danger-soft ring-2 ring-inset ring-red-300" />장비가 모자라는 날</span>
         <span className="font-medium text-nd-fg-3">날짜 칸의 「포토부스 3/3」 = 그날 쓰는 대수 / 가진 대수 · 그 밑 = 행사별 대수</span>
       </div>
@@ -862,7 +930,8 @@ function CalendarView({
           const kindsUsed = Math.max(0, ...week.map((d) => EQUIPMENT_KINDS.filter((k) => (byDay.get(d)?.used[k] ?? 0) > 0).length));
           // 행사별 장비 줄 — 그 주에 가장 많은 날만큼 자리를 둔다 (2026-12-12)
           const eventRows = Math.max(0, ...week.map((d) => byDay.get(d)?.byProject.length ?? 0));
-          const head = 52 + (kindsUsed === 0 ? 0 : 36 * Math.ceil(kindsUsed / 2)) + (eventRows === 0 ? 0 : eventRows * EVENT_ROW_PX + 6);
+          // 장비 글자는 한 줄에 하나씩(칸이 좁아 둘이 한 줄에 안 들어가 막대가 밑줄을 가렸다 — 2026-12-23)
+          const head = 52 + kindsUsed * 34 + (eventRows === 0 ? 0 : eventRows * EVENT_ROW_PX + 6);
           return (
             <div key={week[0]} className="relative grid grid-cols-7 border-t border-nd-line" style={{ minHeight: head + Math.max(lanes, 1) * LANE + 12 }}>
               {week.map((d, i) => {
@@ -884,7 +953,7 @@ function CalendarView({
                       {isToday && <span className="text-[15px] font-extrabold text-nd-accent-strong">오늘</span>}
                     </div>
                     {day && (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-col items-start gap-1.5">
                         {EQUIPMENT_KINDS.filter((k) => day.used[k] > 0).map((k) => {
                           const over = day.used[k] > OWNED[k];
                           return (
@@ -906,26 +975,54 @@ function CalendarView({
               {bars.map((b) => {
                 const act = b.item.status === "active";
                 const short = inShortage(b.item.id, shortages);
+                // 세팅 · 철수하는 날 = 굵고 진한 파랑, 진행하는 날 = 얇고 연한 파랑 (2026-12-23 사용자).
+                // 심사 중 · 그 밖은 지금처럼 점선(흰 바탕) — 굵기만 같은 규칙. 끝난 건은 초록 계열.
+                const done = b.item.status === "done";
+                const segs = barSegments(b);
+                // 이름은 진행 조각에, 진행이 이 주에 없으면 마지막 조각에
+                const nameAt = segs.findIndex((x) => x.kind === "run") >= 0 ? segs.findIndex((x) => x.kind === "run") : segs.length - 1;
                 return (
                   <Link
                     key={b.item.id}
                     href={detailHref(b.item.id)}
-                    title={`${b.item.name} · ${PROJECT_STATUS_LABEL[b.item.status]}${equipWords(b.item.equipment) ? ` · ${equipWords(b.item.equipment)}` : ""}`}
-                    className={cn(
-                      "absolute flex h-[52px] items-center overflow-hidden px-3 text-[15px] font-bold leading-snug hover:brightness-95",
-                      act ? "bg-nd-accent text-white" : "border-2 border-dashed border-slate-500 bg-white text-nd-fg",
-                      b.item.status === "done" && "border-solid border-nd-success bg-nd-success-soft",
-                      short && "ring-[3px] ring-red-400",
-                      b.fromBefore ? "rounded-l-none" : "rounded-l-xl",
-                      b.toAfter ? "rounded-r-none" : "rounded-r-xl",
-                    )}
+                    title={`${b.item.name} · ${PROJECT_STATUS_LABEL[b.item.status]} · ${phasedLabel(b.item)}${equipWords(b.item.equipment) ? ` · ${equipWords(b.item.equipment)}` : ""}`}
+                    className="absolute flex h-[52px] items-center text-[15px] font-bold leading-snug hover:brightness-95"
                     style={{ top: head + b.lane * LANE, left: `calc(${b.col} * 100% / 7 + 6px)`, width: `calc(${b.span} * 100% / 7 - 12px)` }}
                   >
-                    <span className="line-clamp-2">
-                      {b.fromBefore && "← "}
-                      {calName(b.item.name)}
-                      {b.toAfter && " →"}
-                    </span>
+                    {segs.map((g, i) => {
+                      const first = i === 0;
+                      const lastSeg = i === segs.length - 1;
+                      const thick = g.kind !== "run";
+                      const name = i === nameAt;
+                      return (
+                        <span
+                          key={g.kind}
+                          className={cn(
+                            "flex min-w-0 items-center gap-1.5 overflow-hidden px-3",
+                            thick ? "h-full flex-none" : "h-[34px] flex-1",
+                            thick
+                              ? act ? "bg-blue-800 text-white" : done ? "bg-green-700 text-white" : "border-[3px] border-dashed border-blue-800 bg-white text-blue-900"
+                              : act ? "bg-blue-200 text-blue-950" : done ? "bg-nd-success-soft text-nd-success-text" : "border-2 border-dashed border-slate-500 bg-white text-nd-fg",
+                            !lastSeg && thick && "border-r-2 border-r-white",
+                            short && "ring-[3px] ring-red-400",
+                            first && !b.fromBefore && "rounded-l-xl",
+                            lastSeg && !b.toAfter && "rounded-r-xl",
+                          )}
+                          style={thick && segs.length > 1 ? { width: `calc(${g.span} / ${b.span} * 100%)` } : thick ? { width: "100%" } : undefined}
+                        >
+                          {first && b.fromBefore && <span className="flex-none">←</span>}
+                          {thick && <Icon icon={g.kind === "setup" ? Wrench : Truck} size={16} className="flex-none" />}
+                          {thick && <span className="flex-none whitespace-nowrap font-extrabold">{g.kind === "setup" ? "세팅" : "철수"}</span>}
+                          {name && (
+                            <span className="min-w-0 truncate">
+                              {thick && "· "}
+                              {calName(b.item.name)}
+                            </span>
+                          )}
+                          {lastSeg && b.toAfter && <span className="flex-none">→</span>}
+                        </span>
+                      );
+                    })}
                   </Link>
                 );
               })}
@@ -961,7 +1058,7 @@ function MonthAgenda({
   const dated = useMemo(
     () =>
       items
-        .map((item) => ({ item, range: itemRange(item) }))
+        .map((item) => ({ item, range: barRange(item) }))
         .filter((x): x is { item: BoardItem; range: { from: string; to: string } } => !!x.range)
         .sort((a, b) => a.range.from.localeCompare(b.range.from) || a.range.to.localeCompare(b.range.to)),
     [items],
@@ -1044,7 +1141,7 @@ function MonthAgenda({
         return (
           <Link key={item.id} href={detailHref(item.id)} className={cn("block border-t border-nd-line px-4 py-3.5 hover:bg-nd-sunken", range.to < today && "opacity-75")}>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[16px] font-bold text-nd-fg-2">{rangeLabel(range)}</span>
+              <PhasedDates item={item} className="text-[16px] font-bold text-nd-fg-2" />
               <StatusPill status={item.status} className="h-[26px] px-2.5 text-[14px]" />
             </div>
             <div className="mt-1 break-keep text-[18px] font-extrabold leading-snug">{calName(item.name)}</div>

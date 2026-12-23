@@ -229,10 +229,10 @@ export function matchReceipts({ projects, transactions, paymentMethods, today }:
         amount === "partial" ? "low" : who !== "none" ? "high" : windowOk ? "medium" : "low";
       const reasons = [
         amount === "exact"
-          ? `받을 돈 ${won(o.remaining)}원과 같은 금액`
+          ? `미수금 ${won(o.remaining)}원과 같은 금액`
           : amount === "fee"
-            ? `받을 돈보다 ${won(o.remaining - net)}원 적음 (수수료로 봄)`
-            : `받을 돈 ${won(o.remaining)}원 중 일부 (부분 입금)`,
+            ? `미수금보다 ${won(o.remaining - net)}원 적음 (수수료로 봄)`
+            : `미수금 ${won(o.remaining)}원 중 일부 (부분 입금)`,
         who === "code"
           ? `입금이 프로젝트 「${o.code}」 로 묶여 있음`
           : who === "alias"

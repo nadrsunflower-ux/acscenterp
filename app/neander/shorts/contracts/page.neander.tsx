@@ -94,7 +94,7 @@ export default function ContractsPage() {
           <span className="block whitespace-nowrap">
             <Won value={c.contract.monthlyFeeKrw} flow="income" className="font-semibold" />
             <span className="block text-[13px] text-nd-fg-3">{vatText(c.contract.vat)}</span>
-            <span className="block text-[13px] text-nd-fg-3">{c.contract.vat === "excluded" ? `받을 돈 ${wonText(s.total)}` : `공급가액 ${wonText(s.supply)}`}</span>
+            <span className="block text-[13px] text-nd-fg-3">{c.contract.vat === "excluded" ? `합계 ${wonText(s.total)}` : `공급가액 ${wonText(s.supply)}`}</span>
             {c.contract.plan && <span className="block text-[13px] text-nd-fg-3">{planText(c.contract)}</span>}
           </span>
         );
@@ -152,7 +152,7 @@ export default function ContractsPage() {
               !fin ? (
                 <span className="text-nd-fg-3">—</span>
               ) : fin.received === null ? (
-                <Unknown title="회차가 없어 받은 돈을 셀 수 없습니다" />
+                <Unknown title="회차가 없어 입금 완료 금액을 셀 수 없습니다" />
               ) : (
                 <span className="block whitespace-nowrap">
                   <Won value={fin.received} flow="income" />
@@ -226,12 +226,12 @@ export default function ContractsPage() {
       />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StudioMetric label="진행 중 계약" value={live.length.toLocaleString("ko-KR")} unit="곳" detail={`볼 수 있는 업체 ${rows.length}곳 · ${Number(month.slice(5))}월 기준`} />
-        <StudioMetric label="월 계약 금액 (공급가액)" value={fees.length ? <Won value={supply} flow="income" /> : "—"} detail={fees.length ? `부가세 포함 받을 돈 ${wonText(total)} · 월 ${videos}편` : "금액을 적은 진행 중 계약 없음"} />
+        <StudioMetric label="월 계약 금액 (공급가액)" value={fees.length ? <Won value={supply} flow="income" /> : "—"} detail={fees.length ? `부가세 포함 합계 ${wonText(total)} · 월 ${videos}편` : "금액을 적은 진행 중 계약 없음"} />
         {d.financeAccess ? (
           <>
             <StudioMetric
               label="재무 계약 받음 / 계약"
-              value={finKnown.length ? <Won value={finReceived} flow="income" /> : fins.length ? <Unknown title="회차가 없어 받은 돈을 셀 수 없습니다" /> : "—"}
+              value={finKnown.length ? <Won value={finReceived} flow="income" /> : fins.length ? <Unknown title="회차가 없어 입금 완료 금액을 셀 수 없습니다" /> : "—"}
               detail={fins.length ? `/ ${wonText(finContract)} · ${finVat.size === 1 ? vatText([...finVat][0]) : vatText("mixed")}` : "이은 재무 계약 없음"}
             />
             <StudioMetric label="연체" value={overdue.toLocaleString("ko-KR")} unit="건" tone={overdue ? "danger" : undefined} detail="기한 지난 미입금 회차 (재무 기준)" />

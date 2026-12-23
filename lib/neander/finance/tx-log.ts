@@ -73,7 +73,7 @@ export const VIA_LABEL: Record<string, string> = {
   assistant: "재무 비서 제안",
   undo: "되돌리기",
   card: "카드 메모 대조",
-  receipt: "받을 돈 짝짓기",
+  receipt: "미수금 짝짓기",
   mail: "결제 알림 메일 대조",
   import: "엑셀 임포트",
   "expense-claim": "개인경비·대납",

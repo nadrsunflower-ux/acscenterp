@@ -43,7 +43,7 @@ export function AutomationStrip({ month, className }: { month: string; className
       <LinkTile
         href="/neander/finance/auto#receipts"
         icon={HandCoins}
-        title="장부에 들어온 받을 돈"
+        title="장부에 들어온 미수금 입금"
         sub={n.receipts ? "받음 처리만 남음" : "짝지을 입금 없음"}
         badge={n.receipts ? <Badge tone="success">{n.receipts}건</Badge> : undefined}
       />

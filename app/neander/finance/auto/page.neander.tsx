@@ -336,7 +336,7 @@ export default function AutoPage() {
       toast.success(
         res.covered.length > 0
           ? `${m.targets.map((o) => `${o.projectName} ${o.kind}`).join(" + ")} — 받음으로 표시했습니다.`
-          : "부분 입금으로 붙였습니다 — 남은 돈만 받을 돈으로 남습니다.",
+          : "부분 입금으로 붙였습니다 — 나머지만 미수금으로 남습니다.",
       );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "받음 처리를 하지 못했습니다.");
@@ -682,13 +682,13 @@ export default function AutoPage() {
       <Card id="receipts" padding="none" className="mb-4 scroll-mt-20 overflow-hidden">
         <div className="px-5 pt-5">
           <SectionHeader
-            title="장부에 들어온 받을 돈"
+            title="장부에 들어온 미수금 입금"
             hint={`받을 회차 ${openDue.length}건 · ${won(openDue.reduce((n, o) => n + o.remaining, 0))}원 남음 — 통장 입금을 회차에 짝짓습니다. 받을 날 · 월별 흐름은 런웨이에서`}
           />
         </div>
         {receipts.length === 0 ? (
           <p className="px-5 pb-5 text-nd-body text-nd-fg-3">
-            짝지을 입금이 없습니다 — 받을 돈과 같은 금액(부가세 포함 · 수수료 3천 원까지)의 입금이 아직 장부에 없습니다.
+            짝지을 입금이 없습니다 — 미수금과 같은 금액(부가세 포함 · 수수료 3천 원까지)의 입금이 아직 장부에 없습니다.
           </p>
         ) : (
           <ul className="divide-y divide-nd-line border-t border-nd-line">

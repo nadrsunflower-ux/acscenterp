@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calendarWeeks, ddayLabel, daysUntil, filterSchedule, mdLabel, peakUse, periodBounds, registeredGroups, shortagesAhead, upcomingGroups, weekBars, type BoardItem } from "./board";
+import { calendarWeeks, ddayLabel, daysUntil, filterSchedule, mdLabel, peakUse, periodBounds, barSegments, phasedLabel, registeredGroups, setupRange, teardownRange, withTeardown, shortagesAhead, upcomingGroups, weekBars, type BoardItem } from "./board";
 import { equipmentByDay } from "@/lib/neander/finance/equipment";
 
-const it = (id: string, patch: Partial<BoardItem>): BoardItem => ({ id, code: id, name: id, status: "planning", todosLeft: 0, ...patch });
+const it = (id: string, patch: Partial<BoardItem>): BoardItem => ({ id, code: id, name: id, status: "planning", ...patch });
 const TODAY = "2026-12-05"; // 토요일
 
 test("D-day 와 날짜 글자", () => {
@@ -71,6 +71,57 @@ test("달력 — 일요일 시작 주 · 막대는 주를 넘으면 잘리고 �
   assert.deepEqual(w4.bars.map((x) => [x.item.id, x.col, x.span, x.lane, x.toAfter]), [["one", 0, 1, 0, false], ["long", 1, 6, 0, true]]);
   const w5 = weekBars(weeks[4], items);
   assert.deepEqual(w5.bars.map((x) => [x.item.id, x.fromBefore, x.toAfter]), [["long", true, true]]);
+});
+
+test("세팅 날 — 납기가 진행 시작보다 이를 때만, 막대 앞쪽 칸", () => {
+  const jecheon = it("jecheon", { deliveryDate: "2026-12-22", startDate: "2026-12-23", endDate: "2027-01-30" });
+  assert.deepEqual(setupRange(jecheon), { from: "2026-12-22", to: "2026-12-22" });
+  assert.equal(phasedLabel(jecheon), "세팅 12/22(화) · 진행 12/23(수) ~ 1/30(토)");
+  // 같은 날 설치 · 시작일이 문의일(납기보다 이름) · 납기 없음 → 세팅 날 없음
+  assert.equal(setupRange(it("same", { deliveryDate: "2026-12-25", startDate: "2026-12-25", endDate: "2026-12-27" })), null);
+  assert.equal(setupRange(it("inquiry", { deliveryDate: "2026-12-01", startDate: "2026-11-09", endDate: "2026-12-02" })), null);
+  assert.equal(setupRange(it("nodeliv", { startDate: "2026-12-25", endDate: "2026-12-27" })), null);
+  assert.equal(phasedLabel(it("same", { deliveryDate: "2026-12-25", startDate: "2026-12-25", endDate: "2026-12-27" })), "12/25(금) ~ 12/27(일)");
+
+  const weeks = calendarWeeks("2026-12");
+  // 세팅 이틀이 주를 넘는 건 — 토요일 세팅 · 일요일 세팅 · 월요일 시작
+  const two = it("two", { deliveryDate: "2026-12-19", startDate: "2026-12-21", endDate: "2026-12-22" });
+  const w3 = weekBars(weeks[2], [jecheon, two]); // 12/13 ~ 12/19
+  assert.deepEqual(w3.bars.map((x) => [x.item.id, x.span, x.setup]), [["two", 1, 1]]);
+  const w4 = weekBars(weeks[3], [jecheon, two]); // 12/20 ~ 12/26
+  assert.deepEqual(w4.bars.map((x) => [x.item.id, x.span, x.setup]), [["two", 3, 1], ["jecheon", 5, 1]]);
+  const w5 = weekBars(weeks[4], [jecheon]);
+  assert.equal(w5.bars[0].setup, 0);
+});
+
+test("철수 날 — 팀 일정의 「철수」가 진행 종료일 뒤일 때만, 막대 뒤쪽 칸", () => {
+  const base = it("jecheon", { deliveryDate: "2026-12-22", startDate: "2026-12-23", endDate: "2027-01-30" });
+  const sch = [
+    { projectId: "jecheon", date: "2027-01-31", title: "[PJ-2612-16 제천] 철수" },
+    { projectId: "jecheon", date: "2027-01-30", title: "행사 마지막 날" },
+    { projectId: "same", date: "2026-12-27", title: "운영 끝나고 철수" }, // 종료일 당일 철수 → 따로 없음
+    { projectId: "far", date: "2027-03-01", title: "철수" }, // 너무 멂 → 무시
+  ];
+  const [jecheon, same, far] = withTeardown(
+    [base, it("same", { deliveryDate: "2026-12-25", startDate: "2026-12-25", endDate: "2026-12-27" }), it("far", { startDate: "2027-01-10", endDate: "2027-01-10" })],
+    sch,
+  );
+  assert.equal(jecheon.teardownDate, "2027-01-31");
+  assert.equal(same.teardownDate, undefined);
+  assert.equal(far.teardownDate, undefined);
+  assert.deepEqual(teardownRange(jecheon), { from: "2027-01-31", to: "2027-01-31" });
+  assert.equal(phasedLabel(jecheon), "세팅 12/22(화) · 진행 12/23(수) ~ 1/30(토) · 철수 1/31(일)");
+
+  const jan = calendarWeeks("2027-01");
+  const last = weekBars(jan.at(-1)!, [jecheon]); // 1/31(일) ~ 2/6
+  assert.deepEqual(last.bars.map((x) => [x.span, x.setup, x.teardown, x.fromBefore]), [[1, 0, 1, true]]);
+  assert.deepEqual(barSegments(last.bars[0]).map((x) => x.kind), ["teardown"]);
+  const prev = weekBars(jan.at(-2)!, [jecheon]); // 1/24 ~ 1/30 — 진행만, 다음 주로 이어짐
+  assert.deepEqual(prev.bars.map((x) => [x.span, x.teardown, x.toAfter]), [[7, 0, true]]);
+  // 한 주에 세팅 · 진행 · 철수가 다 들어가는 짧은 행사
+  const short = withTeardown([it("s", { deliveryDate: "2026-12-14", startDate: "2026-12-15", endDate: "2026-12-16" })], [{ projectId: "s", date: "2026-12-17", title: "철수 · 용달" }])[0];
+  const w = weekBars(calendarWeeks("2026-12")[2], [short]).bars[0];
+  assert.deepEqual(barSegments(w), [{ kind: "setup", span: 1 }, { kind: "run", span: 2 }, { kind: "teardown", span: 1 }]);
 });
 
 test("일정 걸러내기 — 기간은 겹치면 넣고 · 날짜 없는 건은 남기고 · 돈 · 장비", () => {

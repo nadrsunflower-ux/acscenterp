@@ -121,7 +121,7 @@ export function exportProjectXlsx(p: FinProjectDoc, transactions: FinTransaction
           | number
         )[],
     ),
-    ["받은 돈", s.received],
+    ["입금 완료", s.received],
     ...(s.deductionCount > 0 ? [["돌려준 돈", s.returned] as (string | number)[]] : []),
     ...(s.deductionPending > 0 ? [["돌려줄 돈", s.deductionPending] as (string | number)[]] : []),
     ["미수금", s.unpaid],

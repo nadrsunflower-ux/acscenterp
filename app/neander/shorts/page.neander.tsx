@@ -213,7 +213,7 @@ export default function ShortsDashboard() {
       for (const o of g.overdue) {
         items.push({
           key: `due-${o.key}`,
-          label: "받을 돈 연체",
+          label: "미수금 연체",
           tone: "danger",
           icon: Banknote,
           title: `${g.name} · ${o.kind || "회차"}`,
@@ -700,7 +700,7 @@ function AgencyGroupCard({ g, month, financeAccess, stats, current, onOpen }: { 
           <>
             <div className="min-w-0">
               <Label>누적 입금 / 계약</Label>
-              <div className="mt-1 text-[20px] font-bold">{g.fin.received === null ? <Unknown title="회차가 없어 받은 돈을 셀 수 없습니다" /> : <Won value={g.fin.received} flow="income" />}</div>
+              <div className="mt-1 text-[20px] font-bold">{g.fin.received === null ? <Unknown title="회차가 없어 입금 완료 금액을 셀 수 없습니다" /> : <Won value={g.fin.received} flow="income" />}</div>
               <p className="mt-1.5 text-[13px] text-nd-fg-3">
                 / {wonText(g.fin.contract)} 계약 · {vatText(g.fin.vat)}
               </p>

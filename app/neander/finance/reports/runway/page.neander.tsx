@@ -393,8 +393,8 @@ export default function RunwayReport() {
             )}
             {undated.length > 0 && (
               <InlineNotice tone="warning" icon={TriangleAlert}>
-                받을 날이 없는 B2B 받을 돈 {undated.length}건 · {shortWon(undated.reduce((s, f) => s + f.amount, 0))}원은 넣지 못했습니다. 아래
-                「받을 돈」 에서 「12월 말」 처럼 대략으로 적으면 들어갑니다.
+                받을 날이 없는 B2B 미수금 {undated.length}건 · {shortWon(undated.reduce((s, f) => s + f.amount, 0))}원은 넣지 못했습니다. 아래
+                「미수금」 에서 「12월 말」 처럼 대략으로 적으면 들어갑니다.
               </InlineNotice>
             )}
           </div>
@@ -642,7 +642,7 @@ export default function RunwayReport() {
 
         {/* ---- 받을 돈 ---- */}
         <Disclosure
-          title="받을 돈 (B2B 프로젝트)"
+          title="미수금 (B2B 프로젝트)"
           description="받을 날은 프로젝트의 입금 회차에 저장됩니다 · 「10월 말」 처럼 대략도 됩니다"
           meta={
             <span className="text-nd-table text-nd-fg-3">
@@ -651,7 +651,7 @@ export default function RunwayReport() {
           }
         >
           {r.inflows.length === 0 ? (
-            <p className="text-nd-body text-nd-fg-3">아직 받을 돈이 남은 프로젝트가 없습니다.</p>
+            <p className="text-nd-body text-nd-fg-3">미수금이 있는 프로젝트가 없습니다.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-nd-line">
               {r.inflows.map((f) => (
@@ -776,7 +776,7 @@ export default function RunwayReport() {
               ["시작 잔액", "통장마다 장부가 언제까지 맞는지(그 달 파일을 올린 날, 그 달 말일까지) 또는 직접 적은 잔액의 날을 보고, 모든 통장을 아는 가장 늦은 날에서 출발합니다. 그날이 달 중간이면 그 달은 남은 날만 셉니다. 카드와 대출 계좌는 넣지 않습니다."],
               ["반복 수입·지출", `${baseLabel} 실적의 월평균입니다(발생주의 — 카드는 쓴 날). 개인사용은 빼고 환급은 차감합니다. 기타수입(지원금·환불수입 등)은 매달 반복되지 않아 뺍니다. 자금거래(계좌 간 이동·가수금·보증금)와 카드대금은 세지 않습니다.`],
               ["달 안의 날짜", "줄마다 최근 실적에서 월초(1~5일)에 나간 몫을 재서 1일에 놓고, 나머지는 그 달에 고르게 펼칩니다 — 급여·월세가 1일에 한꺼번에 나가는 것을 반영합니다. 「더한 돈」 은 적은 날에, 날을 안 적으면 나가는 돈은 1일 · 들어오는 돈은 말일에 둡니다."],
-              ["B2B 받을 돈", "평균을 내지 않습니다. 프로젝트 입금 회차 중 아직 안 받은 것을 받을 날에 넣습니다(부가세 포함 청구액). 날짜가 지났으면 첫날에 넣고 「연체」 로 표시합니다."],
+              ["B2B 미수금", "평균을 내지 않습니다. 프로젝트 입금 회차 중 아직 안 받은 것을 받을 날에 넣습니다(부가세 포함 청구액). 날짜가 지났으면 첫날에 넣고 「연체」 로 표시합니다."],
               ["평소만큼 새 일을 따면", `B2B 입금이 최근 평균(월 ${shortWon(r.b2bAvg)})보다 적은 달은 평균만큼 들어온다고 봅니다. 아직 따내지 않은 일까지 넣은 낙관선입니다.`],
             ].map(([k, v]) => (
               <div key={k} className="grid gap-1 sm:grid-cols-[9rem_1fr]">

@@ -111,10 +111,10 @@ eq(saved.ok && [saved.value.labor?.length, saved.value.todos?.map((t) => t.text)
 
 const withLabor = { ...base, labor, todos: [{ id: "t1", text: "잔금 청구" }, { id: "t2", text: "장비 반납", done: true }] } as unknown as FinProjectDoc;
 const sl = projectSummary(withLabor, []);
-const vl = verdictLine(sl, "interim", checkItems(withLabor, sl, costSplit(withLabor.lines), "interim", today), { labor: 900_000, openTodos: 1 });
+const vl = verdictLine(sl, "interim", checkItems(withLabor, sl, costSplit(withLabor.lines), "interim", today), { labor: 900_000 });
 // 수입 10,000,000 − 원가 2,520,000 − 인력 900,000 = 6,580,000 → 66%
 eq(vl.includes("인력 반영 66%"), true, "판정 — 인력 반영 이익률");
-eq(vl.includes("남은 일 1건"), true, "판정 — 끝나지 않은 남은 일 수");
+eq(vl.includes("남은 일"), false, "판정 — 남은 일은 세지 않는다 (2026-12-23 화면에서 뺌)");
 eq(checks.find((c) => c.text.includes("사내 인력을 안 적었습니다"))?.tone, "info", "중간 보고 — 사내 인력 빈칸은 참고");
 eq(finals.find((c) => c.text.includes("사내 인력을 안 적었습니다"))?.tone, "warning", "결산 — 사내 인력 빈칸은 경고");
 eq(has(checkItems(withLabor, sl, costSplit(withLabor.lines), "final", today), "사내 인력을 안 적었습니다"), false, "사내 인력을 적으면 경고가 없다");

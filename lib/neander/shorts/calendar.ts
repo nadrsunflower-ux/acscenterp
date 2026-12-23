@@ -75,9 +75,9 @@ export const CAL_SOURCE_LABEL: Record<CalSource, string> = {
   approved: "고객 승인",
   revision: "수정 요청",
   contract: "업체 계약",
-  "finance-due": "받을 돈",
-  "finance-overdue": "받을 돈 (연체)",
-  "finance-paid": "받은 돈",
+  "finance-due": "입금 예정",
+  "finance-overdue": "미수금 (연체)",
+  "finance-paid": "입금 완료",
   "finance-contract": "계약서 체결",
   team: "팀 일정",
 };

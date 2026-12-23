@@ -101,7 +101,6 @@ import {
   useConfirm,
   useToast,
 } from "@/components/neander/ui";
-import { TodoText } from "@/components/neander/projects/TodoText";
 import { AutoCodeBox } from "@/components/neander/finance/AutoCode";
 import { ChecklistSheet } from "@/components/neander/finance/ChecklistSheet";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
@@ -172,11 +171,9 @@ import {
   newRevenue,
   newDeduction,
   newLabor,
-  newTodo,
   laborCost,
   laborTotal,
   type FinProjectLabor,
-  type FinProjectTodo,
   DEDUCTION_TAX_MODES,
   DEDUCTION_TAX_LABEL,
   DEDUCTION_TAX_HINT,
@@ -623,7 +620,7 @@ export function ProjectDetailEditor({
   const setField = <K extends keyof FinProjectInput>(k: K, v: FinProjectInput[K]) =>
     edit((f) => ({ ...f, [k]: v }));
 
-  // ---- 사내 인력 · 남은 일 ----
+  // ---- 사내 인력 ----
   const updateLabor = (lid: string, patch: Partial<FinProjectLabor>) =>
     edit((f) => ({ ...f, labor: (f.labor ?? []).map((l) => (l.id === lid ? { ...l, ...patch } : l)) }));
   /** 이름이 원장 급여 거래처와 같고 단가가 비어 있으면 추천 단가를 채운다 */
@@ -632,9 +629,6 @@ export function ProjectDetailEditor({
     updateLabor(l.id, { name, ...(hint && !l.dayRate ? { dayRate: hint.dayRate } : {}) });
   };
   const removeLabor = (lid: string) => edit((f) => ({ ...f, labor: (f.labor ?? []).filter((l) => l.id !== lid) }));
-  const updateTodo = (tid: string, patch: Partial<FinProjectTodo>) =>
-    edit((f) => ({ ...f, todos: (f.todos ?? []).map((t) => (t.id === tid ? { ...t, ...patch } : t)) }));
-  const removeTodo = (tid: string) => edit((f) => ({ ...f, todos: (f.todos ?? []).filter((t) => t.id !== tid) }));
 
   /**
    * 시트는 줄 배열을 통째로 돌려준다 (행 추가·삭제·붙여넣기가 모두 여기로
@@ -1133,12 +1127,8 @@ export function ProjectDetailEditor({
           equipment={form.equipment}
           range={equipRange}
           conflicts={equipConflicts}
-          todos={form.todos ?? []}
           docs={docs.filter((d) => d.projectId === id)}
           onEquipment={(equipment) => edit((f) => ({ ...f, equipment }))}
-          onTodo={updateTodo}
-          onTodoRemove={removeTodo}
-          onTodoAdd={(text) => edit((f) => ({ ...f, todos: [...(f.todos ?? []), newTodo(text)] }))}
           goTab={goTab}
           memo={memoEditor(true)}
         />
@@ -1194,7 +1184,7 @@ export function ProjectDetailEditor({
                         ? `돌려줄 돈 ${won(summary.deductionPending)}원 남음`
                         : summary.unpaid === 0
                           ? "다 받았습니다"
-                          : `받은 돈 ${won(summary.received)}원`,
+                          : `입금 완료 ${won(summary.received)}원`,
                   onClick: () => goTab("revenue"),
                 },
               ]}
@@ -1244,7 +1234,7 @@ export function ProjectDetailEditor({
                     ? `돌려줄 돈 ${summary.deductionPending.toLocaleString("ko-KR")}원 남음`
                     : summary.unpaid === 0
                       ? "다 받았습니다"
-                      : `받은 돈 ${summary.received.toLocaleString("ko-KR")}원`
+                      : `입금 완료 ${summary.received.toLocaleString("ko-KR")}원`
               }
             />
           </KpiStrip>
@@ -1356,7 +1346,7 @@ export function ProjectDetailEditor({
           </Card>
           )}
 
-          {/* ---- 남은 일 · 다음엔 — 워크스페이스는 남은 일이 「한눈에」에 있어 다음엔만 ---- */}
+          {/* ---- 다음엔 — 「남은 일」은 2026-12-23 사용자 「확인도 체크도 안 한다」로 뺐다 (적힌 기록은 DB 에 그대로) ---- */}
           {glance ? (
             <Panel title="다음엔" hint="이 건에서 배운 것 · 다음 견적에 넣을 것 — 결산 보고서 첫 장에 나옵니다" className="mb-5" aria-label="다음엔">
               <Textarea
@@ -1369,38 +1359,14 @@ export function ProjectDetailEditor({
             </Panel>
           ) : (
           <Card padding="sm" className="mb-5">
-            <SectionHeader title="남은 일 · 다음엔" hint="보고서 첫 장에 나옵니다 — 중간 보고는 남은 일이, 결산은 다음엔이 앞에" />
-            <div className="grid gap-5 lg:grid-cols-2">
-              <div>
-                <h3 className="mb-1.5 text-nd-caption font-medium text-nd-fg-2">남은 일</h3>
-                <ul className="mb-2 flex flex-col gap-1.5">
-                  {(form.todos ?? []).map((t) => (
-                    <li key={t.id} className="flex items-start gap-2 [&>button]:mt-0.5 [&>input]:mt-1.5">
-                      <Checkbox checked={!!t.done} onChange={(e) => updateTodo(t.id, { done: e.target.checked || undefined })} aria-label={`${t.text} 끝냄`} />
-                      <TodoText
-                        size="sm"
-                        value={t.text}
-                        onChange={(text) => updateTodo(t.id, { text })}
-                        className={cn("!py-1.5", t.done && "text-nd-fg-3 line-through")}
-                        aria-label="남은 일"
-                      />
-                      <IconButton icon={X} label="지우기" size="sm" onClick={() => removeTodo(t.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
-                    </li>
-                  ))}
-                </ul>
-                <TodoAdder onAdd={(text) => edit((f) => ({ ...f, todos: [...(f.todos ?? []), newTodo(text)] }))} />
-              </div>
-              <div>
-                <h3 className="mb-1.5 text-nd-caption font-medium text-nd-fg-2">다음엔</h3>
-                <Textarea
-                  size="sm"
-                  rows={4}
-                  value={form.lessons ?? ""}
-                  onChange={(e) => setField("lessons", e.target.value || undefined)}
-                  placeholder="견적에서 빠뜨린 것 · 다음 견적에 넣을 것 · 발주처와 미리 맞출 것 …"
-                />
-              </div>
-            </div>
+            <SectionHeader title="다음엔" hint="이 건에서 배운 것 · 다음 견적에 넣을 것 — 결산 보고서 첫 장에 나옵니다" />
+            <Textarea
+              size="sm"
+              rows={4}
+              value={form.lessons ?? ""}
+              onChange={(e) => setField("lessons", e.target.value || undefined)}
+              placeholder="견적에서 빠뜨린 것 · 다음 견적에 넣을 것 · 발주처와 미리 맞출 것 …"
+            />
           </Card>
           )}
 
@@ -2476,31 +2442,6 @@ function Sec({
       <SectionHeader title={title} hint={hint} action={action} />
       {children}
     </Card>
-  );
-}
-
-/** 남은 일 한 줄 더하기 — 입력 중인 글자는 초안이 아니라 여기 따로 쥔다 (엔터로 추가) */
-function TodoAdder({ onAdd }: { onAdd: (text: string) => void }) {
-  const [text, setText] = useState("");
-  const add = () => {
-    const t = text.trim();
-    if (!t) return;
-    onAdd(t);
-    setText("");
-  };
-  return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        add();
-      }}
-    >
-      <Input size="sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 잔금 세금계산서 발행 · 장비 반납" aria-label="남은 일 더하기" />
-      <Button type="submit" variant="secondary" size="sm" icon={Plus} disabled={!text.trim()}>
-        추가
-      </Button>
-    </form>
   );
 }
 

@@ -94,6 +94,7 @@ import {
   PROJECT_STATUSES,
   PIPELINE_TAB_LABEL,
   inStatusTab,
+  type ProjectStatusFilter,
   type ProjectStatusTab,
   PROJECT_STATUS_LABEL,
   isDimmedProjectStatus,
@@ -179,14 +180,14 @@ export function FinanceProjectsList({
    * 프로젝트 워크스페이스 「표」 보기 안에 들어갈 때 — 상태 탭 · 검색은 바깥 것을 쓰고,
    * 머리글 · 탭 · 검색칸 · 달력 · 「새 프로젝트」 는 그리지 않는다(바깥에 있다).
    */
-  embedded?: { status: ProjectStatusTab; q: string };
+  embedded?: { status: ProjectStatusFilter; q: string };
 }) {
   const { projects, transactions, docs, loading, refresh } = useFinance();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [ownStatus, setStatusFilter] = useStickyState<ProjectStatusTab>("finance.projects.status", "all");
   const [ownQ, setQ] = useStickyState("finance.projects.q", "");
-  const statusFilter = embedded?.status ?? ownStatus;
+  const statusFilter: ProjectStatusFilter = embedded?.status ?? ownStatus;
   const q = embedded?.q ?? ownQ;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useStickyState("finance.projects.pageSize", 50);
@@ -408,7 +409,7 @@ export function FinanceProjectsList({
           {!embedded && <Tabs
             className="mb-3"
             ariaLabel="프로젝트 상태"
-            value={statusFilter}
+            value={ownStatus}
             onChange={(k) => {
               setStatusFilter(k as ProjectStatusTab);
               resetPage();
@@ -673,7 +674,7 @@ function ProjectCard({ row: { p, s }, view, href }: { row: ProjectListRow; view:
       ]
     : [
         { k: "청구 · 부가세 포함", v: <Money value={s.revenueTotal} unit={false} className="font-semibold" /> },
-        { k: "받은 돈", v: <Money value={s.received} unit={false} flow="income" /> },
+        { k: "입금 완료", v: <Money value={s.received} unit={false} flow="income" /> },
         { k: s.overdue > 0 ? "미수 · 연체 있음" : "미수", v: <Money value={s.unpaid} unit={false} className={cn("font-semibold", s.overdue > 0 && "text-nd-danger-text")} /> },
       ];
   return (
@@ -726,9 +727,9 @@ function EntityCell({ entities: e }: { entities: ReturnType<typeof projectEntiti
 function contractHint(amount: number, mode: VatMode): string {
   if (!amount) return VAT_HINT[mode];
   const s = splitVat(amount, mode);
-  if (mode === "exempt") return `면세 — 받을 돈 ${won(s.total)}`;
-  if (mode === "included") return `받을 돈 ${won(s.total)} = 공급가액 ${won(s.supply)} + 부가세 ${won(s.vat)}`;
-  return `공급가액 ${won(s.supply)} + 부가세 ${won(s.vat)} = 받을 돈 ${won(s.total)}`;
+  if (mode === "exempt") return `면세 — 합계 ${won(s.total)}`;
+  if (mode === "included") return `합계 ${won(s.total)} = 공급가액 ${won(s.supply)} + 부가세 ${won(s.vat)}`;
+  return `공급가액 ${won(s.supply)} + 부가세 ${won(s.vat)} = 합계 ${won(s.total)}`;
 }
 
 /** 새 프로젝트 — 이름·코드·계약금액만 받고 나머지는 상세에서 채운다 */

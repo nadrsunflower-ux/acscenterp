@@ -5,7 +5,7 @@
 // ------------------------------------------------------------
 //  행사 · 납품 건을 한곳에서 본다 — 상태 탭 · 검색 · 보기(일정 · 보드 · 달력 · 표), 큰 글씨 (2026-12-05 개편).
 //  화면은 components/neander/projects/ProjectBoard.tsx.
-//  재무 권한이 없으면 금액 · 손익 · 수금은 싣지 않는다 — 「표」 는 운영 표(일정 · 장비 · 남은 일).
+//  재무 권한이 없으면 금액 · 손익 · 수금은 싣지 않는다 — 「표」 는 운영 표(일정 · 장비).
 //  재무 권한이 있으면 금액 칸을 채우고, 「표」 는 재무 › 프로젝트 손익과 같은 표, 보드에서 끌어 상태를 바꾼다.
 //  데이터와 권한은 lib/neander/projects/view.ts 머리말.
 // ============================================================
@@ -16,7 +16,7 @@ import { ChevronRight, Plus, SearchX } from "lucide-react";
 import { Badge, Button, Card, EmptyState, ErrorState, Icon, LoadingState, Table, TableScroll, Td, Th, type Tone, Tr, cn } from "@/components/neander/ui";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
 import { mdRange } from "@/components/neander/finance/EquipmentFields";
-import { PROJECT_STATUS_LABEL, inStatusTab, isDimmedProjectStatus, projectSummary, sortProjects, type ProjectStatus, type ProjectStatusTab } from "@/lib/neander/finance/project";
+import { PROJECT_STATUS_LABEL, inStatusTab, isDimmedProjectStatus, projectSummary, sortProjects, type ProjectStatus, type ProjectStatusFilter } from "@/lib/neander/finance/project";
 import { equipmentText, hasEquipment } from "@/lib/neander/finance/equipment";
 import { setFinProjectStatus } from "@/lib/neander/finance/client";
 import { useProjects } from "@/lib/neander/projects/useProjects";
@@ -51,7 +51,6 @@ export default function ProjectsPage() {
 }
 
 const detailHref = (id: string) => `${PROJECTS_BASE}/${id}`;
-const todosLeft = (p: { todos?: { done?: boolean }[] }) => (p.todos ?? []).filter((t) => !t.done).length;
 
 /** 재무 권한자 — 금액 칸 · 보드 끌어 놓기 · 새 프로젝트 · 재무와 같은 표 */
 function ProjectsFinance() {
@@ -73,7 +72,6 @@ function ProjectsFinance() {
           endDate: p.endDate,
           deliveryDate: p.deliveryDate,
           equipment: p.equipment,
-          todosLeft: todosLeft(p),
           createdAt: p.createdAt,
           money: { revenue: s.revenue, received: s.received, unpaid: s.unpaid, profit: s.profitActual, margin: s.marginActual },
         };
@@ -113,7 +111,7 @@ function ProjectsFinance() {
   );
 }
 
-/** 재무 권한이 없는 팀원의 목록 — 일정 · 장비 · 남은 일만 */
+/** 재무 권한이 없는 팀원의 목록 — 일정 · 장비만 */
 function ProjectsOps() {
   const { projects, loading, error } = useProjects();
   const items = useMemo<BoardItem[]>(
@@ -129,7 +127,6 @@ function ProjectsOps() {
         endDate: p.endDate,
         deliveryDate: p.deliveryDate,
         equipment: p.equipment,
-        todosLeft: todosLeft(p),
         createdAt: p.createdAt,
       })),
     [projects],
@@ -141,14 +138,14 @@ function ProjectsOps() {
       items={items}
       money={false}
       detailHref={detailHref}
-      description="행사 · 납품 건의 일정 · 장비 · 남은 일을 팀이 함께 봅니다. 금액 · 손익은 재무 권한이 있는 사람에게만 보입니다."
+      description="행사 · 납품 건의 일정 · 장비를 팀이 함께 봅니다. 금액 · 손익은 재무 권한이 있는 사람에게만 보입니다."
       renderTable={(status, q) => <OpsTable projects={projects} status={status} q={q} />}
     />
   );
 }
 
 /** 팀원 「표」 보기 — 예전 목록 표 그대로 */
-function OpsTable({ projects, status, q }: { projects: ProjectView[]; status: ProjectStatusTab; q: string }) {
+function OpsTable({ projects, status, q }: { projects: ProjectView[]; status: ProjectStatusFilter; q: string }) {
   const router = useRouter();
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -173,13 +170,11 @@ function OpsTable({ projects, status, q }: { projects: ProjectView[]; status: Pr
                       <Th>진행 기간</Th>
                       <Th>납기</Th>
                       <Th>장비</Th>
-                      <Th align="right">남은 일</Th>
                       <Th className="pr-5"><span className="sr-only">상세</span></Th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((p) => {
-                      const left = (p.todos ?? []).filter((t) => !t.done).length;
                       return (
                         <Tr
                           key={p.id}
@@ -222,7 +217,6 @@ function OpsTable({ projects, status, q }: { projects: ProjectView[]; status: Pr
                           <Td className={cn("whitespace-nowrap py-3", hasEquipment(p.equipment) ? "text-nd-fg-2" : "text-nd-fg-4")}>
                             {hasEquipment(p.equipment) ? equipmentText(p.equipment) : "—"}
                           </Td>
-                          <Td num className="py-3">{left > 0 ? `${left}건` : <span className="text-nd-fg-4">—</span>}</Td>
                           <Td className="pr-5"><Icon icon={ChevronRight} size={16} className="text-nd-fg-3" /></Td>
                         </Tr>
                       );

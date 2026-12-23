@@ -183,14 +183,12 @@ export default function ProjectReportPage() {
     const cost = costSplit(p.lines ?? []);
     const checks = checkItems(p, view.s, cost, phase, today);
     const labor = laborTotal(p.labor);
-    const openTodos = (p.todos ?? []).filter((t) => !t.done);
     return {
       phase,
       cost,
       checks,
       labor,
-      openTodos,
-      verdict: verdictLine(view.s, phase, checks, { labor, openTodos: openTodos.length }),
+      verdict: verdictLine(view.s, phase, checks, { labor }),
       variances: bigVariances(p.lines ?? []),
       next: nextPayment(p, today),
       schedule: scheduleText(p.startDate, p.endDate, today),
@@ -216,10 +214,9 @@ export default function ProjectReportPage() {
   }
 
   const { s, ent, groups, ledger, pdocs, contract } = view;
-  const { phase, cost, checks, labor, openTodos, verdict, variances, next, schedule } = head;
+  const { phase, cost, checks, labor, verdict, variances, next, schedule } = head;
   const gm2 = s.profitActual - labor;
   const gm2Margin = s.revenue > 0 ? gm2 / s.revenue : null;
-  const doneTodos = (p.todos ?? []).filter((t) => t.done);
   const base = p.vatMode ?? "excluded";
   const period = p.startDate ? (p.endDate && p.endDate !== p.startDate ? `${p.startDate} ~ ${p.endDate}` : p.startDate) : null;
   const finalLabel = phase === "final" ? "최종" : "예상 최종";
@@ -378,7 +375,7 @@ export default function ProjectReportPage() {
             ) : s.unpaid > 0 ? (
               <>남은 {won(s.unpaid)}원의 입금 회차가 없습니다.</>
             ) : (
-              <>받을 돈을 다 받았습니다.</>
+              <>미수금 없이 다 입금됐습니다.</>
             )}
           </p>
         </section>
@@ -416,40 +413,12 @@ export default function ProjectReportPage() {
       key: "todos",
       column: 1,
       node: (() => {
-        const todosEl =
-          openTodos.length + doneTodos.length > 0 ? (
-            <div key="todo" className="min-w-0">
-              <h3 className="mb-1 text-nd-caption font-semibold text-nd-fg-2">남은 일 {openTodos.length > 0 && `${openTodos.length}건`}</h3>
-              <ul className="flex flex-col gap-0.5 text-nd-table text-nd-fg-2">
-                {openTodos.map((t) => (
-                  <li key={t.id} className="break-keep">
-                    ☐ {t.text}
-                  </li>
-                ))}
-                {doneTodos.map((t) => (
-                  <li key={t.id} className="break-keep text-nd-fg-4 line-through">
-                    ☑ {t.text}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null;
-        const lessonsEl = p.lessons ? (
-          <div key="lessons" className="min-w-0">
-            <h3 className="mb-1 text-nd-caption font-semibold text-nd-fg-2">다음엔</h3>
-            <p className="whitespace-pre-wrap break-keep text-nd-table leading-relaxed text-nd-fg-2">{p.lessons}</p>
-          </div>
-        ) : null;
-        // 중간 보고는 남은 일이, 결산은 다음엔이 앞에
-        const blocks = (phase === "final" ? [lessonsEl, todosEl] : [todosEl, lessonsEl]).filter(Boolean);
+        const lessonsEl = p.lessons ? <p className="whitespace-pre-wrap break-keep text-nd-table leading-relaxed text-nd-fg-2">{p.lessons}</p> : null;
+        // 「남은 일」은 2026-12-23 사용자 「확인도 체크도 안 한다」로 뺐다 — 다음엔만
         return (
           <section>
-            <SubHead title={phase === "final" ? "다음엔 · 남은 일" : "남은 일 · 다음엔"} />
-            {blocks.length === 0 ? (
-              <Empty>{phase === "final" ? "다음엔 · 남은 일을" : "남은 일을"} 안 적었습니다 — 프로젝트 개요에서 적습니다.</Empty>
-            ) : (
-              <div className={cn("grid gap-x-6 gap-y-3", blocks.length > 1 && !wide && "grid-cols-2")}>{blocks}</div>
-            )}
+            <SubHead title="다음엔" />
+            {lessonsEl ?? <Empty>다음엔을 안 적었습니다 — 프로젝트 개요에서 적습니다.</Empty>}
           </section>
         );
       })(),
