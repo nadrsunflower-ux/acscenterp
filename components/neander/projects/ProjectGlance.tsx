@@ -14,6 +14,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Plus, X } from "lucide-react";
 import { Button, Card, Checkbox, IconButton, Input, cn } from "@/components/neander/ui";
+import { TodoText } from "@/components/neander/projects/TodoText";
 import { EquipmentConflictList, EquipmentStepper } from "@/components/neander/finance/EquipmentFields";
 import { calName } from "@/lib/neander/finance/project-calendar";
 import { equipmentRange, hasEquipment, type EquipmentConflict, type ProjectEquipment } from "@/lib/neander/finance/equipment";
@@ -61,16 +62,17 @@ export function ProjectFacts({ project, className }: { project: FactsProject; cl
     },
   ];
   return (
-    <Card padding="none" className={cn("flex flex-wrap py-5", className)}>
-      <div className="px-7 py-1">
-        <div className="text-[16px] font-bold text-nd-fg-3">남은 날</div>
-        <div className={cn("nd-num text-[42px] font-black leading-tight", running ? "text-nd-accent-strong" : ddColor)}>{running ? "진행 중" : n === null ? "미정" : ddayLabel(n)}</div>
+    // 휴대폰은 두 칸 격자 — 한 줄에 하나씩이면 네 칸이 첫 화면 절반을 차지했다
+    <Card padding="none" className={cn("grid grid-cols-2 gap-y-4 py-4 sm:flex sm:flex-wrap sm:gap-y-0 sm:py-5", className)}>
+      <div className="min-w-0 px-4 py-1 sm:px-7">
+        <div className="text-[15px] font-bold text-nd-fg-3 sm:text-[16px]">남은 날</div>
+        <div className={cn("nd-num text-[30px] font-black leading-tight sm:text-[42px]", running ? "text-nd-accent-strong" : ddColor)}>{running ? "진행 중" : n === null ? "미정" : ddayLabel(n)}</div>
       </div>
       {facts.map((f) => (
-        <div key={f.k} className="min-w-[12rem] border-l border-nd-line px-7 py-1">
-          <div className="text-[16px] font-bold text-nd-fg-3">{f.k}</div>
-          <div className="mt-1 text-[21px] font-extrabold">{f.v}</div>
-          {f.s && <div className="mt-0.5 text-[15px] text-nd-fg-2">{f.s}</div>}
+        <div key={f.k} className="min-w-0 border-l border-nd-line px-4 py-1 [overflow-wrap:anywhere] odd:max-sm:border-l-0 sm:min-w-[12rem] sm:px-7">
+          <div className="text-[15px] font-bold text-nd-fg-3 sm:text-[16px]">{f.k}</div>
+          <div className="mt-1 text-[17px] font-extrabold sm:text-[21px]">{f.v}</div>
+          {f.s && <div className="mt-0.5 text-[13px] text-nd-fg-2 sm:text-[15px]">{f.s}</div>}
         </div>
       ))}
     </Card>
@@ -92,22 +94,23 @@ export interface MoneyTileItem {
 export function MoneyTiles({ tiles, className }: { tiles: MoneyTileItem[]; className?: string }) {
   const cols = tiles.length >= 4 ? "xl:grid-cols-4" : tiles.length === 3 ? "xl:grid-cols-3" : "";
   return (
-    <div className={cn("grid gap-4 sm:grid-cols-2", cols, className)}>
+    // 휴대폰도 두 칸 — 한 칸씩 쌓으면 네 칸이 첫 화면을 다 차지했다. 글자만 한 단계 줄인다
+    <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-4", cols, className)}>
       {tiles.map((t) => {
         const body = (
           <>
-            <div className="flex items-center gap-2 text-[17px] font-bold text-nd-fg-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-bold text-nd-fg-2 sm:text-[17px]">
               {t.k}
               {t.tag}
             </div>
-            <div className={cn("nd-num mt-1 text-[32px] font-extrabold leading-tight", t.tone ?? "text-nd-fg")}>
+            <div className={cn("nd-num mt-1 whitespace-nowrap text-[21px] font-extrabold leading-tight sm:text-[32px]", t.tone ?? "text-nd-fg")}>
               {won(t.v)}
-              <span className="text-[19px]">원</span>
+              <span className="text-[15px] sm:text-[19px]">원</span>
             </div>
-            {t.s && <div className="mt-1 text-[15px] text-nd-fg-3">{t.s}</div>}
+            {t.s && <div className="mt-1 text-[13px] text-nd-fg-3 sm:text-[15px]">{t.s}</div>}
           </>
         );
-        const cls = "rounded-nd-lg bg-nd-content px-6 py-5 text-left shadow-nd-card";
+        const cls = "min-w-0 rounded-nd-lg bg-nd-content px-4 py-3.5 text-left shadow-nd-card sm:px-6 sm:py-5";
         return t.onClick ? (
           <button key={t.k} type="button" onClick={t.onClick} className={cn(cls, "hover:shadow-nd-glass")}>
             {body}
@@ -217,12 +220,12 @@ export function ProjectGlance({ id, summary, equipment, range, conflicts, todos,
             </h2>
             <ul className="mt-2">
               {shownTodos.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 border-t border-nd-line py-2.5 first:border-t-0">
+                <li key={t.id} className="flex items-start gap-3 border-t border-nd-line py-2.5 first:border-t-0 [&>input]:mt-2.5 [&>button]:mt-1.5">
                   <Checkbox checked={!!t.done} onChange={(e) => onTodo(t.id, { done: e.target.checked || undefined })} aria-label={`${t.text} 끝냄`} className="h-6 w-6" />
-                  <Input
+                  <TodoText
                     value={t.text}
-                    onChange={(e) => onTodo(t.id, { text: e.target.value })}
-                    className={cn("h-11 border-transparent bg-transparent !text-[18px] shadow-none hover:border-nd-border focus:border-nd-border", t.done && "text-nd-fg-3 line-through")}
+                    onChange={(text) => onTodo(t.id, { text })}
+                    className={cn("border-transparent bg-transparent !py-2 !text-[18px] shadow-none hover:border-nd-border focus:border-nd-border", t.done && "text-nd-fg-3 line-through")}
                     aria-label="남은 일"
                   />
                   <IconButton icon={X} label="지우기" size="sm" onClick={() => onTodoRemove(t.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
@@ -301,7 +304,7 @@ function TodoAdd({ onAdd }: { onAdd: (text: string) => void }) {
   const [text, setText] = useState("");
   return (
     <form
-      className="mt-3 flex items-center gap-2"
+      className="mt-3 flex flex-wrap items-center gap-2 sm:flex-nowrap"
       onSubmit={(e) => {
         e.preventDefault();
         const t = text.trim();
@@ -310,8 +313,8 @@ function TodoAdd({ onAdd }: { onAdd: (text: string) => void }) {
         setText("");
       }}
     >
-      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="할 일 더하기 — 예: 잔금 세금계산서 발행" aria-label="남은 일 더하기" size="lg" className="!text-[17px]" />
-      <Button type="submit" variant="secondary" size="lg" icon={Plus} disabled={!text.trim()}>
+      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="할 일 더하기 — 예: 잔금 세금계산서 발행" aria-label="남은 일 더하기" size="lg" className="min-w-0 flex-1 basis-[14rem] !text-[17px]" />
+      <Button type="submit" variant="secondary" size="lg" icon={Plus} disabled={!text.trim()} className="max-sm:w-full">
         더하기
       </Button>
     </form>

@@ -629,7 +629,7 @@ export default function SalesImportPage() {
             <EmptyState icon={FileSpreadsheet} title="아직 적재한 파일이 없습니다" className="border-0" />
           ) : (
             <TableScroll maxHeight="70vh">
-              <Table minWidth={900} dense>
+              <Table stack minWidth={900} dense>
                 <thead>
                   <tr>
                     <Th sticky="top" className="pl-5">파일</Th>

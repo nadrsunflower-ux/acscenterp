@@ -610,7 +610,7 @@ function LinesDialog({
         </p>
       ) : (
         <TableScroll className="rounded-nd-md border border-nd-line">
-          <Table minWidth={760} dense>
+          <Table stack minWidth={760} dense>
             <thead>
               <tr>
                 <Th>날짜</Th>

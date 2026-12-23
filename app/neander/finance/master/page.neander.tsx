@@ -535,7 +535,7 @@ export default function MasterPage() {
             </div>
           ) : (
             <TableScroll maxHeight="70vh">
-              <Table minWidth={900} dense>
+              <Table stack minWidth={900} dense>
                 <thead>
                   <tr>
                     <Th sticky="top" className="pl-5">뒷 4자리</Th>
@@ -647,7 +647,7 @@ export default function MasterPage() {
             </div>
           ) : (
             <TableScroll maxHeight="70vh">
-              <Table minWidth={820}>
+              <Table stack minWidth={820}>
                 <thead>
                   <tr>
                     <Th sticky="top" className="pl-5">서비스</Th>

@@ -216,7 +216,7 @@ export default function GrantsPage() {
               </div>
             ) : (
               <TableScroll>
-                <Table minWidth={1100}>
+                <Table stack minWidth={1100}>
                   <thead>
                     <tr>
                       <Th sticky="left" className="pl-5">지원사업</Th>

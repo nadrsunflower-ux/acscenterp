@@ -380,7 +380,7 @@ export default function PayrollPage() {
               <Tabs items={tabItems} value={tab} onChange={setTab} ariaLabel="보내는 회사" />
             </div>
             <TableScroll>
-              <Table minWidth={1380}>
+              <Table minWidth={1380} stack>
                 <thead>
                   <Tr hover={false}>
                     <Th className="w-[12rem] pl-4">보냄</Th>
@@ -607,7 +607,7 @@ function TaxCompare({ plan, today }: { plan: PayrollInput; today: string }) {
         {monthLabel(period)} 귀속{entity ? ` · ${entity}` : ""} 대장과 이 표의 {entity ?? ""} 줄을 이름으로 견줍니다.
       </p>
       <TableScroll>
-        <Table minWidth={560}>
+        <Table minWidth={560} stack>
           <thead>
             <Tr hover={false}>
               <Th>이름</Th>

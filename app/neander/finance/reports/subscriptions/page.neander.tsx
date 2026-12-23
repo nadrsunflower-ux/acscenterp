@@ -289,7 +289,7 @@ export default function SubscriptionReport() {
           />
         ) : (
           <TableScroll>
-            <Table minWidth={760}>
+            <Table stack minWidth={760}>
               <thead>
                 <tr>
                   <Th className="pl-5">서비스</Th>
@@ -419,7 +419,7 @@ export default function SubscriptionReport() {
             />
           </div>
           <TableScroll>
-            <Table minWidth={560}>
+            <Table stack minWidth={560}>
               <thead>
                 <tr>
                   <Th className="pl-5">거래일</Th>

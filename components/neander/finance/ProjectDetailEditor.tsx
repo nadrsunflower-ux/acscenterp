@@ -51,7 +51,9 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  List as ListIcon,
   RotateCw,
+  Sheet,
   SearchX,
   Trash2,
   Unlink,
@@ -99,6 +101,7 @@ import {
   useConfirm,
   useToast,
 } from "@/components/neander/ui";
+import { TodoText } from "@/components/neander/projects/TodoText";
 import { AutoCodeBox } from "@/components/neander/finance/AutoCode";
 import { ChecklistSheet } from "@/components/neander/finance/ChecklistSheet";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
@@ -537,6 +540,8 @@ export function ProjectDetailEditor({
   const groups = useMemo(() => (form ? groupLines(form.lines) : []), [form]);
   // 지출 시트에는 인건비 줄을 뺀 나머지만 — 인건비 줄은 아래 「인건비」 칸에서 고친다
   const sheetLines = useMemo(() => (form ? form.lines.filter((l) => !isLaborLine(l)) : []), [form]);
+  /** 휴대폰에서 지출 시트를 펼쳤는가 — 기본은 금액이 보이는 줄 목록 (시트는 세 칸만 보였다) */
+  const [sheetOnPhone, setSheetOnPhone] = useState(false);
   const laborLines = useMemo(() => (form ? form.lines.filter(isLaborLine) : []), [form]);
   const ledgerRows = useMemo(
     () => (form ? ledgerRowsOf(transactions, form.code) : []),
@@ -1370,13 +1375,13 @@ export function ProjectDetailEditor({
                 <h3 className="mb-1.5 text-nd-caption font-medium text-nd-fg-2">남은 일</h3>
                 <ul className="mb-2 flex flex-col gap-1.5">
                   {(form.todos ?? []).map((t) => (
-                    <li key={t.id} className="flex items-center gap-2">
+                    <li key={t.id} className="flex items-start gap-2 [&>button]:mt-0.5 [&>input]:mt-1.5">
                       <Checkbox checked={!!t.done} onChange={(e) => updateTodo(t.id, { done: e.target.checked || undefined })} aria-label={`${t.text} 끝냄`} />
-                      <Input
+                      <TodoText
                         size="sm"
                         value={t.text}
-                        onChange={(e) => updateTodo(t.id, { text: e.target.value })}
-                        className={cn(t.done && "text-nd-fg-3 line-through")}
+                        onChange={(text) => updateTodo(t.id, { text })}
+                        className={cn("!py-1.5", t.done && "text-nd-fg-3 line-through")}
                         aria-label="남은 일"
                       />
                       <IconButton icon={X} label="지우기" size="sm" onClick={() => removeTodo(t.id)} className="text-nd-fg-3 hover:text-nd-danger-text" />
@@ -1498,6 +1503,45 @@ export function ProjectDetailEditor({
               </div>
             </div>
 
+            {/* 휴대폰 — 엑셀식 시트는 분류 · 품목 두 칸만 보여 금액을 못 봤다. 줄마다 품목 · 금액 · 준비 체크를 보이고,
+                칸을 고칠 때만 「표로 고치기」 로 시트를 연다 */}
+            <div className="md:hidden">
+              {!sheetOnPhone && (
+                <ul className="divide-y divide-nd-line" aria-label="지출 줄">
+                  {sheetLines.filter((l) => l.item.trim() || l.category.trim() || lineActual(l) !== 0).map((l) => {
+                    const est = lineEstimate(l);
+                    return (
+                      <li key={l.id} className="flex items-start gap-3 px-4 py-3">
+                        <Checkbox
+                          checked={!!l.done}
+                          onChange={(e) => updateLine(l.id, { done: e.target.checked || undefined })}
+                          aria-label={`${l.item || "줄"} 준비 끝`}
+                          className="mt-0.5"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className={cn("text-nd-body text-nd-fg [overflow-wrap:anywhere]", l.done && "text-nd-fg-3")}>{l.item || "(품목 없음)"}</div>
+                          <div className="text-nd-caption text-nd-fg-3 [overflow-wrap:anywhere]">
+                            {[l.category, l.qty ? `${l.qty.toLocaleString("ko-KR")}${l.unit ?? "개"}${l.unitPrice ? ` × ${won(l.unitPrice)}` : ""}` : "", l.vendor].filter(Boolean).join(" · ")}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <Money value={lineActual(l)} unit={false} flow="expense" className="text-nd-body font-semibold" />
+                          <div className="text-nd-caption text-nd-fg-3">{hasActual(l) ? (est ? `견적 ${won(est)}` : "실제") : "견적"}</div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                  {sheetLines.length === 0 && <li className="px-4 py-6 text-center text-nd-body text-nd-fg-3">아직 지출 줄이 없습니다.</li>}
+                </ul>
+              )}
+              <div className="flex justify-end border-t border-nd-line px-4 py-2.5">
+                <Button variant="secondary" size="sm" icon={sheetOnPhone ? ListIcon : Sheet} onClick={() => setSheetOnPhone((v) => !v)}>
+                  {sheetOnPhone ? "목록으로 보기" : "표로 고치기 · 줄 더하기"}
+                </Button>
+              </div>
+            </div>
+
+            <div className={cn(!sheetOnPhone && "max-md:hidden")}>
             <ChecklistSheet
               lines={sheetLines}
               onChange={setLines}
@@ -1511,6 +1555,7 @@ export function ProjectDetailEditor({
               height={sheetHeight}
               sheet={sheetLayout}
             />
+            </div>
 
             <div className={cn("flex flex-wrap items-center justify-end gap-6 border-t border-nd-line text-nd-caption", glance ? "px-7 py-3.5" : "px-5 py-2.5")}>
               <span className="text-nd-fg-2">
@@ -1938,7 +1983,7 @@ export function ProjectDetailEditor({
               <p className={cn("pb-5 text-nd-caption text-nd-fg-3", padX)}>없음</p>
             ) : (
               <TableScroll maxHeight={360}>
-                <Table minWidth={900} dense>
+                <Table stack minWidth={900} dense>
                   <thead>
                     <tr>
                       <Th sticky="top" className={padL}>항목</Th>
@@ -2029,7 +2074,7 @@ export function ProjectDetailEditor({
             ) : (
               <>
                 <TableScroll maxHeight={360}>
-                  <Table minWidth={1580} dense>
+                  <Table stack minWidth={1580} dense>
                     <thead>
                       <tr>
                         <Th sticky="top" className={padL}>항목</Th>
@@ -2245,7 +2290,7 @@ export function ProjectDetailEditor({
           ) : (
             // 한 프로젝트에 수십 건까지 붙는다 — 머리글을 붙여 두고 표 안에서만 스크롤한다
             <TableScroll maxHeight={420}>
-              <Table minWidth={940} dense>
+              <Table stack minWidth={940} dense>
                 <thead>
                   <tr>
                     <Th sticky="top" className={padL}>거래일</Th>

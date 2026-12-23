@@ -854,7 +854,7 @@ export default function SalesDashboard() {
           <SectionHeader title="매장별 손익" hint={`${monthLabel(activeMonth)} · 단위: 원 · 숫자에 커서를 두면 내역, 누르면 자세히`} />
         </div>
         <TableScroll>
-          <Table minWidth={1260}>
+          <Table stack minWidth={1260}>
             <thead>
               <tr>
                 <Th sticky="left" className="pl-5">매장</Th>
@@ -1210,7 +1210,7 @@ export default function SalesDashboard() {
           ) : (
             <TableScroll>
               {/* 최소 폭은 좁은 화면(휴대폰)에서만 걸린다 — 넓은 화면은 카드 폭 안에 다 들어온다 */}
-              <Table minWidth={560} dense>
+              <Table stack minWidth={560} dense>
                 <thead>
                   <tr>
                     <SortTh sticky="top" className="pl-5" sortKey="from" sort={eventSort} onSort={setEventSort}>

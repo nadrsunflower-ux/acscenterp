@@ -100,7 +100,10 @@ const config: Config = {
       },
       zIndex: {
         "nd-sticky": "10",
-        "nd-sidebar": "20",
+        // 위쪽 막대 — 표의 고정 칸(z-10 · 모서리 z-20)보다 위. 같은 10 이면 뒤에 그려진
+        // 표 칸이 스크롤할 때 막대를 덮었다 (2026-12-21 휴대폰 프로젝트 목록).
+        "nd-topbar": "25",
+        "nd-sidebar": "28", // 엿보는 판이 위쪽 막대(25) 위로 넘친다
         "nd-drawer": "30",
         "nd-dock": "40",
         "nd-popover": "50",

@@ -174,7 +174,7 @@ export default function ClientsPage() {
               <EmptyState icon={SearchX} title={data.clients.length ? "조건에 맞는 발주처가 없습니다" : "아직 발주처가 없습니다"} className="m-4" />
             ) : (
               <TableScroll>
-                <Table minWidth={1040} aria-label="발주처 목록">
+                <Table stack minWidth={1040} aria-label="발주처 목록">
                   <thead>
                     <tr>
                       <Th sticky="left" className="pl-5">발주처</Th>
@@ -343,7 +343,7 @@ function UnlinkedTab({ data, reload }: { data: ClientList; reload: () => Promise
       )}
       <Card padding="none">
         <TableScroll>
-          <Table minWidth={900} aria-label="발주처가 정해지지 않은 프로젝트">
+          <Table stack minWidth={900} aria-label="발주처가 정해지지 않은 프로젝트">
             <thead>
               <tr>
                 <Th className="pl-5">프로젝트</Th>
@@ -519,7 +519,7 @@ function ReportTab({ data }: { data: ClientList }) {
       </div>
       <Card padding="none">
         <TableScroll>
-          <Table minWidth={960} aria-label="발주처별 보고">
+          <Table stack minWidth={960} aria-label="발주처별 보고">
             <thead>
               <tr>
                 <Th className="pl-5">발주처</Th>

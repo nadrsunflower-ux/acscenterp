@@ -461,7 +461,7 @@ function OpenProjects() {
       ) : (
         <>
           <TableScroll>
-            <Table minWidth={860}>
+            <Table stack minWidth={860}>
               <thead>
                 <tr>
                   <Th className="pl-5">프로젝트</Th>
@@ -795,12 +795,29 @@ function WeeklyTasks({
               ? "이번 주 등록된 업무가 없습니다."
               : "이번 달 등록된 업무가 없습니다."}
         </p>
-      ) : mode === "week" ? (
-        <div className="grid grid-cols-7 gap-1 sm:gap-2">
+      ) : (
+        <>
+        {/* 휴대폰 — 일곱 칸이 50px 씩이라 업무 제목이 한두 글자로 잘렸다. 업무가 있는 날만 목록으로 */}
+        <ol className="flex flex-col gap-3 sm:hidden" aria-label={mode === "week" ? "이번 주 업무" : "이번 달 업무"}>
+          {validDays.filter((d) => (byDate.get(d)?.length ?? 0) > 0).map((d) => {
+            const dow = new Date(`${d}T00:00:00`).getDay();
+            return (
+              <li key={d} className="flex gap-3">
+                <div className={cn("w-11 shrink-0 pt-1 text-center", d === today && "text-nd-accent-strong")}>
+                  <div className={cn("nd-num text-[20px] font-bold leading-none", d !== today && weekdayText(dow, "text-nd-fg"))}>{Number(d.slice(8, 10))}</div>
+                  <div className={cn("mt-1 text-nd-caption", d !== today && weekdayText(dow, "text-nd-fg-3"))}>{WEEKDAYS[dow]}</div>
+                </div>
+                <div className="min-w-0 flex-1">{renderGroups(d)}</div>
+              </li>
+            );
+          })}
+        </ol>
+        {mode === "week" ? (
+        <div className="hidden grid-cols-7 gap-1 sm:grid sm:gap-2">
           {weekDays.map((d, i) => renderCell(d, i, true, "min-h-[200px]"))}
         </div>
       ) : (
-        <div>
+        <div className="hidden sm:block">
           {/* 요일 헤더 */}
           <div className="mb-1 grid grid-cols-7 gap-1 sm:gap-2">
             {WEEKDAYS.map((w, i) => (
@@ -820,6 +837,8 @@ function WeeklyTasks({
             )}
           </div>
         </div>
+      )}
+        </>
       )}
     </Card>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Check, ClipboardCheck, Puzzle, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Check, ClipboardCheck, Plus, Puzzle, Trash2, X } from "lucide-react";
 import { useAppData } from "@/components/neander/app-data";
 import {
   addTask,
@@ -15,6 +15,7 @@ import { emptyToUndef } from "@/lib/neander/db/helpers";
 import { MailChip } from "@/components/neander/mail/MailChip";
 import {
   Button,
+  buttonClass,
   Card,
   Checkbox,
   DateStepper,
@@ -148,20 +149,27 @@ export default function TasksPage() {
   return (
     <div>
       {/* 인사 헤더 */}
-      <div className="mb-4">
-        <h1 className="text-nd-display text-nd-fg">
-          {currentMember ? `안녕하세요, ${currentMember.name}님 ` : "일일업무 "}
-          <span className="align-middle">👋</span>
-        </h1>
-        <p className="mt-1 text-nd-body text-nd-fg-2">오늘도 좋은 하루 되세요!</p>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-nd-display text-nd-fg">
+            {currentMember ? `안녕하세요, ${currentMember.name}님 ` : "일일업무 "}
+            <span className="align-middle">👋</span>
+          </h1>
+          <p className="mt-1 text-nd-body text-nd-fg-2">오늘도 좋은 하루 되세요!</p>
+        </div>
+        <a href="#task-form" className={buttonClass("primary", "md", "lg:hidden")}>
+          <Icon icon={Plus} size={16} />업무 등록
+        </a>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[360px_1fr] lg:gap-6 [&>*]:min-w-0">
-        {/* 좌측: 업무 등록 */}
-        <TaskForm me={currentMember} date={selectedDate} onDateChange={selectDate} />
+        {/* 좌측: 업무 등록 — 휴대폰에서는 그날 업무 목록 아래로 (위 「업무 등록」 단추가 여기로) */}
+        <div id="task-form" className="order-2 scroll-mt-[calc(var(--nd-topbar-h)+12px)] lg:order-none">
+          <TaskForm me={currentMember} date={selectedDate} onDateChange={selectDate} />
+        </div>
 
         {/* 우측: 날짜 선택 + 상태 탭 + 목록 */}
-        <div className="flex flex-col gap-3 sm:gap-4">
+        <div className="order-1 flex flex-col gap-3 sm:gap-4 lg:order-none">
           {/* 날짜 카드 (주간 스트립 / 월 달력 토글) */}
           <Card
             padding="sm"
@@ -302,7 +310,7 @@ export default function TasksPage() {
                             {activeCats.map((c) => (
                               <span
                                 key={c.value}
-                                className="nd-num flex items-center gap-0.5 rounded-[4px] px-1 py-px text-nd-micro font-semibold leading-none"
+                                className="nd-num flex items-center gap-0.5 whitespace-nowrap rounded-[4px] px-1 py-px text-nd-micro font-semibold leading-none"
                                 style={{ backgroundColor: `${c.color}1f`, color: c.color }}
                                 title={`${c.label} ${counts[c.value]}건`}
                               >
@@ -310,7 +318,8 @@ export default function TasksPage() {
                                   className="h-1 w-1 shrink-0 rounded-full"
                                   style={{ backgroundColor: c.color }}
                                 />
-                                {c.label.slice(0, 1)}
+                                {/* 휴대폰 칸은 50px 라 글자가 세로로 쪼개졌다 — 점 색 + 숫자만 */}
+                                <span className="max-sm:hidden">{c.label.slice(0, 1)}</span>
                                 {counts[c.value]}
                               </span>
                             ))}
@@ -355,7 +364,7 @@ export default function TasksPage() {
                   compact
                   icon={ClipboardCheck}
                   title="표시할 업무가 없습니다"
-                  description="왼쪽에서 등록하거나 필터를 바꿔보세요."
+                  description="「업무 등록」에서 적거나 필터를 바꿔보세요."
                 />
               </div>
             ) : (

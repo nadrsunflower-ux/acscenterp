@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, ExternalLink, Pencil, Trash2, Users } from "lucide-react";
+import { ChevronRight, ExternalLink, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useAppData } from "@/components/neander/app-data";
 import { addMember, updateMember, deleteMember } from "@/lib/neander/db/members";
 import { emptyToUndef } from "@/lib/neander/db/helpers";
@@ -9,6 +9,7 @@ import { linkHost, normalizeLinkUrl } from "@/lib/neander/prep-docs";
 import {
   Badge,
   Button,
+  buttonClass,
   Card,
   Field,
   Icon,
@@ -58,14 +59,24 @@ export default function MembersPage() {
   }
 
   return (
-    <div>
+    <div className="flex flex-col">
       <PageHeader
         title="팀원 관리"
         description="구성원을 등록합니다. Google 이메일을 입력하면 그 계정으로 로그인 시 이 팀원으로 연결됩니다."
+        actions={
+          // 휴대폰에선 팀원 카드가 먼저 나오고 추가 폼은 아래로 내려간다 — 바로 가는 단추
+          <a href="#member-form" className={buttonClass("primary", "md", "sm:hidden")}>
+            <Icon icon={Plus} size={16} />
+            팀원 추가
+          </a>
+        }
       />
 
-      {/* 추가 폼 (상단) */}
-      <Card className="mb-6">
+      {/* 추가 폼 — 넓은 화면은 위, 휴대폰은 카드 아래 */}
+      <Card
+        id="member-form"
+        className="order-2 mt-6 scroll-mt-[calc(var(--nd-topbar-h)+12px)] sm:order-none sm:mb-6 sm:mt-0"
+      >
         <h2 className="mb-4 text-nd-section text-nd-fg">팀원 추가</h2>
         <form onSubmit={handleAdd} className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-nowrap sm:items-end sm:gap-3">
@@ -128,9 +139,11 @@ export default function MembersPage() {
 
       {/* 캐릭터 카드 (그리드 정렬) */}
       {members.length === 0 ? (
-        <EmptyState icon={Users} title="등록된 팀원이 없습니다" description="위에서 추가하세요." />
+        <div className="order-1 sm:order-none">
+          <EmptyState icon={Users} title="등록된 팀원이 없습니다" description="「팀원 추가」 에서 등록하세요." />
+        </div>
       ) : (
-        <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="order-1 grid grid-cols-2 items-start gap-4 sm:order-none sm:grid-cols-3 lg:grid-cols-4">
           {members.map((m) => (
             <MemberCard key={m.id} member={m} isMe={m.id === currentMember?.id} />
           ))}
@@ -280,7 +293,7 @@ function MemberCard({ member, isMe }: { member: Member; isMe: boolean }) {
           target={member.prepUrl.startsWith("/") ? undefined : "_blank"}
           rel="noreferrer"
           title={`회의 때마다 쓰는 발표 자료 · ${linkHost(member.prepUrl)}`}
-          className="inline-flex max-w-full items-center gap-1 rounded-[6px] text-nd-table font-medium text-nd-accent-strong hover:underline"
+          className="inline-flex max-w-full items-center gap-1 rounded-[6px] max-sm:min-h-[32px] max-sm:px-1.5 text-nd-table font-medium text-nd-accent-strong hover:underline"
         >
           <Icon icon={ExternalLink} size={13} className="shrink-0" />
           <span className="truncate">발표 자료</span>

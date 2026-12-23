@@ -164,7 +164,7 @@ function OpsTable({ projects, status, q }: { projects: ProjectView[]; status: Pr
               <EmptyState icon={SearchX} title="조건에 맞는 프로젝트가 없습니다" className="py-10" />
             ) : (
               <TableScroll>
-                <Table minWidth={980} aria-label="프로젝트 목록">
+                <Table stack minWidth={980} aria-label="프로젝트 목록">
                   <thead>
                     <tr>
                       <Th sticky="left" className="pl-5">프로젝트</Th>

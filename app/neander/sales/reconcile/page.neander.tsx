@@ -293,7 +293,7 @@ export default function SalesReconcilePage() {
           />
         </div>
         <TableScroll>
-          <Table minWidth={900} dense>
+          <Table stack minWidth={900} dense>
             <thead>
               <tr>
                 <Th sticky="top" className="pl-5">매장</Th>

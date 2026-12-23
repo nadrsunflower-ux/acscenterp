@@ -23,7 +23,7 @@ export function Topbar() {
   return (
     <header
       data-nd-topbar
-      className="sticky top-0 z-nd-sticky flex h-[var(--nd-topbar-h)] items-center gap-2 bg-nd-page/80 px-3 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6"
+      className="sticky top-0 z-nd-topbar flex h-[var(--nd-topbar-h)] items-center gap-2 bg-nd-page/80 px-3 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6"
     >
       {/* 모바일은 드로어를 연다. 데스크톱 접기·펼치기는 사이드바 변의 동그라미 버튼 */}
       {isMobile && (

@@ -353,7 +353,7 @@ function MonthTable({ rows, monthBy, onOpen, year }: { rows: string[]; monthBy: 
         />
       </div>
       <TableScroll>
-        <Table minWidth={1240}>
+        <Table stack minWidth={1240}>
           <thead>
             <tr>
               <Th sticky="left" className="pl-5">귀속월</Th>
@@ -726,7 +726,7 @@ function VatTable({ rows, onOpen }: { rows: TaxVatView[]; onOpen: (key: string) 
         <SectionHeader title="분기별" hint="사업자마다 한 줄" action={<TableNote>단위: 원 · 납부할 세액이 음수면 환급</TableNote>} />
       </div>
       <TableScroll>
-        <Table minWidth={980}>
+        <Table stack minWidth={980}>
           <thead>
             <tr>
               <Th sticky="left" className="pl-5">분기</Th>

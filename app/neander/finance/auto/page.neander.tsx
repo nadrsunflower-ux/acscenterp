@@ -483,7 +483,7 @@ export default function AutoPage() {
                   {expanded && (
                     <div className="border-t border-nd-line bg-nd-sunken/40 px-5 py-3">
                       <TableScroll>
-                        <Table minWidth={760} dense>
+                        <Table stack minWidth={760} dense>
                           <thead>
                             <tr>
                               <Th className="pl-0">날짜</Th>

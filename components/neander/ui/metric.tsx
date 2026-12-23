@@ -32,6 +32,9 @@ export function KpiStrip({
       data-nd-kpi
       className={cn(
         "nd-surface grid gap-px overflow-hidden rounded-nd-lg bg-[var(--nd-line)] [&>*]:bg-nd-content",
+        // 휴대폰은 한 줄에 하나 — KpiItem 이 휴대폰에서 「라벨 … 숫자」 가로 줄이라 두 칸으로 나누면
+        // 숫자가 칸을 다 먹어 라벨이 0 폭으로 사라졌다 (2026-12-21 프로젝트 상세)
+        "max-sm:![grid-template-columns:minmax(0,1fr)]",
         className,
       )}
       style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(${minCol[columns]}px, 100%), 1fr))` }}

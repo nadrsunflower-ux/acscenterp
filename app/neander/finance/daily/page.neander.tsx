@@ -502,7 +502,7 @@ export default function DailyCashPage() {
           />
           <Card padding="none" className="mb-6 overflow-hidden">
             <TableScroll>
-              <Table size="md" minWidth={980}>
+              <Table stack size="md" minWidth={980}>
                 <thead>
                   <tr>
                     <Th>통장</Th>
@@ -611,7 +611,7 @@ export default function DailyCashPage() {
                     </div>
                   )}
                   <TableScroll>
-                    <Table size="md" minWidth={760}>
+                    <Table stack size="md" minWidth={760}>
                       <thead>
                         <tr>
                           <Th>시각</Th>
@@ -684,7 +684,7 @@ export default function DailyCashPage() {
           />
           <Card padding="none" className="mb-6 overflow-hidden">
             <TableScroll>
-              <Table size="md" minWidth={820}>
+              <Table stack size="md" minWidth={820}>
                 <thead>
                   <tr>
                     <Th>카드</Th>
@@ -741,7 +741,7 @@ export default function DailyCashPage() {
                   </span>
                 </div>
                 <TableScroll>
-                  <Table size="md" minWidth={860}>
+                  <Table stack size="md" minWidth={860}>
                     <thead>
                       <tr>
                         <Th>시각</Th>

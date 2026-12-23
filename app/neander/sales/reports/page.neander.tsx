@@ -146,7 +146,7 @@ export default function SalesReportPage() {
           <SectionHeader title="매장별 손익" hint={`${monthLabel(activeMonth)} · 고정비 = 공통비 배부 + 상시 인건비`} action={<TableNote>단위: 원</TableNote>} />
         </div>
         <TableScroll>
-          <Table minWidth={820}>
+          <Table stack minWidth={820}>
             <thead>
               <tr>
                 <Th className="pl-5">매장</Th>
@@ -290,7 +290,7 @@ export default function SalesReportPage() {
           <EmptyState icon={CalendarPlus} title="이 달에 시작한 이벤트가 없습니다" className="border-0" />
         ) : (
           <TableScroll>
-            <Table minWidth={760}>
+            <Table stack minWidth={760}>
               <thead>
                 <tr>
                   <Th className="pl-5">이벤트</Th>

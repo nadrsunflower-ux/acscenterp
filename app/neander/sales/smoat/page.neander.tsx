@@ -591,7 +591,7 @@ export default function SmoatPage() {
           <SectionHeader title="학원별" hint={`${sub} 에 결제한 학원 ${accounts.length}곳`} />
         </div>
         <TableScroll>
-          <Table minWidth={720} dense>
+          <Table stack minWidth={720} dense>
             <thead>
               <tr>
                 <Th sticky="top" className="pl-5">학원</Th>

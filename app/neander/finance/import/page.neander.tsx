@@ -1106,7 +1106,7 @@ export default function ImportPage() {
           </KpiStrip>
           {/* 파일이 여러 개면 표가 길어진다 — maxHeight 가 있어야 Th sticky 가 실제로 붙는다 */}
           <TableScroll maxHeight={360}>
-            <Table minWidth={760} dense>
+            <Table stack minWidth={760} dense>
               <thead>
                 <tr>
                   <Th sticky="top" className="pl-5">파일</Th>
@@ -1216,7 +1216,7 @@ export default function ImportPage() {
             />
           ) : (
             <TableScroll maxHeight={420}>
-              <Table minWidth={640} dense>
+              <Table stack minWidth={640} dense>
                 <thead>
                   <tr>
                     <Th sticky="top" className="pl-5">파일</Th>
@@ -1388,7 +1388,7 @@ function ChatMemoCard({
             <div className="mt-3">
               <p className="mb-1.5 text-nd-body font-medium text-nd-fg">메모를 보고 프로젝트를 지정한 거래</p>
               <TableScroll maxHeight={260}>
-                <Table minWidth={720} dense>
+                <Table stack minWidth={720} dense>
                   <thead>
                     <tr>
                       <Th sticky="top">거래일</Th>

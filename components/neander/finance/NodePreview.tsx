@@ -487,7 +487,7 @@ function DetailDialog({
         </p>
       ) : (
         <TableScroll className="rounded-nd-md border border-nd-line">
-          <Table minWidth={720} dense>
+          <Table stack minWidth={720} dense>
             <thead>
               <tr>
                 <Th>날짜</Th>

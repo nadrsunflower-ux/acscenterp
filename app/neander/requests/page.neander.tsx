@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Bell, CalendarPlus, Check, Mail, Pencil, UserX } from "lucide-react";
+import { Bell, CalendarPlus, Check, Mail, Pencil, Plus, UserX } from "lucide-react";
 import { useAppData } from "@/components/neander/app-data";
 import { useChat } from "@/components/neander/chat";
 import { dmConversationId } from "@/lib/neander/db/chat";
@@ -20,6 +20,7 @@ import { emptyToUndef } from "@/lib/neander/db/helpers";
 import { MailChip } from "@/components/neander/mail/MailChip";
 import {
   Button,
+  buttonClass,
   Card,
   CountBadge,
   Field,
@@ -153,12 +154,23 @@ export default function RequestsPage() {
 
   return (
     <div>
-      <PageHeader title="업무요청" description="구성원에게 업무를 요청하고 진행 상태를 추적합니다." />
+      <PageHeader
+        title="업무요청"
+        description="구성원에게 업무를 요청하고 진행 상태를 추적합니다."
+        actions={
+          <a href="#request-form" className={buttonClass("primary", "md", "lg:hidden")}>
+            <Icon icon={Plus} size={16} />요청 보내기
+          </a>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-[360px_1fr] [&>*]:min-w-0">
-        <RequestForm members={members} me={currentMember} />
+        {/* 휴대폰에서는 받은 · 보낸 요청이 먼저 — 양식이 첫 화면을 다 차지했다. 위 「요청 보내기」가 양식으로 */}
+        <div id="request-form" className="order-2 scroll-mt-[calc(var(--nd-topbar-h)+12px)] lg:order-none">
+          <RequestForm members={members} me={currentMember} />
+        </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="order-1 flex flex-col gap-4 lg:order-none">
           {/* 받은/보낸 전환 */}
           <SegmentedControl<"received" | "sent">
             fill

@@ -23,6 +23,7 @@
 // ============================================================
 
 import {
+  type ReactNode,
   useMemo,
   useState,
 } from "react";
@@ -523,12 +524,13 @@ export function FinanceProjectsList({
                       ariaLabel="프로젝트 금액 보기"
                       options={[{ value: "profit", label: "손익" }, { value: "settlement", label: "수금·정산" }]}
                     />
-                    <TableNote>단위: 원</TableNote>
-                    <Button variant="secondary" size="sm" icon={Settings2} onClick={() => setColumnsOpen(true)}>표시 항목{extraColumns.length > 0 ? ` ${extraColumns.length}` : ""}</Button>
+                    <TableNote className="max-md:hidden">단위: 원</TableNote>
+                    {/* 휴대폰 카드에는 열이 없다 — 표시 항목 · 열 설명은 표에서만 */}
+                    <Button variant="secondary" size="sm" icon={Settings2} onClick={() => setColumnsOpen(true)} className="max-md:hidden">표시 항목{extraColumns.length > 0 ? ` ${extraColumns.length}` : ""}</Button>
                   </div>
                 }
               />
-              <TableNote className="mb-3">거래금액은 공급가액 → 부가세 포함 순서입니다. {amountView === "profit" ? "매출액 열의 정렬·필터는 공급가액 기준입니다." : "청구액 열의 정렬·필터는 부가세 포함액 기준입니다."}</TableNote>
+              <TableNote className="mb-3 max-md:hidden">거래금액은 공급가액 → 부가세 포함 순서입니다. {amountView === "profit" ? "매출액 열의 정렬·필터는 공급가액 기준입니다." : "청구액 열의 정렬·필터는 부가세 포함액 기준입니다."}</TableNote>
             </div>
 
             {rows.length === 0 ? (
@@ -546,8 +548,18 @@ export function FinanceProjectsList({
                 />
               </div>
             ) : (
-              // 두 줄 금액이 찌그러지지 않게 하고, 좁은 화면에서는 표 안에서만 스크롤한다.
-              <TableScroll>
+              <>
+              {/* 휴대폰 — 카드 한 장에 이름 · 상태 · 핵심 금액 셋. 표를 옆으로 밀면 고정된
+                  이름 칸이 폭의 70% 를 차지해 금액이 거의 안 보였다 (2026-12-21) */}
+              <ul className="divide-y divide-nd-line border-t border-nd-line md:hidden" aria-label={amountView === "profit" ? "프로젝트 잠정 손익 목록" : "프로젝트 수금·정산 목록"}>
+                {pageRows.map((row) => (
+                  <li key={row.p.id} className={cn(isDimmedProjectStatus(row.p.status) && "opacity-60")}>
+                    <ProjectCard row={row} view={amountView} href={`${base}/${row.p.id}`} />
+                  </li>
+                ))}
+              </ul>
+              {/* 두 줄 금액이 찌그러지지 않게 하고, 좁은 화면에서는 표 안에서만 스크롤한다. */}
+              <TableScroll className="hidden md:block">
                 <Table minWidth={(amountView === "profit" ? 1120 : 1240) + extraColumns.length * 150} aria-label={amountView === "profit" ? "프로젝트 잠정 손익 목록" : "프로젝트 수금·정산 목록"}>
                   <thead>
                     <tr>
@@ -590,6 +602,7 @@ export function FinanceProjectsList({
                   </tbody>
                 </Table>
               </TableScroll>
+              </>
             )}
 
             {columnsOpen && (
@@ -648,6 +661,44 @@ export function FinanceProjectsList({
 }
 
 const won = (n: number) => n.toLocaleString("ko-KR");
+
+/** 휴대폰 카드 — 이름은 줄여 자르지 않고 두 줄까지 감는다. 금액 셋은 보기(손익 · 수금)에 따라 */
+function ProjectCard({ row: { p, s }, view, href }: { row: ProjectListRow; view: AmountView; href: string }) {
+  const period = p.startDate ? `${p.startDate.slice(2).replaceAll("-", ".")}${p.endDate && p.endDate !== p.startDate ? ` ~ ${p.endDate.slice(2).replaceAll("-", ".")}` : ""}` : null;
+  const cells: { k: string; v: ReactNode }[] = view === "profit"
+    ? [
+        { k: "매출 · 공급가", v: <Money value={s.revenue} unit={false} flow="income" className="font-semibold" /> },
+        { k: "원가", v: s.lineCount === 0 ? <span className="text-nd-fg-3">미입력</span> : <Money value={s.actual} unit={false} flow="expense" /> },
+        { k: `이익${s.marginActual !== null ? ` · ${formatMargin(s.marginActual)}` : ""}`, v: <Money value={s.profitActual} unit={false} flow="net" className="font-semibold" /> },
+      ]
+    : [
+        { k: "청구 · 부가세 포함", v: <Money value={s.revenueTotal} unit={false} className="font-semibold" /> },
+        { k: "받은 돈", v: <Money value={s.received} unit={false} flow="income" /> },
+        { k: s.overdue > 0 ? "미수 · 연체 있음" : "미수", v: <Money value={s.unpaid} unit={false} className={cn("font-semibold", s.overdue > 0 && "text-nd-danger-text")} /> },
+      ];
+  return (
+    <Link href={href} className="block px-4 py-3.5 active:bg-nd-sunken focus-visible:bg-nd-accent-soft/60 focus-visible:outline-none">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="line-clamp-2 break-keep font-medium leading-snug text-nd-fg [overflow-wrap:anywhere]">{p.name}</div>
+          <div className="mt-0.5 truncate text-nd-caption text-nd-fg-3">
+            <span className="font-mono">{p.code}</span>{p.client && <span> · {p.client}</span>}
+          </div>
+        </div>
+        <Badge tone={PROJECT_STATUS_TONE[p.status]} dot className="mt-0.5 shrink-0">{PROJECT_STATUS_LABEL[p.status]}</Badge>
+      </div>
+      <dl className="mt-2.5 grid grid-cols-3 gap-2">
+        {cells.map((c) => (
+          <div key={c.k} className="min-w-0 rounded-nd-md bg-nd-sunken px-2 py-1.5">
+            <dt className="truncate text-nd-caption text-nd-fg-3">{c.k}</dt>
+            <dd className="truncate text-right text-nd-body">{c.v}</dd>
+          </div>
+        ))}
+      </dl>
+      {period && <div className="mt-1.5 text-nd-caption text-nd-fg-3">{period}</div>}
+    </Link>
+  );
+}
 
 /**
  * 사업체 칸. 고른 값은 배지로, 고르지 않아 원장 입금으로 추정한 값은 흐린

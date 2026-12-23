@@ -335,7 +335,7 @@ export default function SalesProductsPage() {
             />
           </div>
           <TableScroll maxHeight="70vh">
-            <Table minWidth={1020} dense>
+            <Table stack minWidth={1020} dense>
               <thead>
                 <tr>
                   <Th sticky="top" className="pl-5">순위</Th>
@@ -352,7 +352,7 @@ export default function SalesProductsPage() {
               <tbody>
                 {econ.map((e, i) => (
                   <Tr key={e.product.id}>
-                    <Td className="nd-num pl-5 text-nd-fg-3">{i + 1}</Td>
+                    <Td className="nd-stack-hide nd-num pl-5 text-nd-fg-3">{i + 1}</Td>
                     <Td>
                       <ProductCell product={e.product} />
                     </Td>
@@ -421,7 +421,7 @@ export default function SalesProductsPage() {
             />
           ) : (
             <TableScroll maxHeight="70vh">
-              <Table minWidth={980} dense>
+              <Table stack minWidth={980} dense>
                 <thead>
                   <tr>
                     <Th sticky="top" className="pl-5">상품</Th>

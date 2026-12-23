@@ -116,7 +116,7 @@ export default function TaxNoticesPage() {
           ) : (
             <Card padding="none">
               <TableScroll>
-                <Table minWidth={820}>
+                <Table stack minWidth={820}>
                   <thead>
                     <Tr>
                       <Th className="pl-5">상태</Th>

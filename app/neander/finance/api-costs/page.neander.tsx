@@ -402,7 +402,7 @@ function KeyDetail({
       ) : (
         <div className="overflow-hidden rounded-nd-md border border-nd-line bg-nd-content">
           <TableScroll maxHeight={460}>
-            <Table size="sm" minWidth={860}>
+            <Table stack size="sm" minWidth={860}>
               <thead>
                 <tr>
                   <Th sticky="top" className="w-9">
@@ -647,7 +647,7 @@ function KeyTable({
 }) {
   return (
     <TableScroll>
-      <Table size="sm" minWidth={1100}>
+      <Table stack size="sm" minWidth={1100}>
         <thead>
           <tr>
             <Th className="w-8" />
@@ -1341,7 +1341,7 @@ export default function ApiCostsPage() {
               <EmptyState compact icon={Cpu} title="이 기간에 쓴 돈이 없습니다" />
             ) : (
               <TableScroll>
-                <Table size="sm" minWidth={900}>
+                <Table stack size="sm" minWidth={900}>
                   <thead>
                     <tr>
                       <Th>붙일 곳</Th>

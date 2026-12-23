@@ -512,7 +512,7 @@ function ProjectsInner() {
               <div className="nd-surface hidden overflow-hidden rounded-nd-lg md:block">
                 <TableScroll>
                   {/* 1400px 아래(폴더 칸 옆이 좁을 때)는 장면 · AI 비용을 완성 파일 칸 아래 줄로 접는다 */}
-                  <Table size="md" className="min-w-[640px] min-[1400px]:min-w-[800px]">
+                  <Table stack size="md" className="min-w-[640px] min-[1400px]:min-w-[800px]">
                     <thead>
                       <tr>
                         <Th className="pl-5">제목 · 상품</Th>

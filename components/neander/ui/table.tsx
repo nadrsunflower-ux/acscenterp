@@ -1,8 +1,10 @@
 // ============================================================
 //  표 — 안정적인 불투명 표면, 텍스트 왼쪽 · 숫자 오른쪽(tabular)
 // ------------------------------------------------------------
-//  데이터 영역은 유리가 아니다. 좁은 화면에서는 카드로 바꾸지 않고
+//  데이터 영역은 유리가 아니다. 비교표(달 × 계정)는 좁은 화면에서도
 //  TableScroll 안에서 가로로 스크롤한다 (열 비교를 잃지 않게).
+//  목록표(줄 하나 = 거래처 · 프로젝트 하나)는 Table stack 으로 휴대폰에서
+//  카드로 쌓는다 — 고정 이름 칸이 폭을 다 먹어 금액이 안 보이던 문제 (2026-12-21).
 //  기존 표들은 JSX 로 직접 짜여 있어, 데이터 주도 컴포넌트가 아니라
 //  같은 톤을 내는 원소(Th/Td/…)를 제공한다.
 // ============================================================
@@ -34,25 +36,81 @@ export function TableScroll({
   );
 }
 
+/**
+ * 휴대폰(767px 이하)에서 줄을 카드로 쌓는 표 — 칸마다 머리글 글자를 data-label 로 붙여
+ * 「머리글 · 값」 줄로 보인다 (CSS 는 neander.css 의 .nd-stack). 첫 칸이 카드 제목이다.
+ * 머리글을 읽어 붙이므로 표마다 라벨을 다시 적지 않는다. 줄이 바뀌면(쪽 넘김 · 걸러내기) 다시 붙인다.
+ * 칸에 data-label 을 직접 주면 그것을 쓴다 — 빈 문자열이면 라벨 없이 값만.
+ */
+function labelCells(table: HTMLTableElement) {
+  const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
+  if (!headRow) return;
+  const labels: string[] = [];
+  for (const th of Array.from(headRow.cells)) {
+    const text = (th.getAttribute("data-label") ?? th.innerText ?? "").replace(/\s+/g, " ").trim();
+    for (let i = 0; i < (th.colSpan || 1); i++) labels.push(text);
+  }
+  for (const body of [...Array.from(table.tBodies), ...(table.tFoot ? [table.tFoot] : [])]) {
+    for (const tr of Array.from(body.rows)) {
+      let col = 0;
+      for (const td of Array.from(tr.cells)) {
+        if (!td.hasAttribute("data-label") || td.hasAttribute("data-auto-label")) {
+          const label = labels[col] ?? "";
+          if (td.getAttribute("data-label") !== label) {
+            td.setAttribute("data-label", label);
+            td.setAttribute("data-auto-label", "");
+          }
+        }
+        // 빈 칸(「—」 뿐)은 카드에서 뺀다 — 누를 것이 있으면 남긴다. 긴 글은 카드 한 줄을 다 쓴다
+        const text = (td.textContent ?? "").replace(/\s+/g, " ").trim();
+        const empty = (text === "" || /^[—–-]$/.test(text)) && !td.querySelector("a, button, input, select, textarea, img, [role=button]");
+        toggleAttr(td, "data-empty", empty);
+        toggleAttr(td, "data-wide", text.length > 24 || td.colSpan > 1);
+        col += td.colSpan || 1;
+      }
+    }
+  }
+}
+function toggleAttr(el: Element, name: string, on: boolean) {
+  if (on !== el.hasAttribute(name)) {
+    if (on) el.setAttribute(name, "");
+    else el.removeAttribute(name);
+  }
+}
+const stackObservers = new WeakMap<HTMLTableElement, MutationObserver>();
+function stackRef(table: HTMLTableElement | null) {
+  if (!table || stackObservers.has(table)) return;
+  labelCells(table);
+  // 줄 추가 · 교체만 본다 — 속성 변화는 안 봐서 스스로 붙인 라벨로 다시 불리지 않는다
+  const mo = new MutationObserver(() => labelCells(table));
+  mo.observe(table, { childList: true, subtree: true, characterData: true });
+  stackObservers.set(table, mo);
+}
+
 export function Table({
   children,
   className,
   minWidth,
   dense = false,
   size = "sm",
+  stack = false,
   ...rest
 }: HTMLAttributes<HTMLTableElement> & {
   minWidth?: number;
   dense?: boolean;
   /** md — 본문 14px · 머리글 13px · 줄 높이 넉넉히 (읽는 표). 기본 sm 은 13px (훑는 표) */
   size?: "sm" | "md";
+  /** 휴대폰에서 줄을 카드로 쌓는다 — 목록형 표(줄 하나 = 거래처 · 프로젝트 하나)에. 달 × 계정 같은 비교표는 가로 스크롤이 낫다 */
+  stack?: boolean;
 }) {
   return (
     <table
+      ref={stack ? stackRef : undefined}
       className={cn(
         "w-full border-collapse text-nd-fg",
         size === "md" ? "text-nd-body [&_td]:py-2.5 [&_th]:text-[13px]" : "text-nd-table",
         dense && "[&_td]:py-1.5 [&_th]:py-1.5",
+        stack && "nd-stack",
         className,
       )}
       style={minWidth ? { minWidth } : undefined}

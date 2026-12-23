@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Pencil, Trash2, Users } from "lucide-react";
+import { CalendarDays, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useAppData } from "@/components/neander/app-data";
 import {
   subscribeSchedules,
@@ -12,6 +12,7 @@ import {
 import { emptyToUndef } from "@/lib/neander/db/helpers";
 import {
   Button,
+  buttonClass,
   Card,
   DateStepper,
   Field,
@@ -186,14 +187,21 @@ export default function SchedulePage() {
       <PageHeader
         title="스케줄"
         description="AC'SCENT 매장 근무자와 생일·이벤트 일정을 한눈에 봅니다. 팀 일정도 등록·공유할 수 있어요."
+        actions={
+          <a href="#schedule-form" className={buttonClass("primary", "md", "lg:hidden")}>
+            <Icon icon={Plus} size={16} />새 일정
+          </a>
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-[380px_1fr] [&>*]:min-w-0">
-        {/* 좌측: 팀 일정 등록 */}
-        <ScheduleCreateForm dateValue={selectedDate} onDateChange={selectDate} />
+        {/* 좌측: 팀 일정 등록 — 휴대폰에서는 달력 · 그날 일정 아래로 (보러 들어오는 일이 더 많다) */}
+        <div id="schedule-form" className="order-2 scroll-mt-[calc(var(--nd-topbar-h)+12px)] lg:order-none">
+          <ScheduleCreateForm dateValue={selectedDate} onDateChange={selectDate} />
+        </div>
 
         {/* 우측: 캘린더 + 선택일 상세 */}
-        <div className="flex flex-col gap-4">
+        <div className="order-1 flex flex-col gap-4 lg:order-none">
           <Card padding="sm" className="flex flex-col gap-3">
             <DateStepper
               label={monthLabel(viewMonth)}
@@ -218,7 +226,7 @@ export default function SchedulePage() {
 
             <div className="grid grid-cols-7 gap-1">
               {grid.map((date, idx) => {
-                if (!date) return <div key={`e${idx}`} className="min-h-[72px] rounded-nd-md sm:min-h-[92px]" />;
+                if (!date) return <div key={`e${idx}`} className="min-h-[52px] rounded-nd-md sm:min-h-[92px]" />;
                 const dayNum = Number(date.slice(8, 10));
                 const dow = idx % 7;
                 const cellShifts = shiftsByDate.get(date) ?? [];
@@ -233,7 +241,7 @@ export default function SchedulePage() {
                     onClick={() => selectDate(date)}
                     aria-pressed={isSelected}
                     className={cn(
-                      "flex min-h-[72px] min-w-0 flex-col gap-0.5 rounded-nd-md border p-1 text-left transition-colors duration-nd-fast sm:min-h-[92px]",
+                      "flex min-h-[52px] min-w-0 flex-col gap-1 rounded-nd-md border p-1 text-left transition-colors duration-nd-fast sm:min-h-[92px]",
                       isSelected
                         ? "border-nd-accent bg-nd-accent-soft"
                         : "border-nd-line hover:border-nd-accent/40 hover:bg-nd-sunken",
@@ -249,8 +257,17 @@ export default function SchedulePage() {
                     >
                       {dayNum}
                     </span>
+                    {/* 휴대폰 — 칸이 좁아 이름이 「유…」 로 잘린다. 매장 색 점 + 사람 수만, 이름은 아래 그날 상세에 */}
+                    {cellShifts.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-0.5 sm:hidden" aria-hidden>
+                        {cellShifts.slice(0, 3).map((s) => (
+                          <span key={s.id} className={cn("inline-block h-2 w-2 rounded-[3px]", s.store === "id" ? "bg-brand" : "bg-wow")} />
+                        ))}
+                        {cellShifts.length > 3 && <span className="nd-num text-[11px] leading-none text-nd-fg-3">+{cellShifts.length - 3}</span>}
+                      </div>
+                    )}
                     {/* 근무자 (매장 색) */}
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">
+                    <div className="hidden min-w-0 flex-1 flex-col gap-0.5 overflow-hidden sm:flex">
                       {cellShifts.slice(0, 4).map((s) => (
                         <span
                           key={s.id}
@@ -369,7 +386,7 @@ export default function SchedulePage() {
                   compact
                   icon={CalendarDays}
                   title="등록된 팀 일정이 없습니다"
-                  description="왼쪽에서 등록하세요."
+                  description="「새 일정」에서 등록하세요."
                 />
               ) : (
                 daySchedules.map((s) => <ScheduleCard key={s.id} schedule={s} />)

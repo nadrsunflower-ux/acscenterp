@@ -459,7 +459,7 @@ function ProjectsTab({ data, reload }: { data: ClientDetailView; reload: () => P
           <EmptyState className="m-4" icon={FolderOpen} title="연결된 프로젝트가 없습니다" description="「프로젝트 연결」 로 이 발주처의 프로젝트를 고릅니다." />
         ) : (
           <TableScroll>
-            <Table minWidth={760} aria-label="이 발주처의 프로젝트">
+            <Table stack minWidth={760} aria-label="이 발주처의 프로젝트">
               <thead>
                 <tr>
                   <Th className="pl-5">프로젝트</Th>
@@ -499,7 +499,7 @@ function ProjectsTab({ data, reload }: { data: ClientDetailView; reload: () => P
             <SectionHeader title="견적" hint="연결된 프로젝트의 견적서" />
           </div>
           <TableScroll>
-            <Table minWidth={720} aria-label="견적">
+            <Table stack minWidth={720} aria-label="견적">
               <thead>
                 <tr>
                   <Th className="pl-5">견적번호</Th>

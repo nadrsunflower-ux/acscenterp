@@ -362,7 +362,7 @@ export default function PaybacksPage() {
               </div>
             ) : (
               <TableScroll>
-                <Table minWidth={1180}>
+                <Table stack minWidth={1180}>
                   <thead>
                     <tr>
                       <Th sticky="left" className="pl-5">거래처</Th>

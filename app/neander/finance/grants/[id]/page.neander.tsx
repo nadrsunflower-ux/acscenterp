@@ -668,7 +668,7 @@ function GrantEditor({ id }: { id: string }) {
 
           <Disclosure title="전체 회차 설정" description="받은 회차를 포함한 전체 약정 금액과 수령 배정 현황을 관리합니다.">
             <TableScroll>
-              <Table minWidth={850} dense>
+              <Table stack minWidth={850} dense>
                 <thead><tr><Th>회차</Th><Th>예정일</Th><Th align="right">회차 전체 금액</Th><Th align="right">수령 배정액</Th><Th align="right">남은 금액</Th><Th>상태</Th><Th>관리</Th></tr></thead>
                 <tbody>{installmentRecords.map(({ inst, filled, remaining, status }) => (
                   <Tr key={inst.id}>
@@ -793,7 +793,7 @@ function GrantEditor({ id }: { id: string }) {
               </p>
             ) : (
               <TableScroll maxHeight={460}>
-                <Table minWidth={860} dense>
+                <Table stack minWidth={860} dense>
                   <thead>
                     <tr>
                       <Th className="pl-5">날짜</Th>

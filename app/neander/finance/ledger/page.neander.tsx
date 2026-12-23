@@ -76,6 +76,7 @@ import {
   useConfirm,
   useToast,
   useStickyState,
+  useMediaQuery,
 } from "@/components/neander/ui";
 import { useFinance } from "@/components/neander/finance/FinanceProvider";
 import { useShellFocus } from "@/components/neander/shell/context";
@@ -98,6 +99,7 @@ import {
 } from "@/lib/neander/finance/client";
 import { exportLedgerXlsx } from "@/lib/neander/finance/export";
 import type { FinTransaction } from "@/lib/neander/finance/types";
+import { netAmount } from "@/lib/neander/finance/types";
 import {
   NEW_ID_PREFIX,
   accountIndex,
@@ -342,6 +344,8 @@ export default function LedgerPage() {
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   /** 상세(모달)로 열어둔 행 — 시트 초안에 적용만 하고 서버엔 쓰지 않는다 */
   const [detail, setDetail] = useState<FinTransaction | null>(null);
+  /** 휴대폰 세로 — 시트 대신 카드 목록을 그리고, 고치기는 상세 창으로만 한다 */
+  const phone = useMediaQuery("(max-width: 767px)");
 
   const gridRef = useRef<DataSheetGridRef>(null);
   const newSeq = useRef(0);
@@ -707,6 +711,11 @@ export default function LedgerPage() {
   /** 고른 행이 있으면 그 **바로 위**에, 없으면 맨 아래에 새 행을 넣는다 */
   const addRow = () => {
     const row = createRow();
+    // 휴대폰엔 시트가 없다 — 빈 행을 상세 창으로 바로 연다. 「시트에 적용」 때 초안에 들어간다.
+    if (phone) {
+      setDetail(row);
+      return;
+    }
     const anchor = rowPick ? rows[rowPick.from]?.id : undefined;
     const at = anchor ? rows.findIndex((r) => r.id === anchor) : -1;
     const index = at >= 0 ? at : rows.length;
@@ -821,7 +830,14 @@ export default function LedgerPage() {
     const merged: FinTransaction = { ...detail, ...patch };
     commit((prev) => {
       if (isNewRow(detail)) {
-        return { ...prev, newRows: prev.newRows.map((r) => (r.id === detail.id ? merged : r)) };
+        // 휴대폰에서 연 새 행은 아직 초안에 없다 — 처음 적용할 때 넣는다
+        const known = prev.newRows.some((r) => r.id === detail.id);
+        return {
+          ...prev,
+          newRows: known
+            ? prev.newRows.map((r) => (r.id === detail.id ? merged : r))
+            : [...prev.newRows, merged],
+        };
       }
       const draft = new Map(prev.draft);
       const orig = byId.get(detail.id);
@@ -928,7 +944,7 @@ export default function LedgerPage() {
             <Button variant="secondary" size="sm">개인경비 등록</Button>
           </a>
           <SearchInput
-            className="w-52"
+            className="w-52 max-md:w-full"
             value={search}
             onValueChange={setSearch}
             placeholder="거래처·계정·비고 검색"
@@ -987,6 +1003,7 @@ export default function LedgerPage() {
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <IconButton
+              className="max-md:hidden"
               icon={focus ? Minimize2 : Maximize2}
               label={focus ? "전체화면 끝내기 (⌘⇧F)" : "전체화면 (⌘⇧F)"}
               size="sm"
@@ -1012,6 +1029,7 @@ export default function LedgerPage() {
               variant="secondary"
               size="sm"
               icon={Minus}
+              className="max-md:hidden"
               onClick={() => void deleteSelected()}
               disabled={selectedRows.length === 0}
               aria-label="행 삭제"
@@ -1055,6 +1073,7 @@ export default function LedgerPage() {
               size="sm"
               icon={SlidersHorizontal}
               trailingIcon={tools ? ChevronUp : ChevronDown}
+              className="max-md:hidden"
               onClick={() => setTools((v) => !v)}
               aria-expanded={tools}
               aria-controls="ledger-tools"
@@ -1070,7 +1089,7 @@ export default function LedgerPage() {
             그래서 감추는 껍데기에는 display 클래스를 두지 않고 안쪽에서 편다. */}
         <div
           id="ledger-tools"
-          hidden={!tools}
+          hidden={!tools || phone}
           className="shrink-0 border-b border-nd-line bg-nd-sunken px-3 py-2"
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -1223,7 +1242,13 @@ export default function LedgerPage() {
         </div>
 
         {/* ---- 시트: 남는 공간 전부 ------------------------------------ */}
-        <div ref={slot.ref} className="min-h-0 flex-1 overflow-hidden bg-nd-content">
+        <div
+          ref={slot.ref}
+          className={cn(
+            "min-h-0 flex-1 bg-nd-content",
+            phone ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
+          )}
+        >
           {rows.length === 0 ? (
             <div className="p-8">
               {narrowed ? (
@@ -1256,6 +1281,8 @@ export default function LedgerPage() {
                 />
               )}
             </div>
+          ) : phone ? (
+            <LedgerCards rows={rows} dirtyIds={dirtyIds} issues={issues} onOpen={setDetail} />
           ) : slot.height > 0 ? (
             <LedgerSheet
               gridRef={gridRef}
@@ -1294,7 +1321,7 @@ export default function LedgerPage() {
         <TransactionEditor
           tx={detail}
           isNew={isNewRow(detail)}
-          saveLabel="시트에 적용"
+          saveLabel={phone ? "적용" : "시트에 적용"}
           accounts={accounts}
           paymentMethods={paymentMethods}
           knownBizMinors={opts.bizMinors}
@@ -1427,5 +1454,77 @@ function AddColumnDialog({
         />
       </Field>
     </Dialog>
+  );
+}
+
+/**
+ * 휴대폰 세로 화면의 원장 — 시트 대신 거래 한 건이 카드 한 장.
+ *
+ * 열이 스무 개 가까운 시트는 390px 폭에서 날짜·거래처 두 칸만 보이고
+ * 금액이 화면 밖으로 밀린다. 휴대폰에서는 「언제 · 어디에 · 얼마」만 읽고,
+ * 고칠 때는 카드를 눌러 상세 창(시트와 같은 초안)으로 연다.
+ * 1만 건을 한 번에 그리지 않도록 50건씩 늘린다.
+ */
+const PHONE_PAGE = 50;
+function LedgerCards({
+  rows,
+  dirtyIds,
+  issues,
+  onOpen,
+}: {
+  rows: FinTransaction[];
+  dirtyIds: Set<string>;
+  issues: Map<string, RowIssue[]>;
+  onOpen: (t: FinTransaction) => void;
+}) {
+  const [shown, setShown] = useState(PHONE_PAGE);
+  const list = rows.slice(0, shown);
+  return (
+    <div>
+      <ul className="divide-y divide-nd-line">
+        {list.map((t) => {
+          const amount = netAmount(t);
+          const flow = t.txType === "수입" ? "income" : t.txType === "지출" ? "expense" : undefined;
+          const acct = [t.acctMajor, t.acctMid, t.acctMinor].filter(Boolean).join(" › ");
+          const extra = [t.projectCode, t.note || t.acctNote].filter(Boolean).join(" · ");
+          const problem = issues.get(t.id)?.[0];
+          const edited = dirtyIds.has(t.id) || isNewRow(t);
+          return (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(t)}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-nd-fg/[.05]"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-nd-fg-3">
+                    <span className="nd-num">{t.date || "날짜 없음"}</span>
+                    {t.txType && <span>{t.txType}</span>}
+                    {t.last4 && <span className="nd-num">··{t.last4}</span>}
+                    {edited && <Badge tone="accent">고침</Badge>}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[15px] font-medium text-nd-fg">
+                    {t.vendor || "거래처 없음"}
+                  </span>
+                  {acct && <span className="mt-0.5 block truncate text-[13px] text-nd-fg-2">{acct}</span>}
+                  {extra && <span className="mt-0.5 block truncate text-[13px] text-nd-fg-3">{extra}</span>}
+                  {problem && (
+                    <span className="mt-0.5 block text-[13px] text-nd-danger-text">{problem.message}</span>
+                  )}
+                </span>
+                <Money value={amount} flow={flow} className="shrink-0 text-[15px] font-semibold" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > shown && (
+        <div className="px-4 py-4">
+          <Button variant="secondary" className="w-full" onClick={() => setShown((n) => n + PHONE_PAGE)}>
+            더 보기 ({(rows.length - shown).toLocaleString("ko-KR")}건 남음)
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

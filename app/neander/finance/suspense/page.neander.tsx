@@ -503,7 +503,7 @@ export default function SuspensePage() {
           <EmptyState className="border-0" compact title="이 조건에 맞는 건이 없습니다" />
         ) : (
           <TableScroll>
-            <Table minWidth={1180}>
+            <Table stack minWidth={1180}>
               <thead>
                 <tr>
                   <Th align="right" className="pl-5">번호</Th>
@@ -526,7 +526,7 @@ export default function SuspensePage() {
                   const isIn = item.direction === "in";
                   return (
                     <Tr key={item.id} className="cursor-pointer" onClick={() => openEdit(v)}>
-                      <Td num muted className="pl-5">{item.no ?? "—"}</Td>
+                      <Td num muted className="nd-stack-hide pl-5">{item.no ?? "—"}</Td>
                       <Td className="nd-num whitespace-nowrap">{item.date ?? dash}</Td>
                       <Td>
                         <Badge tone={isIn ? "info" : "accent"}>{DIRECTION_LABEL[item.direction]}</Badge>
@@ -649,7 +649,7 @@ export default function SuspensePage() {
           />
         ) : (
           <TableScroll>
-            <Table minWidth={980}>
+            <Table stack minWidth={980}>
               <thead>
                 <tr>
                   <Th className="pl-5">거래일</Th>
