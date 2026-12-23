@@ -30,7 +30,8 @@ const RETRY_WINDOW_MS = 24 * 3600_000;
 const RETRY_MAX = 5;
 const RETRY_QUIET_MS = 2 * 60_000;
 
-export const DEVICE_ALERT_KINDS = ["offline", "camera", "printer", "print-fail", "api-fail", "test"] as const;
+// screen = 화면 · 송출(2026-12-23 — acscent 사무실 상황판의 사이니지 화면 · 터치 화면 연결)
+export const DEVICE_ALERT_KINDS = ["offline", "camera", "printer", "print-fail", "api-fail", "screen", "test"] as const;
 export type DeviceAlertKind = (typeof DEVICE_ALERT_KINDS)[number];
 const KIND_LABEL: Record<DeviceAlertKind, string> = {
   offline: "꺼짐",
@@ -38,6 +39,7 @@ const KIND_LABEL: Record<DeviceAlertKind, string> = {
   printer: "프린터",
   "print-fail": "인쇄 실패",
   "api-fail": "결과 만들기 실패",
+  screen: "화면 · 송출",
   test: "시험",
 };
 

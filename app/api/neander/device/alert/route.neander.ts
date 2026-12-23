@@ -7,7 +7,7 @@ import { deviceAlertTokenOk, notifyDeviceAlert, parseDeviceAlert, saveDeviceAler
 // ------------------------------------------------------------
 //  POST /api/neander/device/alert
 //    Authorization: Bearer <열쇠>   ← neander_fin_settings/device-alert.tokenHash
-//    { device, deviceLabel, kind(offline|camera|printer|print-fail|api-fail|test), state(problem|resolved),
+//    { device, deviceLabel, kind(offline|camera|printer|print-fail|api-fail|screen|test), state(problem|resolved),
 //      title, message, link(원격 관리 화면), at }
 //  남기고(neander_device_alerts) 노션 「기기알림」 표에 한 줄 + @멘션 댓글 (device/server/device-alert.ts).
 //  노션이 실패해도 응답은 200 — 저장은 끝났고, 다음 알림 때 다시 보낸다.
