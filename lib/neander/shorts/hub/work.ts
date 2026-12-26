@@ -6,8 +6,8 @@
 //  날짜 · 완료 표시는 원래 사이트에서 고친다. (예전 독립 사이트 neander-ai-studio 의 src/lib/work.ts)
 // ============================================================
 
-import { addDays, addMonths, diffDays, firstDay, fmtMDW, fmtRange, lastDay, monthNum, monthOf } from "./gl/dates";
-import { counts, cycleDueIn, labelSteps, POST_LABEL, postState, trackOf } from "./gl/derive";
+import { addDays, addMonths, diffDays, fmtMDW, fmtRange, monthNum, monthOf } from "./gl/dates";
+import { counts, cycleDueIn, labelSteps, periodMonthOf, periodOf, POST_LABEL, postState, trackOf } from "./gl/derive";
 import type { ISODate, State } from "./gl/types";
 import { BIRTHDAY_SITE, GL_SITE } from "./sites";
 
@@ -116,7 +116,7 @@ export function birthdayWork(events: BirthdayEvent[], today: ISODate): { items: 
   return { items, notices };
 }
 
-/** 다음 달 일정이 비어 있으면 월말 며칠 전부터 알릴지 */
+/** 다음 달(10일 기준) 일정이 비어 있으면 그달 마지막 날(9일) 며칠 전부터 알릴지 */
 const PLAN_AHEAD = 10;
 
 export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" | "reports">, today: ISODate): { items: Item[]; notices: Notice[] } {
@@ -124,7 +124,8 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
   const notices: Notice[] = [];
   const thisMonth = monthOf(today);
   for (const c of s.clients.filter((c) => !c.archived)) {
-    const link = (d: ISODate, tab = "") => `${GL_SITE}/c/${c.id}?m=${monthOf(d)}${tab && `&tab=${tab}`}`;
+    // 업체 관리 사이트의 한 달 = 10일 ~ 다음 달 9일 (?m= 은 시작하는 달)
+    const link = (d: ISODate, tab = "") => `${GL_SITE}/c/${c.id}?m=${periodMonthOf(c, d)}${tab && `&tab=${tab}`}`;
     const base = { source: "gl" as const };
 
     for (const p of s.posts.filter((p) => p.clientId === c.id)) {
@@ -155,7 +156,7 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
           ...base,
           id: `g-report-${c.id}-${cycle.due}`,
           label: `${c.name} 보고서`,
-          title: `${monthNum(cycle.due)}월 보고서 송부`,
+          title: `${monthNum(periodMonthOf(c, cycle.from))}월 보고서 송부`, // 1.9 송부 = 12.10 – 1.9분 = 12월
           date: cycle.due,
           state: sent ? "done" : cycle.due < today ? "late" : "todo",
           facts: [["업체", c.name], ["다루는 기간", fmtRange(cycle.from, cycle.to)], ["보냄", sent ? `${fmtMDW(sent.date)} · ${sent.by}` : "아직"]],
@@ -187,11 +188,13 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
       if (t.turn === "us") notices.push({ id: `g-fix-${v.id}`, source: "gl", text: `${c.name} ‘${v.title}’ 수정`, why: `${fmtMDW(t.since!)}에 수정 요청을 받았습니다`, href: link(today) });
     }
 
-    const next = addMonths(thisMonth, 1);
-    for (const m of diffDays(today, lastDay(thisMonth)) < PLAN_AHEAD ? [thisMonth, next] : [thisMonth]) {
+    const nowPeriod = periodMonthOf(c, today);
+    const next = addMonths(nowPeriod, 1);
+    for (const m of diffDays(today, periodOf(c, nowPeriod).to) < PLAN_AHEAD ? [nowPeriod, next] : [nowPeriod]) {
+      const { from, to } = periodOf(c, m);
       const have =
         c.kind === "channel"
-          ? s.posts.filter((p) => p.clientId === c.id && counts(p) && p.date >= firstDay(m) && p.date <= lastDay(m)).length
+          ? s.posts.filter((p) => p.clientId === c.id && counts(p) && p.date >= from && p.date <= to).length
           : videos.filter((v) => v.month === m).length;
       if (have < c.quota) {
         notices.push({
@@ -199,7 +202,7 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
           source: "gl",
           text: `${c.name} ${monthNum(m)}월 ${c.kind === "channel" ? "업로드 일정" : "영상"} ${c.quota - have}편 비어 있음`,
           why: `월 ${c.quota}편 중 ${have}편 등록`,
-          href: link(firstDay(m)),
+          href: link(from),
         });
       }
     }

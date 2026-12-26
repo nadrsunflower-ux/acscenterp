@@ -70,8 +70,14 @@ test("보고서: 보낸 달은 끝남, 다음 송부일은 할 일", () => {
   assert.deepEqual(r.slice(0, 2).map((i) => [i.date, i.state]), [["2026-12-09", "done"], ["2027-01-09", "todo"]]);
 });
 
-test("월말에는 다음 달 빈 일정도 알린다", () => {
-  assert.deepEqual(gl({}).notices.map((n) => n.text), ["가 12월 업로드 일정 2편 비어 있음", "가 1월 업로드 일정 2편 비어 있음"]);
+test("한 달(10일 ~ 다음 달 9일)이 끝나 갈 때는 다음 달 빈 일정도 알린다", () => {
+  const empty = { clients: [channel], posts: [], videos: [], events: [], reports: [] };
+  assert.deepEqual(gl({}).notices.map((n) => n.text), ["가 12월 업로드 일정 2편 비어 있음"], "12.26 은 12월(12.10 – 1.9)이 14일 남음");
+  assert.deepEqual(glWork(empty, "2027-01-01").notices.map((n) => n.text), ["가 12월 업로드 일정 2편 비어 있음", "가 1월 업로드 일정 2편 비어 있음"]);
+  assert.equal(glWork(empty, "2027-01-01").notices[1].href.endsWith("?m=2027-01"), true);
+  const r = gl({ posts: [{ id: "p", clientId: "a", date: "2026-12-05", type: "reel", title: "x", created: at, url: "https://instagram.com/p/x" }] });
+  assert.equal(r.items[0].href.endsWith("?m=2026-11"), true, "12.5 게시물은 11월(11.4 – 12.9) 달력에서 열림");
+  assert.deepEqual(r.items.filter((i) => i.id.startsWith("g-report")).slice(0, 2).map((i) => [i.date, i.title]), [["2026-12-09", "11월 보고서 송부"], ["2027-01-09", "12월 보고서 송부"]]);
 });
 
 test("영상 전달: 수정 요청을 받은 영상을 알리고, 앞날 일정은 할 일로 둔다", () => {

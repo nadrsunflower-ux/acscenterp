@@ -21,6 +21,33 @@ export const EVENT_LABEL: Record<EventType, string> = {
 
 export const fmtNum = (n: number) => n.toLocaleString("ko-KR");
 
+/* ── 한 달 = 10일 ~ 다음 달 9일 ─────────────────────────────
+ * 뷰클린 · 바비온 모두 매달 10일을 기준으로 본다(2026-12-26). 이름은 시작하는 달: 12.10 – 1.9 = 12월.
+ * 관리를 시작한 달은 시작일부터(뷰클린 11.4 – 12.9 = 11월). 그래서 뷰클린 보고 기간과 한 달이 늘 같다. */
+
+export const MONTH_START = 10;
+
+export interface Period {
+  month: Month;
+  from: ISODate;
+  to: ISODate;
+}
+
+/** 관리를 시작한 달 = 첫 한 달 */
+export const firstPeriod = (client: Pick<Client, "startDate">): Month => monthOf(client.startDate);
+
+export function periodOf(client: Pick<Client, "startDate">, month: Month): Period {
+  const from = month === firstPeriod(client) ? client.startDate : dayInMonth(month, MONTH_START);
+  return { month, from, to: addDays(dayInMonth(addMonths(month, 1), MONTH_START), -1) };
+}
+
+/** 그날이 든 한 달(12.9 → 11월, 12.10 → 12월). 관리를 시작하기 전 날짜는 첫 달로 */
+export function periodMonthOf(client: Pick<Client, "startDate">, d: ISODate): Month {
+  const m = Number(d.slice(8)) >= MONTH_START ? monthOf(d) : addMonths(monthOf(d), -1);
+  const first = firstPeriod(client);
+  return m < first ? first : m;
+}
+
 /* ── 보고 기간 ─────────────────────────────────────────────
  * 매월 reportDay(9일)에 보내는 보고서가 다루는 기간.
  * 첫 보고서는 관리 시작일부터(뷰클린: 11.4 – 12.9), 그 뒤로는 지난 송부일 다음 날부터(12.10 – 1.9). */
