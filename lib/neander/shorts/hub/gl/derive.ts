@@ -1,7 +1,7 @@
 // GL AI STUDIO 업체 관리 사이트(gl-studio-admin · 원본 alstudio/gl-studio-web/src/lib/derive.ts)의 사본 — AI STUDIO 홈이
 // 그쪽 /api/state 를 같은 규칙으로 읽으려고 그대로 가져왔다. 그쪽 계산 · 자료 모양이 바뀌면 여기도 같이 맞춘다.
 
-import { addDays, addMonths, dayInMonth, diffDays, inRange, monthOf } from "./dates";
+import { addDays, addMonths, dayInMonth, diffDays, inRange, monthOf, weekday } from "./dates";
 import type { Client, EventType, ISODate, Month, Post, PostType, PostView, Report, Snap, Video, WorkEvent } from "./types";
 
 export const POST_LABEL: Record<PostType, string> = {
@@ -12,6 +12,7 @@ export const POST_LABEL: Record<PostType, string> = {
 };
 
 export const EVENT_LABEL: Record<EventType, string> = {
+  plan: "기획 전달",
   draft: "초본 전달",
   request: "수정 요청",
   revision: "수정본 전달",
@@ -159,13 +160,15 @@ export interface Track {
   turn: Turn;
   since?: ISODate;
   days: number;
+  /** 올릴 날이 지났는데 아직 체크하지 않음 */
+  overdue: boolean;
 }
 
 export const TURN_LABEL: Record<Turn, string> = {
   none: "전달 전",
-  client: "업체 확인 중",
+  client: "업로드 대기",
   us: "수정 중",
-  done: "확정",
+  done: "업체 업로드",
 };
 
 const byEvent = (a: WorkEvent, b: WorkEvent) => a.date.localeCompare(b.date) || a.created.at.localeCompare(b.created.at);
@@ -188,11 +191,84 @@ export function trackOf(video: Video, events: WorkEvent[], today: ISODate): Trac
     today,
   );
   const last = steps.filter((s) => !s.future && s.event.type !== "etc").at(-1)?.event;
-  const turn: Turn = !last ? "none" : last.type === "approve" ? "done" : last.type === "request" ? "us" : "client";
-  return { video, steps, turn, since: last?.date, days: last ? diffDays(last.date, today) : 0 };
+  // 업로드는 올라간 것을 보고 체크해야 끝난다. (예전 '업체 업로드' 기록이 있으면 그것도 끝난 것으로)
+  const legacy = steps.some((s) => !s.future && s.event.type === "approve");
+  const turn: Turn = video.uploaded || legacy ? "done" : !last ? "none" : last.type === "request" ? "us" : "client";
+  const since = video.uploaded?.date ?? last?.date;
+  return {
+    video,
+    steps,
+    turn,
+    since,
+    days: since ? diffDays(since, today) : 0,
+    overdue: turn !== "done" && !!video.upload && video.upload < today,
+  };
 }
 
-/** 수정 요청 받은 것 → 전달 전 → 업체 확인 중 → 확정 */
+/** 수정 요청 받은 것 → 전달 전 → 업로드 대기 → 업체 업로드 */
 const TURN_ORDER: Turn[] = ["us", "none", "client", "done"];
 export const byTurn = (a: Track, b: Track) =>
   TURN_ORDER.indexOf(a.turn) - TURN_ORDER.indexOf(b.turn) || a.video.created.at.localeCompare(b.video.created.at);
+
+/** 올릴 날 순서. 날짜가 없으면 뒤로 */
+export const byUpload = (a: Track, b: Track) =>
+  (a.video.upload ?? "9999").localeCompare(b.video.upload ?? "9999") || a.video.created.at.localeCompare(b.video.created.at);
+
+/* ── 업체 업로드 요일 (바비온: 화 · 목, 2026-12-27) ── */
+
+/** 0 = 월 … 6 = 일 */
+export const UPLOAD_DAYS = [1, 3];
+
+/** after 와 같거나 뒤인 첫 업로드 요일 */
+export function nextUploadDay(after: ISODate, days = UPLOAD_DAYS): ISODate {
+  let d = after;
+  while (!days.includes(weekday(d))) d = addDays(d, 1);
+  return d;
+}
+
+/** 첫 날부터 n편을 업로드 요일마다 한 편씩. 첫 날은 고른 날 그대로 */
+export function uploadDates(first: ISODate, n: number, days = UPLOAD_DAYS): ISODate[] {
+  const out: ISODate[] = [];
+  for (let d = first; out.length < n; d = nextUploadDay(addDays(d, 1), days)) out.push(d);
+  return out;
+}
+
+/* ── 릴스 시리즈 (뷰클린) ── */
+
+/** 시리즈 · 회차. 예전 게시물은 제목("빨지마라며느리야 3화")에서 읽는다 */
+export function seriesOf(post: Pick<Post, "type" | "title" | "series" | "ep" | "total">): { series: string; ep?: number; total?: number } | undefined {
+  if (post.type !== "reel") return;
+  if (post.series) return { series: post.series, ep: post.ep, total: post.total };
+  const m = /^(.+?)\s*(\d+)\s*화$/.exec(post.title.trim());
+  return m ? { series: m[1].trim(), ep: Number(m[2]) } : { series: post.title.trim() };
+}
+
+export const seriesTitle = (series: string, ep?: number) => (ep ? `${series} ${ep}화` : series);
+
+export interface SeriesView {
+  series: string;
+  total?: number;
+  /** 올린 회차 · 예정 회차 (회차 순) */
+  done: number[];
+  planned: number[];
+  last: ISODate;
+}
+
+/** 업체의 릴스 시리즈들. 최근에 올린 시리즈부터 */
+export function seriesList(posts: Post[], clientId: string): SeriesView[] {
+  const map = new Map<string, SeriesView>();
+  for (const p of posts.filter((p) => p.clientId === clientId)) {
+    const s = seriesOf(p);
+    if (!s) continue;
+    const row = map.get(s.series) ?? { series: s.series, done: [], planned: [], last: p.date };
+    if (s.total) row.total = s.total;
+    if (s.ep) (p.url ? row.done : row.planned).push(s.ep);
+    if (p.date > row.last) row.last = p.date;
+    map.set(s.series, row);
+  }
+  for (const r of map.values()) {
+    r.done.sort((a, b) => a - b);
+    r.planned.sort((a, b) => a - b);
+  }
+  return [...map.values()].sort((a, b) => b.last.localeCompare(a.last));
+}

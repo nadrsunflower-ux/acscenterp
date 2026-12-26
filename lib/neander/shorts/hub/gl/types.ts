@@ -10,7 +10,8 @@ export type Month = string; // "2026-12"
  */
 export type ClientKind = "channel" | "delivery";
 export type PostType = "reel" | "carousel" | "image" | "etc";
-export type EventType = "draft" | "request" | "revision" | "approve" | "etc";
+/** plan = 기획 전달(한 달 치를 한 번에). draft · approve 는 예전 기록(초본 전달 · 업체 업로드)을 읽으려고 남겨 둠 */
+export type EventType = "plan" | "draft" | "request" | "revision" | "approve" | "etc";
 export type Role = "admin" | "member";
 
 /** 누가 언제 */
@@ -38,8 +39,11 @@ export interface Post {
   clientId: string;
   date: ISODate;
   type: PostType;
-  title: string;
+  title: string; // 릴스는 "시리즈 N화"로 저장(화면 어디서나 그대로 쓰도록)
   sub?: string;
+  series?: string; // 릴스 시리즈 제목
+  ep?: number; // 회차 (N화)
+  total?: number; // 몇 부작 — 같은 시리즈의 게시물이 모두 같은 값을 가짐
   url?: string;
   cover?: string;
   assignee?: string;
@@ -64,7 +68,9 @@ export interface Video {
   id: string;
   clientId: string;
   title: string;
-  month: Month; // 몇 월분 영상인지
+  month: Month; // 몇 월분 영상인지 (한 달 = 10일 ~ 다음 달 9일)
+  upload?: ISODate; // 업체가 올릴 날 (화 · 목)
+  uploaded?: { date: ISODate; by: string }; // 올라간 것을 보고 체크한 날 · 사람
   memo?: string;
   created: Stamp;
   updated?: Stamp;

@@ -99,3 +99,19 @@ test("할 일은 기한 지남 · 이번 주 · 다음 주 · 그 뒤로 나뉜�
   const plans = items.filter((i) => i.label === "기획 마감");
   assert.deepEqual(agendaOf(plans, TODAY, "2026-12-27").map((g) => [g.title, g.items.length]), [["기한 지남", 1], ["이번 주", 1], ["다음 주", 1]]);
 });
+
+test("바비온: 같은 날 기획 전달은 한 줄, 업체 업로드는 체크 전 · 후로 상태가 다르다", () => {
+  const v = (id: string, upload: string, uploaded?: { date: string; by: string }) => ({ id, clientId: "b", title: id, month: "2026-12", upload, uploaded, created: at });
+  const plan = (videoId: string) => ({ id: `p${videoId}`, clientId: "b", date: "2026-12-08", type: "plan" as const, videoId, created: at });
+  const r = gl({
+    clients: [delivery],
+    videos: [v("가", "2026-12-24", { date: "2026-12-24", by: "선화" }), v("나", "2026-12-25"), v("다", "2026-12-26"), v("라", "2026-12-29")],
+    events: ["가", "나", "다", "라"].map(plan),
+  });
+  const plans = r.items.filter((i) => i.label === "나 기획 전달");
+  assert.deepEqual(plans.map((i) => [i.title, i.date]), [["4편", "2026-12-08"]]);
+  assert.deepEqual(
+    r.items.filter((i) => i.label === "나 업체 업로드").map((i) => [i.title, i.state]),
+    [["가", "done"], ["나", "late"], ["다", "todo"], ["라", "info"]],
+  );
+});

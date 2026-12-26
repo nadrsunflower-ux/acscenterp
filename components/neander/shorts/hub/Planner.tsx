@@ -45,7 +45,9 @@ function Jumps() {
 export function Planner() {
   const { work } = useWork();
   const asked = useSearchParams().get("m");
+  // 달력과 옆 할 일 목록을 따로 거른다
   const [only, setOnly] = useState<Source | "all">("all");
+  const [side, setSide] = useState<Source | "all">("all");
   const [more, setMore] = useState(false);
 
   if (!work) {
@@ -66,27 +68,18 @@ export function Planner() {
   const now = monthOf(today);
   const month = isMonth(asked) ? asked : now;
   const go = (m: string) => window.history.replaceState(null, "", m === now ? location.pathname : `?m=${m}`);
-  const mine = <T extends { source: Source }>(list: T[]) => list.filter((i) => only === "all" || i.source === only);
-  const items = mine(work.items);
-  const notices = mine(work.notices);
-  const agenda = agendaOf(items, today, addDays(today, 6 - weekday(today)));
+  const by = (pick: Source | "all") => <T extends { source: Source }>(list: T[]) => list.filter((i) => pick === "all" || i.source === pick);
+  const items = by(only)(work.items);
+  const sunday = addDays(today, 6 - weekday(today));
+  const agendaFor = (pick: Source | "all") => agendaOf(by(pick)(work.items), today, sunday);
+  const agenda = agendaFor(side);
+  const notices = by(side)(work.notices);
+  const countOf = (pick: Source | "all") => agendaFor(pick).reduce((n, g) => n + g.items.length, 0) + by(pick)(work.notices).length;
 
   return (
     <div className="nas">
       <div className="sec">
         <h1>류다혜 업무 관리</h1>
-        <fieldset className="only">
-          <legend className="sr">보는 일정</legend>
-          {ONLY.map(([v, text]) => (
-            <label key={v} className={v === "all" ? undefined : `s-${v}`}>
-              <input type="radio" name="only" checked={only === v} onChange={() => setOnly(v)} />
-              <span>
-                {v !== "all" && <i />}
-                {text}
-              </span>
-            </label>
-          ))}
-        </fieldset>
         <div className="sec-end">
           <Jumps />
           <GlAccount />
@@ -108,11 +101,41 @@ export function Planner() {
                 이번 달
               </button>
             )}
+            <fieldset className="only">
+              <legend className="sr">달력에 보는 일정</legend>
+              {ONLY.map(([v, text]) => (
+                <label key={v} className={v === "all" ? undefined : `s-${v}`}>
+                  <input type="radio" name="only" checked={only === v} onChange={() => setOnly(v)} />
+                  <span>
+                    {v !== "all" && <i />}
+                    {text}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
           </div>
           <Calendar from={firstDay(month)} to={lastDay(month)} today={today} items={items} />
           <p className="foot">날짜와 완료 표시는 각 사이트에서 고치면 여기에도 바뀝니다.</p>
         </section>
         <aside aria-label="할 일">
+          <div className="side-tabs" role="tablist" aria-label="보는 할 일">
+            {ONLY.map(([v, text]) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={side === v}
+                className={v === "all" ? undefined : `s-${v}`}
+                onClick={() => {
+                  setSide(v);
+                  setMore(false);
+                }}
+              >
+                {v !== "all" && <i />}
+                {text}
+                <span>{countOf(v)}</span>
+              </button>
+            ))}
+          </div>
           {agenda.map((g) => {
             const cut = g.title === "그 뒤" && !more ? LATER : Infinity;
             return (
@@ -133,7 +156,7 @@ export function Planner() {
               </section>
             );
           })}
-          {!agenda.length && <p className="none">기한이 잡힌 일이 없습니다.</p>}
+          {!agenda.length && <p className="none">{side === "all" ? "기한이 잡힌 일이 없습니다." : `${ONLY.find(([v]) => v === side)?.[1]} 할 일이 없습니다.`}</p>}
           {notices.length > 0 && (
             <section>
               <h3>

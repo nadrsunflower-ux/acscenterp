@@ -828,3 +828,56 @@
     transition: none;
   }
 }
+
+/* ── 달력 거르기는 달 옆에, 할 일 거르기는 목록 위에 (2026-12-27) ── */
+.nas .month .only {
+  margin-left: auto;
+}
+.nas .side-tabs {
+  display: flex;
+  gap: 3px;
+  margin-bottom: -10px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e4e7ee;
+}
+.nas .side-tabs button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.nas .side-tabs button[aria-selected="true"] {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.nas .side-tabs button:focus-visible {
+  outline: 3px solid #5b89ff;
+}
+.nas .side-tabs i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.nas .side-tabs span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .nas .month {
+    flex-wrap: wrap;
+  }
+  .nas .month .only {
+    margin-left: 0;
+  }
+}

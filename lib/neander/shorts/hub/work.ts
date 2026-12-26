@@ -167,8 +167,24 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
 
     const events = s.events.filter((e) => e.clientId === c.id);
     const videos = s.videos.filter((v) => v.clientId === c.id);
+    // 한 달 치 기획은 한 번에 보내므로 같은 날 기획 전달은 한 줄로 묶는다
+    const plans = new Map<ISODate, string[]>();
+    for (const e of events.filter((e) => e.type === "plan")) plans.set(e.date, [...(plans.get(e.date) ?? []), videos.find((v) => v.id === e.videoId)?.title ?? ""]);
+    for (const [d, titles] of plans) {
+      items.push({
+        ...base,
+        id: `g-plan-${c.id}-${d}`,
+        label: `${c.name} 기획 전달`,
+        title: `${titles.length}편`,
+        date: d,
+        state: d < today ? "done" : "todo",
+        facts: [["업체", c.name], ["영상", titles.filter(Boolean).join(", ")]],
+        href: link(d),
+      });
+    }
     for (const group of [...videos.map((v) => events.filter((e) => e.videoId === v.id)), events.filter((e) => !videos.some((v) => v.id === e.videoId))]) {
       for (const { event: e, label } of labelSteps(group, today)) {
+        if (e.type === "plan") continue;
         const video = videos.find((v) => v.id === e.videoId)?.title;
         items.push({
           ...base,
@@ -182,6 +198,20 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
           href: link(e.date),
         });
       }
+    }
+    // 업체가 화 · 목에 올리는 날. 올라간 것을 보고 업체 관리 사이트에서 체크해야 끝난다
+    for (const v of videos.filter((v) => v.upload)) {
+      const up = v.upload!;
+      items.push({
+        ...base,
+        id: `g-upload-${v.id}`,
+        label: `${c.name} 업체 업로드`,
+        title: v.title,
+        date: up,
+        state: v.uploaded ? "done" : up < today ? "late" : up === today ? "todo" : "info",
+        facts: [["업체", c.name], ["올라갔는지", v.uploaded ? `${fmtMDW(v.uploaded.date)} 확인 · ${v.uploaded.by}` : up <= today ? "확인 필요 — 업체 관리 사이트에서 체크" : "아직 (업체가 올림)"]],
+        href: link(up),
+      });
     }
     for (const v of videos) {
       const t = trackOf(v, events, today);
@@ -200,7 +230,7 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
         notices.push({
           id: `g-gap-${c.id}-${m}`,
           source: "gl",
-          text: `${c.name} ${monthNum(m)}월 ${c.kind === "channel" ? "업로드 일정" : "영상"} ${c.quota - have}편 비어 있음`,
+          text: `${c.name} ${monthNum(m)}월 ${c.kind === "channel" ? "업로드 일정" : "기획"} ${c.quota - have}편 비어 있음`,
           why: `월 ${c.quota}편 중 ${have}편 등록`,
           href: link(from),
         });
