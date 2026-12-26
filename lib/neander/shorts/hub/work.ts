@@ -1,0 +1,228 @@
+// ============================================================
+//  AI STUDIO 홈 — 두 업무 사이트의 자료를 류다혜 업무 일정으로 바꾸는 규칙
+// ------------------------------------------------------------
+//  생일이벤트 업무 관리(분홍) · GL AI STUDIO 업체 관리(파랑)를 읽기만 한다 — 저장하지 않는다.
+//  날짜 · 완료 표시는 원래 사이트에서 고친다. (예전 독립 사이트 neander-ai-studio 의 src/lib/work.ts)
+// ============================================================
+
+import { addDays, addMonths, diffDays, firstDay, fmtMDW, fmtRange, lastDay, monthNum, monthOf } from "./gl/dates";
+import { counts, cycleDueIn, labelSteps, POST_LABEL, postState, trackOf } from "./gl/derive";
+import type { ISODate, State } from "./gl/types";
+import { BIRTHDAY_SITE, GL_SITE } from "./sites";
+
+/** 어느 사이트에서 온 일정인지. 화면의 색(분홍 · 파랑)도 이것으로 정해집니다. */
+export type Source = "birthday" | "gl";
+
+/**
+ * todo : 해야 할 일
+ * late : 기한이 지났는데 끝났다는 표시가 없음
+ * done : 끝난 일
+ * info : 다른 사람이 맡은 일. 달력에는 보이지만 할 일 목록에는 넣지 않음
+ */
+export type ItemState = "todo" | "late" | "done" | "info";
+
+export interface Item {
+  id: string;
+  source: Source;
+  label: string; // "기획 마감"
+  title: string; // "NCT 도영"
+  date: ISODate;
+  end?: ISODate; // 여러 날 이어지는 행사
+  state: ItemState;
+  facts: [name: string, value: string][];
+  note?: string;
+  href: string;
+}
+
+/** 날짜가 없는 알림 */
+export interface Notice {
+  id: string;
+  source: Source;
+  text: string;
+  why: string;
+  href: string;
+}
+
+/** 생일이벤트 사이트(worktoolbd)의 이벤트 한 건 */
+export interface BirthdayEvent {
+  id: string;
+  title: string;
+  round: string; // "1-3" (1월 3차)
+  location: string;
+  start: ISODate | null;
+  end: ISODate | null;
+  planning: ISODate | null;
+  design: ISODate | null;
+  upload: ISODate | null;
+  notes: string;
+  completed: boolean; // 그 사이트의 '완료' = 기획을 끝냈다는 뜻으로 쓰이고 있음
+}
+
+export interface Work {
+  today: ISODate;
+  me: string;
+  items: Item[];
+  notices: Notice[];
+  /** 불러오지 못한 일정이 있으면 그 안내 */
+  failed: { birthday?: string };
+}
+
+/** 특이사항에 "선화가 할 예정"처럼 적힌 일은 그 사람 몫입니다. */
+export const ownerIn = (notes: string): string | undefined => /([가-힣]{2,4}?)(?:이가|이|가) 할 예정/.exec(notes)?.[1];
+
+export function birthdayWork(events: BirthdayEvent[], today: ISODate): { items: Item[]; notices: Notice[] } {
+  const items: Item[] = [];
+  const notices: Notice[] = [];
+  for (const e of events) {
+    // 이벤트를 만든 날이 행사 날짜로 그대로 남아 있는 경우: 기획 마감이 행사보다 늦을 수는 없습니다.
+    const dated = !!e.start && !(e.planning && e.planning > e.start);
+    const start = dated ? e.start! : undefined;
+    const end = start && e.end && e.end >= start ? e.end : start;
+    const over = !!end && end < today;
+    const owner = ownerIn(e.notes);
+    const others = !!owner && !owner.endsWith("다혜");
+
+    const facts: Item["facts"] = [];
+    if (e.round) facts.push(["차수", e.round]);
+    if (e.location) facts.push(["장소", e.location]);
+    facts.push(["행사", start ? (start === end ? fmtMDW(start) : fmtRange(start, end!)) : "날짜 미정"]);
+    if (e.planning) facts.push(["기획 마감", fmtMDW(e.planning) + (e.completed ? " · 완료" : "")]);
+    if (e.design) facts.push(["디자인 마감", fmtMDW(e.design)]);
+    if (e.upload) facts.push(["업로드", fmtMDW(e.upload)]);
+    if (others) facts.push(["담당", owner!]);
+
+    const base = { source: "birthday" as const, title: e.title, facts, note: e.notes.trim() || undefined, href: BIRTHDAY_SITE };
+    if (e.planning) {
+      const state = e.completed || over ? "done" : others ? "info" : e.planning < today ? "late" : "todo";
+      items.push({ ...base, id: `b-${e.id}-plan`, label: "기획 마감", date: e.planning, state });
+    }
+    if (e.design) items.push({ ...base, id: `b-${e.id}-design`, label: "디자인 마감", date: e.design, state: e.design < today ? "done" : "info" });
+    if (e.upload) items.push({ ...base, id: `b-${e.id}-upload`, label: "이벤트 업로드", date: e.upload, state: e.upload < today ? "done" : others ? "info" : "todo" });
+    if (start) {
+      items.push({ ...base, id: `b-${e.id}-run`, label: "행사", date: start, end, state: over ? "done" : others || start < today ? "info" : "todo" });
+    } else if (!e.completed) {
+      notices.push({
+        id: `b-${e.id}-undated`,
+        source: "birthday",
+        text: `${e.title} 행사 날짜 확인`,
+        why: e.start ? `${fmtMDW(e.start)}로 되어 있어 기획 마감보다 빠릅니다` : "행사 날짜가 비어 있습니다",
+        href: BIRTHDAY_SITE,
+      });
+    }
+  }
+  return { items, notices };
+}
+
+/** 다음 달 일정이 비어 있으면 월말 며칠 전부터 알릴지 */
+const PLAN_AHEAD = 10;
+
+export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" | "reports">, today: ISODate): { items: Item[]; notices: Notice[] } {
+  const items: Item[] = [];
+  const notices: Notice[] = [];
+  const thisMonth = monthOf(today);
+  for (const c of s.clients.filter((c) => !c.archived)) {
+    const link = (d: ISODate, tab = "") => `${GL_SITE}/c/${c.id}?m=${monthOf(d)}${tab && `&tab=${tab}`}`;
+    const base = { source: "gl" as const };
+
+    for (const p of s.posts.filter((p) => p.clientId === c.id)) {
+      const state = postState(p, today);
+      const facts: Item["facts"] = [["업체", c.name]];
+      if (p.sub) facts.push(["내용", p.sub]);
+      if (p.assignee) facts.push(["담당", p.assignee]);
+      if (state === "nolink") facts.push(["확인", "날짜가 지났는데 게시물 링크가 없습니다"]);
+      items.push({
+        ...base,
+        id: `g-post-${p.id}`,
+        label: `${c.name} ${p.type === "etc" ? "일정" : POST_LABEL[p.type]}`,
+        title: p.title,
+        date: p.date,
+        state: state === "done" ? "done" : state === "planned" ? "todo" : "late",
+        facts,
+        note: p.memo,
+        href: link(p.date),
+      });
+    }
+
+    if (c.reportDay) {
+      for (let m = monthOf(c.startDate); m <= addMonths(thisMonth, 6); m = addMonths(m, 1)) {
+        const cycle = cycleDueIn(c, m);
+        if (!cycle) continue;
+        const sent = s.reports.find((r) => r.clientId === c.id && r.due === cycle.due)?.sent;
+        items.push({
+          ...base,
+          id: `g-report-${c.id}-${cycle.due}`,
+          label: `${c.name} 보고서`,
+          title: `${monthNum(cycle.due)}월 보고서 송부`,
+          date: cycle.due,
+          state: sent ? "done" : cycle.due < today ? "late" : "todo",
+          facts: [["업체", c.name], ["다루는 기간", fmtRange(cycle.from, cycle.to)], ["보냄", sent ? `${fmtMDW(sent.date)} · ${sent.by}` : "아직"]],
+          href: `${GL_SITE}/c/${c.id}?tab=reports`,
+        });
+      }
+    }
+
+    const events = s.events.filter((e) => e.clientId === c.id);
+    const videos = s.videos.filter((v) => v.clientId === c.id);
+    for (const group of [...videos.map((v) => events.filter((e) => e.videoId === v.id)), events.filter((e) => !videos.some((v) => v.id === e.videoId))]) {
+      for (const { event: e, label } of labelSteps(group, today)) {
+        const video = videos.find((v) => v.id === e.videoId)?.title;
+        items.push({
+          ...base,
+          id: `g-event-${e.id}`,
+          label: `${c.name} ${label}`,
+          title: video ?? e.text ?? label,
+          date: e.date,
+          state: e.date < today ? "done" : "todo",
+          facts: [["업체", c.name]],
+          note: video ? e.text : undefined,
+          href: link(e.date),
+        });
+      }
+    }
+    for (const v of videos) {
+      const t = trackOf(v, events, today);
+      if (t.turn === "us") notices.push({ id: `g-fix-${v.id}`, source: "gl", text: `${c.name} ‘${v.title}’ 수정`, why: `${fmtMDW(t.since!)}에 수정 요청을 받았습니다`, href: link(today) });
+    }
+
+    const next = addMonths(thisMonth, 1);
+    for (const m of diffDays(today, lastDay(thisMonth)) < PLAN_AHEAD ? [thisMonth, next] : [thisMonth]) {
+      const have =
+        c.kind === "channel"
+          ? s.posts.filter((p) => p.clientId === c.id && counts(p) && p.date >= firstDay(m) && p.date <= lastDay(m)).length
+          : videos.filter((v) => v.month === m).length;
+      if (have < c.quota) {
+        notices.push({
+          id: `g-gap-${c.id}-${m}`,
+          source: "gl",
+          text: `${c.name} ${monthNum(m)}월 ${c.kind === "channel" ? "업로드 일정" : "영상"} ${c.quota - have}편 비어 있음`,
+          why: `월 ${c.quota}편 중 ${have}편 등록`,
+          href: link(firstDay(m)),
+        });
+      }
+    }
+  }
+  return { items, notices };
+}
+
+export const byDate = (a: Item, b: Item) => a.date.localeCompare(b.date) || a.source.localeCompare(b.source) || a.title.localeCompare(b.title, "ko");
+
+export interface Agenda {
+  title: string;
+  late?: boolean;
+  items: Item[];
+}
+
+/** 할 일 목록은 두 달 앞까지만. 달력에서는 더 뒤도 볼 수 있습니다. */
+const AHEAD = 60;
+
+/** 할 일 목록: 기한 지남 → 이번 주 → 다음 주 → 그 뒤. 한 주는 월요일에 시작합니다. */
+export function agendaOf(items: Item[], today: ISODate, sunday: ISODate): Agenda[] {
+  const open = items.filter((i) => i.state === "todo" && i.date <= addDays(today, AHEAD)).sort(byDate);
+  const nextSunday = addDays(sunday, 7);
+  return [
+    { title: "기한 지남", late: true, items: items.filter((i) => i.state === "late").sort(byDate) },
+    { title: "이번 주", items: open.filter((i) => i.date >= today && i.date <= sunday) },
+    { title: "다음 주", items: open.filter((i) => i.date > sunday && i.date <= nextSunday) },
+    { title: "그 뒤", items: open.filter((i) => i.date > nextSunday) },
+  ].filter((g) => g.items.length);
+}

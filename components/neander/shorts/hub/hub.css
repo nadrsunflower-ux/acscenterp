@@ -1,0 +1,830 @@
+/* ============================================================
+   AI STUDIO 홈 · 류다혜 캘린더 — 예전 독립 사이트(neander-ai-studio)의 모양을 그대로
+   ------------------------------------------------------------
+   임원진 회의 자료(스튜디오 디자인)의 남색 · 라임에, 분홍 = 생일이벤트 · 파랑 = GL AI STUDIO.
+   바로가기 · 달력 · 할 일 목록이 모두 같은 약속을 따른다.
+   ERP 의 다른 화면에 새지 않도록 모든 규칙을 .nas 안에만 둔다 (창으로 뜨는 자세히 보기도 .nas 를 단다).
+   ============================================================ */
+.nas {
+  --navy: #080d2b;
+  --navy-2: #1b2550;
+  --lime: #d3ff65;
+  --ink: #101429;
+  --ink-2: #3c4459;
+  --muted: #5f6678;
+  --line: #dfe2e9;
+  --line-2: #eceef3;
+  --page: #f4f5f7;
+  --card: #fff;
+  --red: #c42f2f;
+  --red-soft: #fdeaea;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.015em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.nas .s-birthday {
+  --c: #a3317a;
+  --soft: #f6e4f0;
+  --deep: #7d1f5b;
+}
+.nas .s-gl {
+  --c: #2455f5;
+  --soft: #e3eaff;
+  --deep: #1a3fc4;
+}
+.nas.s-birthday {
+  --c: #a3317a;
+  --soft: #f6e4f0;
+  --deep: #7d1f5b;
+}
+.nas.s-gl {
+  --c: #2455f5;
+  --soft: #e3eaff;
+  --deep: #1a3fc4;
+}
+.nas h1,
+.nas h2,
+.nas h3,
+.nas p,
+.nas dl,
+.nas dd,
+.nas ul,
+.nas fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.nas ul {
+  list-style: none;
+}
+.nas h1,
+.nas h2,
+.nas h3 {
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+.nas a {
+  color: inherit;
+  text-decoration: none;
+}
+.nas svg {
+  display: block;
+  flex: none;
+}
+.nas button,
+.nas input {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.nas button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+.nas :focus-visible {
+  outline: 3px solid #5b89ff;
+  outline-offset: 2px;
+}
+.nas .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── 홈: 바로가기 ── */
+.nas .hero {
+  padding: 36px 32px 34px;
+  border-radius: 24px;
+  background: var(--navy);
+  color: #fff;
+}
+.nas .big {
+  font-family: var(--font-wide), "Pretendard Variable", Pretendard, sans-serif;
+  font-stretch: 118%;
+  font-weight: 800;
+  font-size: clamp(22px, 6vw, 96px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.nas .big span {
+  color: var(--lime);
+}
+.nas .doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 36px;
+}
+.nas .door {
+  display: flex;
+  flex-direction: column;
+  min-height: 218px;
+  padding: 24px 26px 22px;
+  border-radius: 22px;
+  transition: transform 0.18s;
+}
+.nas .door.s-birthday {
+  background: #f2ddec;
+  color: #4d1238;
+}
+.nas .door.s-gl {
+  background: #2455f5;
+  color: #fff;
+}
+.nas .door:hover {
+  transform: translateY(-4px);
+}
+.nas .door:focus-visible {
+  outline-color: var(--lime);
+  outline-offset: 4px;
+}
+.nas .door-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  font-weight: 600;
+}
+.nas .door strong {
+  margin-top: auto;
+  font-size: clamp(23px, 2.7vw, 36px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.nas .door-foot {
+  margin-top: 12px;
+  font-weight: 500;
+}
+.nas .door-foot b {
+  margin-right: 9px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--navy);
+  color: var(--lime);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nas .door-foot b.late {
+  background: #fff;
+  color: var(--red);
+}
+
+/* ── 본문 ── */
+.nas .body {
+  padding-top: 32px;
+}
+.nas .sec {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 20px;
+}
+.nas .sec h1,
+.nas .sec h2 {
+  font-size: 28px;
+  font-weight: 800;
+}
+.nas .sec p {
+  color: var(--muted);
+}
+.nas .sec-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-left: auto;
+}
+.nas .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 17px;
+  border-radius: 99px;
+  font-size: 14.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nas .btn.dark {
+  background: var(--navy);
+  color: #fff;
+}
+.nas .btn.dark:hover {
+  background: var(--navy-2);
+}
+.nas .btn.line {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 13.5px;
+}
+.nas .btn.line:hover {
+  border-color: var(--muted);
+}
+.nas .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.nas .warn {
+  margin-bottom: 14px;
+  padding: 11px 15px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: #8f1f1f;
+  font-weight: 500;
+}
+/* 업체 관리 계정 · 두 사이트 바로가기 (예전 맨 위 띠에 있던 것) */
+.nas .jump,
+.nas .who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.nas .jump:hover,
+.nas .who:hover {
+  color: var(--ink);
+}
+.nas .jump i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--c);
+}
+
+/* ── 보는 일정 ── */
+.nas .only {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 99px;
+  background: #e4e7ee;
+}
+.nas .only label {
+  position: relative;
+}
+.nas .only input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.nas .only span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 15px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.nas .only i,
+.nas .row i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.nas .only input:checked + span {
+  background: var(--card);
+  color: var(--ink);
+}
+.nas .only input:focus-visible + span {
+  outline: 3px solid #5b89ff;
+}
+
+/* ── 달력 ── */
+.nas .plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 32px;
+  align-items: start;
+}
+.nas .month {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin-bottom: 12px;
+}
+.nas .month h2 {
+  min-width: 142px;
+  font-size: 21px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.nas .month > button:not(.btn) {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 99px;
+}
+.nas .month > button:not(.btn):hover {
+  background: #e4e7ee;
+}
+.nas .month .btn {
+  margin-left: 8px;
+}
+.nas .cal {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  overflow: hidden;
+}
+.nas .cal-head {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--navy);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+}
+.nas .cal-head span {
+  padding: 8px 0;
+}
+.nas .cal-head span:last-child {
+  color: #ffc2c2;
+}
+.nas .week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 4px;
+  min-height: 116px;
+  border-top: 1px solid var(--line-2);
+}
+.nas .cell {
+  border-left: 1px solid var(--line-2);
+  padding: 7px 8px;
+}
+.nas .cell:first-child {
+  border-left: 0;
+}
+.nas .cell time {
+  display: inline-block;
+  min-width: 24px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.nas .cell.sun time {
+  color: var(--red);
+}
+.nas .cell.out {
+  background: #f7f8fa;
+}
+.nas .cell.out time {
+  color: #868d9d;
+}
+.nas .cell.today {
+  background: #f8ffe6;
+}
+.nas .cell.today time {
+  padding: 0 7px;
+  margin-left: -4px;
+  border-radius: 99px;
+  background: var(--navy);
+  color: var(--lime);
+  text-align: center;
+}
+/* 첫 줄은 날짜 자리 */
+.nas .week::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1;
+  height: 31px;
+}
+.nas .band {
+  z-index: 1;
+  margin: 0 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--c);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nas .band small {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.nas .band.cut-l {
+  margin-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.nas .band.cut-r {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.nas .band.is-done {
+  background: var(--soft);
+  color: var(--deep);
+}
+.nas .chips {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 5px 8px;
+  min-width: 0;
+}
+.nas .chip {
+  display: block;
+  width: 100%;
+  padding: 5px 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--soft);
+  line-height: 1.32;
+}
+.nas .chip small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--deep);
+}
+.nas .chip b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.nas .chip:hover,
+.nas .band:hover {
+  box-shadow: 0 0 0 2px var(--c);
+}
+/* 끝난 일은 물러나고, 다른 사람 몫은 테두리만, 지난 일은 빨갛게 */
+.nas .chip.is-done {
+  background: #f1f2f5;
+}
+.nas .chip.is-done small,
+.nas .chip.is-done b {
+  color: var(--muted);
+}
+.nas .chip.is-done b {
+  font-weight: 600;
+}
+.nas .chip.is-info {
+  border: 1px dashed var(--c);
+  background: var(--card);
+}
+.nas .chip.is-late {
+  background: var(--red);
+}
+.nas .chip.is-late small,
+.nas .chip.is-late b {
+  color: #fff;
+}
+.nas .foot {
+  margin-top: 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+/* ── 할 일 ── */
+.nas aside {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-top: 8px;
+}
+.nas aside h3 {
+  padding-bottom: 9px;
+  border-bottom: 2px solid var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+}
+.nas aside h3 span {
+  margin-left: 3px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.nas aside .late h3 {
+  border-color: var(--red);
+  color: var(--red);
+}
+.nas aside .late h3 span,
+.nas aside .late em {
+  color: var(--red);
+}
+.nas aside li {
+  border-bottom: 1px solid var(--line);
+}
+.nas aside .btn {
+  margin-top: 12px;
+}
+.nas .row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 0;
+}
+.nas .row i {
+  margin-top: 6px;
+}
+.nas .row b {
+  display: block;
+  font-weight: 700;
+}
+.nas .row small {
+  display: block;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.nas .row em {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nas .row:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.nas .none {
+  color: var(--muted);
+}
+
+/* ── 자세히 (창 — 그 자체가 .nas) ── */
+.nas.detail {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.nas.detail::backdrop {
+  background: rgb(8 13 43 / 0.55);
+}
+.nas .detail-in {
+  padding: 22px 26px 26px;
+}
+.nas .detail-in header,
+.nas .detail-in header p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nas .detail-in header button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -4px -10px -4px auto;
+  border-radius: 99px;
+}
+.nas .detail-in header button:hover {
+  background: var(--page);
+}
+.nas .tag {
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--soft);
+  color: var(--deep);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.nas .dday {
+  font-weight: 700;
+}
+.nas .dday.late {
+  color: var(--red);
+}
+.nas .detail-in h2 {
+  margin-top: 14px;
+  font-size: 25px;
+  font-weight: 800;
+}
+.nas .detail-in .when {
+  margin-top: 3px;
+  font-size: 16px;
+  color: var(--ink-2);
+}
+.nas .detail-in dl {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.nas .detail-in dl > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.nas .detail-in dt {
+  color: var(--muted);
+}
+.nas .detail-in dd {
+  font-weight: 600;
+}
+.nas .detail-in .note {
+  margin-top: 16px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: var(--page);
+  white-space: pre-line;
+}
+.nas .btn.source {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 20px;
+  background: var(--c);
+  color: #fff;
+}
+.nas .btn.source:hover {
+  background: var(--deep);
+}
+
+/* ── 로그인 · 불러오는 중 ── */
+.nas .gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 260px;
+  padding: 32px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink-2);
+}
+.nas .gate form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(360px, 100%);
+}
+.nas .gate h3 {
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.nas .gate h3 + p {
+  margin-top: -8px;
+}
+.nas .gate label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.nas .gate input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 5px;
+  padding: 0 14px;
+  border: 1px solid #c3c8d4;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+}
+.nas .gate form .btn {
+  min-height: 46px;
+}
+.nas .gate .warn {
+  margin: 0;
+}
+.nas .gate .small {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.nas .gate .small a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 1100px) {
+  .nas .plan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nas .plan aside {
+    padding-top: 0;
+  }
+}
+@media (max-width: 760px) {
+  .nas .hero {
+    padding: 20px 16px 18px;
+    border-radius: 18px;
+  }
+  .nas .doors {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .nas .door {
+    min-height: 146px;
+    padding: 18px 18px 17px;
+    border-radius: 18px;
+  }
+  .nas .body {
+    padding-top: 26px;
+  }
+  .nas .sec h1,
+  .nas .sec h2 {
+    font-size: 23px;
+  }
+  .nas .sec-end {
+    margin-left: 0;
+  }
+  .nas .jump {
+    display: none;
+  }
+  .nas .only span {
+    padding: 6px 12px;
+  }
+  .nas .cal {
+    margin: 0 -10px;
+    border-radius: 14px;
+  }
+  .nas .week {
+    min-height: 82px;
+    row-gap: 3px;
+  }
+  .nas .cell {
+    padding: 4px 3px;
+  }
+  .nas .cell time {
+    min-width: 20px;
+    font-size: 12px;
+    line-height: 20px;
+  }
+  .nas .cell.today time {
+    margin-left: 0;
+    padding: 0 5px;
+  }
+  .nas .week::before {
+    height: 24px;
+  }
+  .nas .band {
+    margin: 0 2px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-size: 11px;
+    text-overflow: clip;
+  }
+  .nas .band small,
+  .nas .chip small {
+    display: none;
+  }
+  .nas .chips {
+    gap: 3px;
+    padding: 0 2px 5px;
+  }
+  .nas .chip {
+    padding: 3px 3px 3px 4px;
+    border-radius: 4px;
+  }
+  .nas .chip b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    font-size: 11px;
+    word-break: break-all;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nas .door {
+    transition: none;
+  }
+}

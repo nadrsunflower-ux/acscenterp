@@ -12,8 +12,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   Building2,
   CircleDollarSign,
-  CircleUserRound,
-  FileSignature,
   ArrowLeftRight,
   Bot,
   Boxes,
@@ -39,29 +37,23 @@ import {
   ListChecks,
   MessageCircle,
   Package,
-  Newspaper,
-  PenLine,
   Plug,
-  Radar,
   RefreshCw,
   Rocket,
   Scale,
   ScrollText,
   Send,
-  Sparkles,
   Server,
-  Telescope,
   TrendingUp,
   Users,
   Wallet,
   Banknote,
-  FolderKanban,
   Receipt,
   WalletCards,
 } from "lucide-react";
 
 /** 사이드바 배지 키 — 값은 ShellContext.badges 에서 온다 */
-export type BadgeKey = "requests" | "messenger" | "mail" | "finance-review" | "sales-review" | "shorts-attention";
+export type BadgeKey = "requests" | "messenger" | "mail" | "finance-review" | "sales-review";
 
 export interface NavItem {
   href: string;
@@ -110,7 +102,7 @@ export const GLOBAL_NAV: NavGroup[] = [
   },
   {
     label: "콘텐츠",
-    items: [{ href: "/neander/shorts", label: "AI STUDIO", icon: Clapperboard, badge: "shorts-attention" }],
+    items: [{ href: "/neander/shorts", label: "AI STUDIO", icon: Clapperboard }],
   },
   {
     label: "조직",
@@ -219,60 +211,26 @@ export const SALES_NAV: NavGroup[] = [
 ];
 
 /**
- * AI STUDIO 메뉴는 **영상 한 편이 만들어지는 순서**로 읽힌다.
- * (주소 · 코드 이름은 처음 이름인 shorts 그대로 — 화면에 보이는 이름만 AI STUDIO · 영상)
+ * AI STUDIO 메뉴 (2026-12-26 개편 — 영상 제작 · 업체 · 기획 · 게시 화면을 걷어 냄)
+ * (주소 · 코드 이름은 처음 이름인 shorts 그대로 — 화면에 보이는 이름만 AI STUDIO)
  *
- *   기획      : 소재 발굴 → 성공 공식          (무엇을 · 어떤 구성으로)
- *   제작      : 영상 · 고객사                  (영상 한 편 = 소스 · 쿠팡 확인 · 대본 · 편집 · 게시가 한 화면)
- *   게시·성과 : 게시 현황 · 성과 비교           (올라갔나 · 무엇이 클릭·구매로 이어졌나)
- *   사람별    : 사용자별 현황 · 내 채널·연결    (사람마다 YouTube·Instagram·쿠팡 키를 따로 · 관리자는 몰아보기)
+ *   AI STUDIO : 홈 · 류다혜 캘린더   (생일이벤트 · GL AI STUDIO 업체 관리 두 사이트 바로가기와 일정 — 읽기만)
+ *   사람별    : 연결 · AI 사용료      (내 쿠팡 · YouTube 키와 서버 연결 상태 · 오픈라우터 키마다 쓴 돈)
  */
 export const SHORTS_NAV: NavGroup[] = [
   {
     label: "AI STUDIO",
     items: [
-      { href: "/neander/shorts", label: "대시보드", icon: LayoutDashboard, exact: true },
-      // 채널 하나 = 프로젝트 (살림설계사무소 · AI 쿠팡 채널 …) — 위 툴바에서 고르면 아래 메뉴가 그 프로젝트 것으로
-      { href: "/neander/shorts/spaces", label: "영상 프로젝트", icon: FolderKanban },
-      // 브랜드 대행 업체 — 계약 · 브리프 · 대행 프로젝트 · 재무 계약 · 계약서 · 월 N편 · 승인 · 월간 보고
-      { href: "/neander/shorts/clients", label: "업체", icon: Building2 },
-      // 업체마다의 계약 조건 · 재무 계약(받을 돈 · 연체) · 계약서를 한 표로 — 고치는 곳은 업체 상세 「재무 · 계약서」
-      { href: "/neander/shorts/contracts", label: "계약", icon: FileSignature },
-      // 촬영 · 미팅 · 마감 + 게시 예약 · 고객 검토 · 업체 계약 · 받을 돈이 저절로 모이는 달력
-      { href: "/neander/shorts/calendar", label: "일정", icon: CalendarDays },
-    ],
-  },
-  {
-    label: "기획",
-    items: [
-      // 매일 아침 AI 브리핑 · 네이버 검색어 추이 · 채널 모니터링 · 트렌드 노트
-      { href: "/neander/shorts/market", label: "시장 트렌드", icon: Newspaper },
-      { href: "/neander/shorts/trends", label: "소재 발굴", icon: Radar },
-      { href: "/neander/shorts/scout", label: "바이럴 형식", icon: Telescope },
-      { href: "/neander/shorts/templates", label: "성공 공식", icon: Sparkles },
-    ],
-  },
-  {
-    label: "제작",
-    items: [
-      { href: "/neander/shorts/projects", label: "영상", icon: Clapperboard },
-      // 제품 사진 · 정보 + 분석(형식 카드 · 성공 공식 · 레이더)으로 대본을 쓰고 대화로 고친다
-      { href: "/neander/shorts/scripts", label: "대본 작성기", icon: PenLine },
-    ],
-  },
-  {
-    label: "게시·성과",
-    items: [
-      { href: "/neander/shorts/publish", label: "게시 현황", icon: Send, badge: "shorts-attention" },
-      { href: "/neander/shorts/analytics", label: "성과 비교", icon: ChartColumn },
+      // 두 업무 사이트 바로가기 + 이번 주 · 다음 주 일정 (shorts/hub)
+      { href: "/neander/shorts", label: "홈", icon: LayoutDashboard, exact: true },
+      // 한 달 달력 · 기한별 할 일 · 확인할 것
+      { href: "/neander/shorts/dahye", label: "류다혜 캘린더", icon: CalendarDays },
     ],
   },
   {
     label: "사람별",
     items: [
-      { href: "/neander/shorts/team", label: "사용자별 현황", icon: Users },
-      // 같은 계정 관리 화면의 두 구간 — 내 채널(게시 계정 · 프로젝트 귀속) · 연결(키 · 토큰 · 서버 준비)
-      { href: "/neander/shorts/accounts", label: "내 채널", icon: CircleUserRound, exact: true },
+      // 키 · 토큰 · 쿠팡 키 · 서버 연결 상태
       { href: "/neander/shorts/accounts/connect", label: "연결", icon: Plug },
       // 오픈라우터 키마다 쓴 돈 — 사람 · 달 · 충전 잔액 · 한도 (관리자만)
       { href: "/neander/shorts/usage", label: "AI 사용료", icon: CircleDollarSign },

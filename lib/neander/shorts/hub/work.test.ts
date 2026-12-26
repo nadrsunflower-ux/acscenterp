@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { agendaOf, birthdayWork, glWork, ownerIn, type BirthdayEvent } from "./work";
+import { toEvent } from "./server/birthday";
+import type { Client, State } from "./gl/types";
+
+const TODAY = "2026-12-26";
+const ev = (p: Partial<BirthdayEvent>): BirthdayEvent => ({
+  id: "x", title: "아티스트", round: "1-1", location: "아이디", start: "2027-01-31", end: "2027-02-01",
+  planning: "2026-12-31", design: "2027-01-06", upload: null, notes: "", completed: false, ...p,
+});
+const states = (e: BirthdayEvent) => Object.fromEntries(birthdayWork([e], TODAY).items.map((i) => [i.label, i.state]));
+
+test("저장된 시각을 한국 날짜로 읽는다", () => {
+  const e = toEvent({
+    name: "projects/p/databases/(default)/documents/eventTasks/abc",
+    fields: { title: { stringValue: " NCT 도영 " }, planningDeadline: { timestampValue: "2026-12-30T15:00:00Z" }, roundMonth: { integerValue: "1" }, roundSession: { integerValue: "1" } },
+  });
+  assert.deepEqual([e.id, e.title, e.planning, e.round, e.completed], ["abc", "NCT 도영", "2026-12-31", "1-1", false]);
+});
+
+test("기획 마감: 남았으면 할 일, 지났으면 기한 지남, 완료면 끝남", () => {
+  assert.deepEqual(states(ev({})), { "기획 마감": "todo", "디자인 마감": "info", 행사: "todo" });
+  assert.equal(states(ev({ planning: "2026-12-20" }))["기획 마감"], "late");
+  assert.equal(states(ev({ planning: "2026-12-20", completed: true }))["기획 마감"], "done");
+});
+
+test("행사가 끝났으면 완료 표시가 없어도 기한 지남으로 띄우지 않는다", () => {
+  assert.equal(states(ev({ planning: "2026-09-30", design: null, start: "2026-10-26", end: "2026-10-27" }))["기획 마감"], "done");
+});
+
+test("행사가 기획 마감보다 빠르면 날짜 미정으로 보고 알린다", () => {
+  const r = birthdayWork([ev({ start: "2026-12-25", end: "2026-12-25", planning: "2027-01-13" })], TODAY);
+  assert.equal(r.items.some((i) => i.label === "행사"), false);
+  assert.equal(r.items.find((i) => i.label === "기획 마감")?.state, "todo");
+  assert.equal(r.notices.length, 1);
+});
+
+test("선화가 할 예정이면 다혜의 할 일에서 뺀다", () => {
+  assert.equal(ownerIn("선화가 할 예정"), "선화");
+  assert.equal(ownerIn("서치벤 미리 풀어두기"), undefined);
+  assert.deepEqual(states(ev({ notes: "선화가 할 예정" })), { "기획 마감": "info", "디자인 마감": "info", 행사: "info" });
+  assert.equal(states(ev({ notes: "다혜가 할 예정" }))["기획 마감"], "todo");
+});
+
+const at = { at: "2026-12-01T00:00:00Z", by: "선화" };
+const channel: Client = { id: "a", name: "가", nameEn: "A", kind: "channel", contract: "", quota: 2, note: "", color: "#000", startDate: "2026-11-04", reportDay: 9 };
+const delivery: Client = { ...channel, id: "b", name: "나", kind: "delivery", reportDay: null };
+const gl = (p: Partial<State>) => glWork({ clients: [channel], posts: [], videos: [], events: [], reports: [], ...p }, TODAY);
+
+test("업로드: 링크 있으면 끝남, 앞날이면 할 일, 지났는데 링크 없으면 기한 지남", () => {
+  const post = (id: string, date: string, url?: string) => ({ id, clientId: "a", date, type: "reel" as const, title: id, url, created: at });
+  const { items } = gl({ posts: [post("p1", "2026-12-20", "https://x"), post("p2", "2026-12-28"), post("p3", "2026-12-24")] });
+  assert.deepEqual(items.filter((i) => i.id.startsWith("g-post")).map((i) => i.state), ["done", "todo", "late"]);
+});
+
+test("보고서: 보낸 달은 끝남, 다음 송부일은 할 일", () => {
+  const { items } = gl({ reports: [{ clientId: "a", due: "2026-12-09", from: "2026-11-04", to: "2026-12-09", files: [], sent: { date: "2026-12-09", by: "선화" } }] });
+  const r = items.filter((i) => i.id.startsWith("g-report"));
+  assert.deepEqual(r.slice(0, 2).map((i) => [i.date, i.state]), [["2026-12-09", "done"], ["2027-01-09", "todo"]]);
+});
+
+test("월말에는 다음 달 빈 일정도 알린다", () => {
+  assert.deepEqual(gl({}).notices.map((n) => n.text), ["가 12월 업로드 일정 2편 비어 있음", "가 1월 업로드 일정 2편 비어 있음"]);
+});
+
+test("영상 전달: 수정 요청을 받은 영상을 알리고, 앞날 일정은 할 일로 둔다", () => {
+  const r = gl({
+    clients: [delivery],
+    videos: [{ id: "v", clientId: "b", title: "1편", month: "2026-12", created: at }],
+    events: [
+      { id: "e1", clientId: "b", videoId: "v", date: "2026-12-20", type: "draft", created: at },
+      { id: "e2", clientId: "b", videoId: "v", date: "2026-12-24", type: "request", text: "자막", created: at },
+      { id: "e3", clientId: "b", videoId: "v", date: "2026-12-29", type: "revision", created: at },
+    ],
+  });
+  assert.deepEqual(r.items.map((i) => [i.label, i.state]), [["나 초본 전달", "done"], ["나 수정 요청", "done"], ["나 수정본 1차", "todo"]]);
+  assert.ok(r.notices.some((n) => n.text === "나 ‘1편’ 수정"));
+});
+
+test("할 일은 기한 지남 · 이번 주 · 다음 주 · 그 뒤로 나뉜다", () => {
+  const { items } = birthdayWork([ev({ id: "1", planning: "2026-12-20" }), ev({ id: "2", planning: "2026-12-27" }), ev({ id: "3", planning: "2026-12-31" })], TODAY);
+  const plans = items.filter((i) => i.label === "기획 마감");
+  assert.deepEqual(agendaOf(plans, TODAY, "2026-12-27").map((g) => [g.title, g.items.length]), [["기한 지남", 1], ["이번 주", 1], ["다음 주", 1]]);
+});

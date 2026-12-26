@@ -1,13 +1,11 @@
 "use client";
 
 // 자료를 받기 전 · 권한이 없을 때 · 받다 실패했을 때를 한 곳에서 (화면마다 되풀이하지 않게)
-import { Fragment, useEffect, type ReactNode } from "react";
+// (2026-12-26 — 프로젝트 고르기 · 「보기」 · 프로젝트 띠 · 모바일 하단 메뉴는 그 화면들과 함께 걷어 냈다)
+import { useEffect, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { Button, EmptyState, ErrorState, LoadingState } from "@/components/neander/ui";
 import { useShorts } from "./ShortsProvider";
-import { useShell } from "@/components/neander/shell/context";
-import { ShortsScope, ShortsSpaceSwitch } from "./ShortsScope";
-import { StudioContextBar, StudioMobileNav } from "./StudioChrome";
 
 /**
  * 창 · 팝업도 13px 이상으로 — 창(Dialog)은 body 로 올라가 레이아웃의 data-nd-text 밖에 그려진다.
@@ -26,8 +24,7 @@ function useComfortableBody() {
 }
 
 export function ShortsGate({ children }: { children: ReactNode }) {
-  const { data, loading, error, refresh, space } = useShorts();
-  const { isMobile } = useShell();
+  const { data, loading, error, refresh } = useShorts();
   useComfortableBody();
   if (loading && !data) return <LoadingState label="AI STUDIO 자료를 불러오는 중…" />;
   if (!data && error && /권한/.test(error)) {
@@ -42,15 +39,5 @@ export function ShortsGate({ children }: { children: ReactNode }) {
       />
     );
   }
-  return (
-    <>
-      {/* 데스크톱은 툴바에, 모바일은 프로젝트 띠 안에 (StudioContextBar) */}
-      {!isMobile && <ShortsSpaceSwitch />}
-      {!isMobile && <ShortsScope />}
-      <StudioContextBar />
-      {/* 프로젝트를 바꾸면 화면을 새로 그린다 — 화면마다 받은 자료(레이더 · 바이럴 형식 · 시장 트렌드 · 대본)를 그 프로젝트 것으로 다시 받게 */}
-      <Fragment key={space}>{children}</Fragment>
-      <StudioMobileNav />
-    </>
-  );
+  return <>{children}</>;
 }
