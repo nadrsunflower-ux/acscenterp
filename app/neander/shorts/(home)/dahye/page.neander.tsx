@@ -1,7 +1,7 @@
 "use client";
 
 // ============================================================
-//  류다혜 업무 캘린더 — 한 달 달력 · 기한별 할 일 · 확인할 것 (components/neander/shorts/hub/Planner)
+//  류다혜 업무 관리 — 한 달 달력 · 기한별 할 일 · 확인할 것 (components/neander/shorts/hub/Planner)
 // ============================================================
 
 import { Suspense } from "react";

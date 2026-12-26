@@ -214,7 +214,7 @@ export const SALES_NAV: NavGroup[] = [
  * AI STUDIO 메뉴 (2026-12-26 개편 — 영상 제작 · 업체 · 기획 · 게시 화면을 걷어 냄)
  * (주소 · 코드 이름은 처음 이름인 shorts 그대로 — 화면에 보이는 이름만 AI STUDIO)
  *
- *   AI STUDIO : 홈 · 류다혜 캘린더   (생일이벤트 · GL AI STUDIO 업체 관리 두 사이트 바로가기와 일정 — 읽기만)
+ *   AI STUDIO : 홈 · 류다혜 업무 관리   (생일이벤트 · GL AI STUDIO 업체 관리 두 사이트 바로가기와 일정 — 읽기만)
  *   사람별    : 연결 · AI 사용료      (내 쿠팡 · YouTube 키와 서버 연결 상태 · 오픈라우터 키마다 쓴 돈)
  */
 export const SHORTS_NAV: NavGroup[] = [
@@ -224,7 +224,7 @@ export const SHORTS_NAV: NavGroup[] = [
       // 두 업무 사이트 바로가기 + 이번 주 · 다음 주 일정 (shorts/hub)
       { href: "/neander/shorts", label: "홈", icon: LayoutDashboard, exact: true },
       // 한 달 달력 · 기한별 할 일 · 확인할 것
-      { href: "/neander/shorts/dahye", label: "류다혜 캘린더", icon: CalendarDays },
+      { href: "/neander/shorts/dahye", label: "류다혜 업무 관리", icon: CalendarDays },
     ],
   },
   {

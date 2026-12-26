@@ -2,6 +2,7 @@
 //  AI STUDIO 홈 — 두 업무 사이트의 자료를 류다혜 업무 일정으로 바꾸는 규칙
 // ------------------------------------------------------------
 //  생일이벤트 업무 관리(분홍) · GL AI STUDIO 업체 관리(파랑)를 읽기만 한다 — 저장하지 않는다.
+//  생일이벤트는 기획 마감과 행사 하루 전 '디피&포장'만 일정으로 만든다 (행사 자체는 띄우지 않음, 2026-12-26).
 //  날짜 · 완료 표시는 원래 사이트에서 고친다. (예전 독립 사이트 neander-ai-studio 의 src/lib/work.ts)
 // ============================================================
 
@@ -91,15 +92,17 @@ export function birthdayWork(events: BirthdayEvent[], today: ISODate): { items: 
     if (e.upload) facts.push(["업로드", fmtMDW(e.upload)]);
     if (others) facts.push(["담당", owner!]);
 
+    // 달력 · 할 일에는 다혜가 할 두 가지만 — 기획 마감, 행사 하루 전 디피&포장.
+    // 행사 날짜 · 디자인 마감 · 업로드는 눌렀을 때 보이는 내용(facts)에만 남긴다.
     const base = { source: "birthday" as const, title: e.title, facts, note: e.notes.trim() || undefined, href: BIRTHDAY_SITE };
     if (e.planning) {
       const state = e.completed || over ? "done" : others ? "info" : e.planning < today ? "late" : "todo";
       items.push({ ...base, id: `b-${e.id}-plan`, label: "기획 마감", date: e.planning, state });
     }
-    if (e.design) items.push({ ...base, id: `b-${e.id}-design`, label: "디자인 마감", date: e.design, state: e.design < today ? "done" : "info" });
-    if (e.upload) items.push({ ...base, id: `b-${e.id}-upload`, label: "이벤트 업로드", date: e.upload, state: e.upload < today ? "done" : others ? "info" : "todo" });
     if (start) {
-      items.push({ ...base, id: `b-${e.id}-run`, label: "행사", date: start, end, state: over ? "done" : others || start < today ? "info" : "todo" });
+      // 끝났다는 표시를 하는 곳이 없어서, 그날이 지나면 끝난 것으로 본다
+      const dp = addDays(start, -1);
+      items.push({ ...base, id: `b-${e.id}-dp`, label: "디피&포장", date: dp, state: dp < today ? "done" : others ? "info" : "todo" });
     } else if (!e.completed) {
       notices.push({
         id: `b-${e.id}-undated`,

@@ -15,7 +15,7 @@ export const EVENT_LABEL: Record<EventType, string> = {
   draft: "초본 전달",
   request: "수정 요청",
   revision: "수정본 전달",
-  approve: "최종 확정",
+  approve: "업체 업로드",
   etc: "기타",
 };
 

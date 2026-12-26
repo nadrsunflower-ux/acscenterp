@@ -1,7 +1,7 @@
 "use client";
 
 // ============================================================
-//  류다혜 업무 캘린더 — 한 달 달력 · 기한별 할 일 · 확인할 것
+//  류다혜 업무 관리 — 한 달 달력 · 기한별 할 일 · 확인할 것
 // ------------------------------------------------------------
 //  ?m=2027-01 로 다른 달을 연다. 보는 일정(전체 · 생일이벤트 · GL)은 화면에서만 거른다.
 //  날짜 · 완료 표시는 각 사이트에서 고친다 — 여기는 읽기만.
@@ -52,7 +52,7 @@ export function Planner() {
     return (
       <div className="nas">
         <div className="sec">
-          <h1>류다혜 업무 캘린더</h1>
+          <h1>류다혜 업무 관리</h1>
           <div className="sec-end">
             <Jumps />
           </div>
@@ -74,7 +74,7 @@ export function Planner() {
   return (
     <div className="nas">
       <div className="sec">
-        <h1>류다혜 업무 캘린더</h1>
+        <h1>류다혜 업무 관리</h1>
         <fieldset className="only">
           <legend className="sr">보는 일정</legend>
           {ONLY.map(([v, text]) => (

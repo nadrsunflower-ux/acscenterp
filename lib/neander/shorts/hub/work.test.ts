@@ -20,9 +20,19 @@ test("저장된 시각을 한국 날짜로 읽는다", () => {
 });
 
 test("기획 마감: 남았으면 할 일, 지났으면 기한 지남, 완료면 끝남", () => {
-  assert.deepEqual(states(ev({})), { "기획 마감": "todo", "디자인 마감": "info", 행사: "todo" });
+  assert.deepEqual(states(ev({})), { "기획 마감": "todo", "디피&포장": "todo" });
   assert.equal(states(ev({ planning: "2026-12-20" }))["기획 마감"], "late");
   assert.equal(states(ev({ planning: "2026-12-20", completed: true }))["기획 마감"], "done");
+});
+
+test("디피&포장은 행사 하루 전 — 여러 날 행사도 첫날 하루 전, 행사 · 디자인 마감 · 업로드는 일정으로 띄우지 않는다", () => {
+  const r = birthdayWork([ev({ upload: "2027-01-20" })], TODAY);
+  assert.deepEqual(r.items.map((i) => [i.label, i.date]), [["기획 마감", "2026-12-31"], ["디피&포장", "2027-01-30"]]);
+  assert.equal(r.items[1].end, undefined);
+  const facts = Object.fromEntries(r.items[1].facts);
+  assert.equal(facts["디자인 마감"], "1월 6일 (수)");
+  assert.equal(states(ev({ start: "2026-12-26", end: "2026-12-27", planning: "2026-12-01" }))["디피&포장"], "done");
+  assert.equal(states(ev({ start: "2026-12-27", end: "2026-12-27", planning: "2026-12-01" }))["디피&포장"], "todo");
 });
 
 test("행사가 끝났으면 완료 표시가 없어도 기한 지남으로 띄우지 않는다", () => {
@@ -31,7 +41,7 @@ test("행사가 끝났으면 완료 표시가 없어도 기한 지남으로 띄�
 
 test("행사가 기획 마감보다 빠르면 날짜 미정으로 보고 알린다", () => {
   const r = birthdayWork([ev({ start: "2026-12-25", end: "2026-12-25", planning: "2027-01-13" })], TODAY);
-  assert.equal(r.items.some((i) => i.label === "행사"), false);
+  assert.equal(r.items.some((i) => i.label === "디피&포장"), false);
   assert.equal(r.items.find((i) => i.label === "기획 마감")?.state, "todo");
   assert.equal(r.notices.length, 1);
 });
@@ -39,7 +49,7 @@ test("행사가 기획 마감보다 빠르면 날짜 미정으로 보고 알린�
 test("선화가 할 예정이면 다혜의 할 일에서 뺀다", () => {
   assert.equal(ownerIn("선화가 할 예정"), "선화");
   assert.equal(ownerIn("서치벤 미리 풀어두기"), undefined);
-  assert.deepEqual(states(ev({ notes: "선화가 할 예정" })), { "기획 마감": "info", "디자인 마감": "info", 행사: "info" });
+  assert.deepEqual(states(ev({ notes: "선화가 할 예정" })), { "기획 마감": "info", "디피&포장": "info" });
   assert.equal(states(ev({ notes: "다혜가 할 예정" }))["기획 마감"], "todo");
 });
 

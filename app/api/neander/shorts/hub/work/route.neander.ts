@@ -4,7 +4,7 @@ import { birthdayWork, byDate, glWork, type Work } from "@/lib/neander/shorts/hu
 import { readBirthday } from "@/lib/neander/shorts/hub/server/birthday";
 import { cookie, NeedLogin, readGl } from "@/lib/neander/shorts/hub/server/gl";
 
-// AI STUDIO 홈 · 류다혜 캘린더의 일정 — 생일이벤트 + GL AI STUDIO 업체 관리.
+// AI STUDIO 홈 · 류다혜 업무 관리의 일정 — 생일이벤트 + GL AI STUDIO 업체 관리.
 // ERP 팀원인지 먼저 보고, 업체 관리 사이트에 로그인돼 있을 때만 일정을 내보낸다.
 export const dynamic = "force-dynamic";
 

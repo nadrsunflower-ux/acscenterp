@@ -68,7 +68,7 @@ export function HubHome() {
       </section>
       <section className="body">
         <div className="sec">
-          <h2>류다혜 업무 캘린더</h2>
+          <h2>류다혜 업무 관리</h2>
           {from && to && <p>이번 주와 다음 주 {fmtRange(from, to)}</p>}
           <div className="sec-end">
             <GlAccount />
