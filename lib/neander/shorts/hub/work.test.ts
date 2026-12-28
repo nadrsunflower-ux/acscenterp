@@ -102,6 +102,13 @@ test("영상 전달: 수정 요청을 받은 영상을 알리고, 앞날 일정�
   assert.ok(r.notices.some((n) => n.text === "나 ‘1편’ 수정"));
 });
 
+test("바비온 시리즈 기록: 시리즈 이름이 제목, 차수는 시리즈마다, 수정할 시리즈를 알린다", () => {
+  const e = (id: string, type: "plan" | "draft" | "request" | "revision", date: string, series: string) => ({ id, clientId: "b", type, date, series, created: { at: `2026-12-01T00:00:0${id}Z`, by: "선화" } });
+  const r = gl({ clients: [delivery], events: [e("1", "plan", "2026-12-11", "궁중견사"), e("2", "plan", "2026-12-11", "북부대공"), e("3", "request", "2026-12-14", "궁중견사"), e("4", "revision", "2026-12-15", "궁중견사"), e("5", "request", "2026-12-16", "북부대공")] });
+  assert.deepEqual(r.items.map((i) => [i.label, i.title]), [["나 기획 전달", "궁중견사 · 북부대공"], ["나 수정 요청", "궁중견사"], ["나 수정본 1차", "궁중견사"], ["나 수정 요청", "북부대공"]]);
+  assert.deepEqual(r.notices.map((n) => n.text), ["나 ‘북부대공’ 수정"], "시리즈로 기획을 보낸 달은 기획이 비었다고 알리지 않는다");
+});
+
 test("할 일은 기한 지남 · 이번 주 · 다음 주 · 그 뒤로 나뉜다", () => {
   const { items } = birthdayWork([ev({ id: "1", planning: "2026-12-20" }), ev({ id: "2", planning: "2026-12-27" }), ev({ id: "3", planning: "2026-12-31" })], TODAY);
   const plans = items.filter((i) => i.label === "기획 마감");

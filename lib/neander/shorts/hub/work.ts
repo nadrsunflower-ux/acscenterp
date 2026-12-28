@@ -7,7 +7,7 @@
 // ============================================================
 
 import { addDays, addMonths, diffDays, fmtMDW, fmtRange, monthNum, monthOf } from "./gl/dates";
-import { counts, cycleDueIn, labelSteps, periodMonthOf, periodOf, POST_LABEL, postState, STATUS_LABEL, statusOf, trackOf } from "./gl/derive";
+import { counts, cycleDueIn, labelSteps, periodMonthOf, periodOf, POST_LABEL, postState, seriesPlanned, seriesToFix, STATUS_LABEL, statusOf, trackOf } from "./gl/derive";
 import type { ISODate, State } from "./gl/types";
 import { BIRTHDAY_SITE, GL_SITE } from "./sites";
 
@@ -170,23 +170,30 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
     const videos = s.videos.filter((v) => v.clientId === c.id);
     // 한 달 치 기획은 한 번에 보내므로 같은 날 기획 전달은 한 줄로 묶는다
     const plans = new Map<ISODate, string[]>();
-    for (const e of events.filter((e) => e.type === "plan")) plans.set(e.date, [...(plans.get(e.date) ?? []), videos.find((v) => v.id === e.videoId)?.title ?? ""]);
+    for (const e of events.filter((e) => e.type === "plan")) plans.set(e.date, [...(plans.get(e.date) ?? []), videos.find((v) => v.id === e.videoId)?.title ?? e.series ?? ""]);
     for (const [d, titles] of plans) {
       items.push({
         ...base,
         id: `g-plan-${c.id}-${d}`,
         label: `${c.name} 기획 전달`,
-        title: `${titles.length}편`,
+        // 시리즈로 적은 기획은 시리즈 이름, 한 달 치 영상을 보낸 기획은 편수
+        title: events.some((e) => e.type === "plan" && e.date === d && !e.series) ? `${titles.length}편` : titles.join(" · "),
         date: d,
         state: d < today ? "done" : "todo",
         facts: [["업체", c.name], ["영상", titles.filter(Boolean).join(", ")]],
         href: link(d),
       });
     }
-    for (const group of [...videos.map((v) => events.filter((e) => e.videoId === v.id)), events.filter((e) => !videos.some((v) => v.id === e.videoId))]) {
+    // 차수(수정본 2차)는 영상마다, 시리즈에 적은 기록은 시리즈마다 센다
+    const groups = new Map<string, typeof events>();
+    for (const e of events) {
+      const key = e.videoId ?? (e.series ? `series:${e.series}` : e.id);
+      groups.set(key, [...(groups.get(key) ?? []), e]);
+    }
+    for (const group of groups.values()) {
       for (const { event: e, label } of labelSteps(group, today)) {
         if (e.type === "plan") continue;
-        const video = videos.find((v) => v.id === e.videoId)?.title;
+        const video = videos.find((v) => v.id === e.videoId)?.title ?? e.series;
         items.push({
           ...base,
           id: `g-event-${e.id}`,
@@ -219,6 +226,10 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
       if (t.turn === "us") notices.push({ id: `g-fix-${v.id}`, source: "gl", text: `${c.name} ‘${v.title}’ 수정`, why: `${fmtMDW(t.since!)}에 수정 요청을 받았습니다`, href: link(today) });
     }
 
+    for (const f of seriesToFix(events, c.id, today)) {
+      notices.push({ id: `g-fix-${c.id}-${f.series}`, source: "gl", text: `${c.name} ‘${f.series}’ 수정`, why: `${fmtMDW(f.since)}에 수정 요청을 받았습니다`, href: link(today) });
+    }
+
     const nowPeriod = periodMonthOf(c, today);
     const next = addMonths(nowPeriod, 1);
     for (const m of diffDays(today, periodOf(c, nowPeriod).to) < PLAN_AHEAD ? [nowPeriod, next] : [nowPeriod]) {
@@ -227,7 +238,7 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
         c.kind === "channel"
           ? s.posts.filter((p) => p.clientId === c.id && counts(p) && p.date >= from && p.date <= to).length
           : videos.filter((v) => v.month === m).length;
-      if (have < c.quota) {
+      if (have < c.quota && !(c.kind === "delivery" && seriesPlanned(events, c.id, periodOf(c, m)))) {
         notices.push({
           id: `g-gap-${c.id}-${m}`,
           source: "gl",

@@ -85,6 +85,7 @@ export interface WorkEvent {
   date: ISODate;
   type: EventType;
   videoId?: string;
+  series?: string; // 영상 한 편이 아니라 시리즈에 적은 기록
   text?: string;
   link?: string;
   created: Stamp;

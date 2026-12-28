@@ -181,17 +181,29 @@ export const TURN_LABEL: Record<Turn, string> = {
 
 const byEvent = (a: WorkEvent, b: WorkEvent) => a.date.localeCompare(b.date) || a.created.at.localeCompare(b.created.at);
 
-/** 같은 영상의 수정 요청·수정본에 차수를 붙입니다. */
+/** 같은 영상(또는 시리즈)의 수정 요청·수정본에 차수를 붙입니다. 시리즈는 새 기획·초본을 보내면 다시 1차부터 */
 export function labelSteps(events: WorkEvent[], today: ISODate): Step[] {
   let requests = 0;
   let revisions = 0;
   return [...events].sort(byEvent).map((event) => {
     let label = EVENT_LABEL[event.type];
+    if (event.series && (event.type === "plan" || event.type === "draft")) requests = revisions = 0;
     if (event.type === "request" && ++requests > 1) label = `수정 요청 ${requests}차`;
     if (event.type === "revision") label = `수정본 ${++revisions}차`;
     return { event, label, future: event.date > today };
   });
 }
+
+/** 시리즈에 적은 기록에서, 수정 요청을 받고 아직 수정본을 보내지 않은 시리즈 */
+export function seriesToFix(events: WorkEvent[], clientId: string, today: ISODate): { series: string; since: ISODate }[] {
+  const last = new Map<string, WorkEvent>();
+  for (const e of events.filter((e) => e.clientId === clientId && e.series && !e.videoId && e.type !== "etc" && e.date <= today).sort(byEvent)) last.set(e.series!, e);
+  return [...last.values()].filter((e) => e.type === "request").map((e) => ({ series: e.series!, since: e.date }));
+}
+
+/** 그 한 달의 기획을 시리즈로 보냈는지. 기획은 달이 시작하기 며칠 전에 보내기도 한다 */
+export const seriesPlanned = (events: WorkEvent[], clientId: string, period: Period): boolean =>
+  events.some((e) => e.clientId === clientId && e.type === "plan" && !!e.series && e.date >= addDays(period.from, -10) && e.date <= period.to);
 
 export function trackOf(video: Video, events: WorkEvent[], today: ISODate): Track {
   const steps = labelSteps(
