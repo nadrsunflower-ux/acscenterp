@@ -2,7 +2,7 @@
    AI STUDIO 홈 · 류다혜 업무 관리 — 예전 독립 사이트(neander-ai-studio)의 모양을 그대로
    ------------------------------------------------------------
    임원진 회의 자료(스튜디오 디자인)의 남색 · 라임에, 분홍 = 생일이벤트 · 파랑 = GL AI STUDIO.
-   달력 · 할 일 목록이 모두 같은 약속을 따른다. 홈은 모눈종이 위의 업무 폴더 (.desk · 2026-12-28).
+   달력 · 할 일 목록이 모두 같은 약속을 따른다. 홈은 단색 바탕 위의 업무 폴더 (.desk · 2026-12-28).
    ERP 의 다른 화면에 새지 않도록 모든 규칙을 .nas 안에만 둔다 (창으로 뜨는 자세히 보기도 .nas 를 단다).
    ============================================================ */
 .nas {
@@ -101,21 +101,18 @@
   white-space: nowrap;
 }
 
-/* ── 홈: 모눈종이 책상 위의 업무 폴더 ── */
+/* ── 홈: 단색 책상 위의 업무 폴더 ── */
 .nas.desk {
   --navy: #161513;
   --navy-2: #3a3733;
   --lime: #fff;
   --line: #e4dad0;
   --line-2: #efe8e0;
-  --muted: #6b645c;
+  --muted: #5f5850;
   --ink: #161513;
   padding: 34px 36px 40px;
   border-radius: 28px;
-  background-color: #fbf5f0;
-  background-image: linear-gradient(#e9dfd6 1px, transparent 1px), linear-gradient(90deg, #e9dfd6 1px, transparent 1px);
-  background-size: 62px 62px;
-  background-position: 30px 30px;
+  background: #f8f4ef;
 }
 .nas .desk-head {
   display: flex;
@@ -919,8 +916,6 @@
   .nas.desk {
     padding: 22px 16px 26px;
     border-radius: 20px;
-    background-size: 46px 46px;
-    background-position: 22px 22px;
   }
   .nas .desk-head p {
     font-size: 16px;
