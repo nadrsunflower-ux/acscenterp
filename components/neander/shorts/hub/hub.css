@@ -135,14 +135,14 @@
 }
 .nas .folders {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 30px 34px;
   margin-top: 26px;
 }
 .nas .folder {
   position: relative;
   display: block;
-  aspect-ratio: 221 / 196;
+  aspect-ratio: 380 / 196;
   border-radius: 10px;
 }
 .nas .folder:focus-visible {
@@ -155,14 +155,6 @@
 .nas .f-blue {
   --f: #4b91ff;
   --k: #2f6fdc;
-}
-.nas .f-green {
-  --f: #50d294;
-  --k: #35b077;
-}
-.nas .f-orange {
-  --f: #ffa412;
-  --k: #e18900;
 }
 .nas .f-art,
 .nas .f-back,
@@ -187,13 +179,13 @@
 }
 .nas .f-paper {
   position: absolute;
-  width: 33%;
+  width: 20%;
   aspect-ratio: 3 / 4;
-  padding: 3.4% 3.2%;
+  padding: 1.9% 1.8%;
   border-radius: 7px;
   background: #fff;
   box-shadow: 0 1px 5px rgb(22 21 19 / 0.2);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.04em;
@@ -203,13 +195,13 @@
 }
 .nas .f-paper b {
   display: block;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 800;
   white-space: nowrap;
 }
 /* 앞 종이에 가려지는 만큼 글자를 안쪽으로 */
-.nas .f-paper:not(.photo):not(.p3) {
-  padding-right: 11.5%;
+.nas .f-paper:not(.photo):not(.p4) {
+  padding-right: 4.5%;
 }
 .nas .f-paper b.late {
   color: var(--red);
@@ -224,10 +216,10 @@
   object-fit: cover;
 }
 /* 접힌 귀퉁이 */
-.nas .f-paper.p3 {
+.nas .f-paper.p4 {
   clip-path: polygon(0 0, 78% 0, 100% 17%, 100% 100%, 0 100%);
 }
-.nas .f-paper.p3::after {
+.nas .f-paper.p4::after {
   content: "";
   position: absolute;
   top: 0;
@@ -238,19 +230,24 @@
   background: linear-gradient(to top right, #fff 20%, #cfc8c0 50%);
 }
 .nas .p1 {
-  left: 8%;
-  top: 7%;
-  transform: rotate(-7deg);
+  left: 4%;
+  top: 8%;
+  transform: rotate(-6deg);
 }
 .nas .p2 {
-  left: 30%;
+  left: 20%;
   top: 2%;
   transform: rotate(2deg);
 }
 .nas .p3 {
-  left: 51%;
-  top: 7%;
-  transform: rotate(11deg);
+  left: 37%;
+  top: 6%;
+  transform: rotate(-3deg);
+}
+.nas .p4 {
+  left: 54%;
+  top: 4%;
+  transform: rotate(8deg);
 }
 .nas .p2:not(.photo) {
   background: #fff6cf;
@@ -258,15 +255,12 @@
 .nas .f-pink .p1 {
   background: #ffe6f1;
 }
-.nas .f-orange .p1 {
-  background: #ffeeda;
-}
 .nas .f-sticker {
   position: absolute;
-  right: 1%;
-  top: 14%;
+  right: 3%;
+  top: 9%;
   z-index: 1;
-  width: 31%;
+  width: 20%;
   filter: drop-shadow(0 3px 5px rgb(22 21 19 / 0.28));
   transform: rotate(7deg);
 }
@@ -276,31 +270,18 @@
   width: 100%;
   height: auto;
 }
-/* 아래쪽이 폴더 앞장에 가려지는 스티커 */
-.nas .f-sticker.tucked {
-  right: 2%;
-  top: -7%;
-  z-index: auto;
-  width: 41%;
-  transform: none;
-}
-.nas .f-green .f-sticker.tucked {
-  right: 1%;
-  top: -5%;
-  width: 56%;
-}
 .nas .f-label {
   position: absolute;
-  left: 7%;
-  right: 7%;
-  bottom: 6.5%;
+  left: 4.5%;
+  right: 4.5%;
+  bottom: 7%;
   display: flex;
   flex-direction: column;
   line-height: 1.36;
   color: #161513;
 }
 .nas .f-label strong {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.045em;
 }
@@ -308,7 +289,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 500;
 }
 .nas .f-count {
@@ -316,7 +297,7 @@
   align-items: center;
   gap: 7px;
   padding-right: 34px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -332,8 +313,8 @@
 }
 .nas .f-go {
   position: absolute;
-  right: 6%;
-  bottom: 6.5%;
+  right: 4%;
+  bottom: 7%;
   display: grid;
   place-items: center;
   width: 32px;
@@ -353,7 +334,10 @@
     transform: translateY(-10%) rotate(1deg);
   }
   .nas .folder:hover .p3 {
-    transform: translate(4%, -7%) rotate(14deg);
+    transform: translateY(-8%) rotate(-4deg);
+  }
+  .nas .folder:hover .p4 {
+    transform: translate(4%, -7%) rotate(11deg);
   }
   .nas .folder:hover .f-sticker {
     transform: translateY(-6%) rotate(2deg);
@@ -921,9 +905,6 @@
 }
 
 @media (max-width: 1100px) {
-  .nas .folders {
-    grid-template-columns: 1fr 1fr;
-  }
   .nas .plan {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -945,34 +926,29 @@
     font-size: 16px;
   }
   .nas .folders {
-    gap: 24px 14px;
+    grid-template-columns: 1fr;
+    gap: 26px;
     margin-top: 24px;
   }
   .nas .f-paper {
-    padding: 4px 5px;
     border-radius: 5px;
-    font-size: 9.5px;
-  }
-  .nas .f-paper b {
     font-size: 10.5px;
   }
+  .nas .f-paper b {
+    font-size: 11.5px;
+  }
+  .nas .f-label {
+    line-height: 1.3;
+  }
   .nas .f-label strong {
-    font-size: 14px;
-    line-height: 1.25;
+    font-size: 17px;
   }
   .nas .f-next,
-  .nas .f-go {
-    display: none;
-  }
   .nas .f-count {
-    padding-right: 0;
-    margin-top: 2px;
-    font-size: 12px;
+    font-size: 12.5px;
   }
   .nas .f-count em {
-    padding: 0 5px;
-    font-size: 11px;
-    line-height: 17px;
+    line-height: 16px;
   }
   .nas.desk .body {
     padding-top: 32px;

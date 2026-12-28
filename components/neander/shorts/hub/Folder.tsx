@@ -1,9 +1,9 @@
 "use client";
 
 // ============================================================
-//  AI STUDIO 홈의 업무 폴더 — 종이가 꽂힌 폴더 하나가 업무 사이트(또는 업체 화면) 바로가기
+//  AI STUDIO 홈의 업무 폴더 — 종이가 꽂힌 폴더 하나가 업무 사이트 바로가기
 // ------------------------------------------------------------
-//  꽂힌 종이는 장식이 아니라 그 폴더에서 다음에 챙길 일이다(급한 것부터). 뷰클린은 실제로 올린 표지.
+//  꽂힌 종이는 장식이 아니라 그 폴더에서 다음에 챙길 일이다(급한 것부터). GL 폴더에는 실제로 올린 릴스 표지도 섞는다.
 //  일정은 업체 관리에 로그인해야 보이므로, 로그인 전에는 빈 종이로 둔다 — 바로가기는 그대로 쓴다.
 // ============================================================
 
@@ -21,15 +21,13 @@ export function queueOf(items: Item[], today: ISODate): Item[] {
 }
 
 export interface FolderProps {
-  tone: "pink" | "blue" | "green" | "orange";
+  tone: "pink" | "blue";
   href: string;
   name: string;
   sub: string;
-  /** 종이 세 장 가운데 사진으로 채울 자리 (빈 자리에는 다음 할 일) */
+  /** 종이 네 장 가운데 사진으로 채울 자리 (빈 자리에는 다음 할 일) */
   photos?: (StaticImageData | undefined)[];
-  /** 폴더에서 올라온 스티커. tucked = 아래쪽이 폴더 앞장에 가려짐 */
   sticker: ReactNode;
-  tucked?: boolean;
   /** 이 폴더의 일정 (로그인 전이면 없음) */
   items?: Item[];
   today?: ISODate;
@@ -37,18 +35,18 @@ export interface FolderProps {
   until?: ISODate;
 }
 
-export function Folder({ tone, href, name, sub, photos = [], sticker, tucked, items, today, until }: FolderProps) {
+export function Folder({ tone, href, name, sub, photos = [], sticker, items, today, until }: FolderProps) {
   const queue = items && today ? queueOf(items, today) : [];
   const next = queue.find((i) => i.state !== "info");
   const late = queue.filter((i) => i.state === "late").length;
   const soon = queue.filter((i) => i.state === "todo" && until && i.date <= until).length;
-  const papers = [0, 1, 2].map((i) => ({ photo: photos[i], note: photos[i] ? undefined : queue[i - photos.slice(0, i).filter(Boolean).length] }));
+  const papers = [0, 1, 2, 3].map((i) => ({ photo: photos[i], note: photos[i] ? undefined : queue[i - photos.slice(0, i).filter(Boolean).length] }));
 
   return (
     <a className={`folder f-${tone}`} href={href} target="_blank" rel="noopener">
       <span className="f-art" aria-hidden="true">
-        <svg className="f-back" viewBox="0 0 221 196">
-          <path d="M0 38a8 8 0 0 1 8-8h70c6 0 9 2 13 6l10 10c4 4 7 6 13 6h99a8 8 0 0 1 8 8v128H0z" />
+        <svg className="f-back" viewBox="0 0 380 196">
+          <path d="M0 38a8 8 0 0 1 8-8h150c6 0 9 2 13 6l10 10c4 4 7 6 13 6h178a8 8 0 0 1 8 8v128H0z" />
         </svg>
         {papers.map(({ photo, note }, i) => (
           <span key={i} className={`f-paper p${i + 1}${photo ? " photo" : ""}`}>
@@ -63,9 +61,9 @@ export function Folder({ tone, href, name, sub, photos = [], sticker, tucked, it
             ) : null}
           </span>
         ))}
-        <span className={`f-sticker${tucked ? " tucked" : ""}`}>{sticker}</span>
-        <svg className="f-front" viewBox="0 0 221 196">
-          <path d="M0 97a8 8 0 0 1 8-8h80c8 0 13-2 19-5l12-7c5-3 9-4 15-4h79a8 8 0 0 1 8 8v107a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z" />
+        <span className="f-sticker">{sticker}</span>
+        <svg className="f-front" viewBox="0 0 380 196">
+          <path d="M0 97a8 8 0 0 1 8-8h170c8 0 13-2 19-5l12-7c5-3 9-4 15-4h148a8 8 0 0 1 8 8v107a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z" />
         </svg>
       </span>
       <span className="f-label">
