@@ -2,13 +2,18 @@
 // 그쪽 /api/state 를 같은 규칙으로 읽으려고 그대로 가져왔다. 그쪽 계산 · 자료 모양이 바뀌면 여기도 같이 맞춘다.
 
 import { addDays, addMonths, dayInMonth, diffDays, inRange, monthOf, weekday } from "./dates";
-import type { Client, EventType, ISODate, Month, Post, PostType, PostView, Report, Snap, Video, WorkEvent } from "./types";
+import type { Client, EventType, ISODate, Month, Post, PostStatus, PostType, PostView, Report, Snap, Video, WorkEvent } from "./types";
 
 export const POST_LABEL: Record<PostType, string> = {
   reel: "릴스",
   carousel: "캐러셀",
-  image: "이미지",
   etc: "기타",
+};
+
+export const STATUS_LABEL: Record<PostStatus, string> = {
+  planned: "예정",
+  made: "제작완료",
+  uploaded: "업로드완료",
 };
 
 export const EVENT_LABEL: Record<EventType, string> = {
@@ -98,13 +103,16 @@ export function unsentCycles(client: Client, reports: Report[], today: ISODate):
 
 /* ── 업로드 ── */
 
-/** done: 올림 · planned: 예정 · nolink: 날짜가 지났는데 링크가 없음 */
-export type PostState = "done" | "planned" | "nolink";
+/** 사람이 고른 상태. 게시물 링크가 있으면 올라간 것이 분명하므로 늘 업로드완료 */
+export const statusOf = (post: Pick<Post, "url" | "status">): PostStatus => (post.url ? "uploaded" : (post.status ?? "planned"));
+
+/** done: 올림 · planned: 올리기 전(예정 · 제작완료) · late: 날짜가 지났는데 업로드완료가 아님 */
+export type PostState = "done" | "planned" | "late";
 
 export function postState(post: Post, today: ISODate): PostState {
-  if (post.url) return "done";
+  if (statusOf(post) === "uploaded") return "done";
   if (post.type === "etc") return post.date <= today ? "done" : "planned";
-  return post.date >= today ? "planned" : "nolink";
+  return post.date >= today ? "planned" : "late";
 }
 
 /** 월 8편에 들어가는 항목인지 (릴스와 대체 게시물은 포함, '기타' 일정은 제외) */

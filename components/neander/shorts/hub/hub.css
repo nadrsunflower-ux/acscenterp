@@ -2,7 +2,7 @@
    AI STUDIO 홈 · 류다혜 업무 관리 — 예전 독립 사이트(neander-ai-studio)의 모양을 그대로
    ------------------------------------------------------------
    임원진 회의 자료(스튜디오 디자인)의 남색 · 라임에, 분홍 = 생일이벤트 · 파랑 = GL AI STUDIO.
-   바로가기 · 달력 · 할 일 목록이 모두 같은 약속을 따른다.
+   달력 · 할 일 목록이 모두 같은 약속을 따른다. 홈은 모눈종이 위의 업무 폴더 (.desk · 2026-12-28).
    ERP 의 다른 화면에 새지 않도록 모든 규칙을 .nas 안에만 둔다 (창으로 뜨는 자세히 보기도 .nas 를 단다).
    ============================================================ */
 .nas {
@@ -101,84 +101,272 @@
   white-space: nowrap;
 }
 
-/* ── 홈: 바로가기 ── */
-.nas .hero {
-  padding: 36px 32px 34px;
-  border-radius: 24px;
-  background: var(--navy);
-  color: #fff;
+/* ── 홈: 모눈종이 책상 위의 업무 폴더 ── */
+.nas.desk {
+  --navy: #161513;
+  --navy-2: #3a3733;
+  --lime: #fff;
+  --line: #e4dad0;
+  --line-2: #efe8e0;
+  --muted: #6b645c;
+  --ink: #161513;
+  padding: 34px 36px 40px;
+  border-radius: 28px;
+  background-color: #fbf5f0;
+  background-image: linear-gradient(#e9dfd6 1px, transparent 1px), linear-gradient(90deg, #e9dfd6 1px, transparent 1px);
+  background-size: 62px 62px;
+  background-position: 30px 30px;
 }
-.nas .big {
-  font-family: var(--font-wide), "Pretendard Variable", Pretendard, sans-serif;
-  font-stretch: 118%;
+.nas .desk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.nas .desk-head h1 {
+  font-size: clamp(34px, 4.2vw, 56px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+}
+.nas .desk-head p {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.nas .folders {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 30px 34px;
+  margin-top: 26px;
+}
+.nas .folder {
+  position: relative;
+  display: block;
+  aspect-ratio: 221 / 196;
+  border-radius: 10px;
+}
+.nas .folder:focus-visible {
+  outline-offset: 5px;
+}
+.nas .f-pink {
+  --f: #f79fc9;
+  --k: #dd7fae;
+}
+.nas .f-blue {
+  --f: #4b91ff;
+  --k: #2f6fdc;
+}
+.nas .f-green {
+  --f: #50d294;
+  --k: #35b077;
+}
+.nas .f-orange {
+  --f: #ffa412;
+  --k: #e18900;
+}
+.nas .f-art,
+.nas .f-back,
+.nas .f-front {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nas .f-back {
+  fill: var(--k);
+}
+.nas .f-front {
+  fill: var(--f);
+  filter: drop-shadow(0 -1px 3px rgb(22 21 19 / 0.16));
+  transform-origin: 50% 100%;
+}
+.nas .f-front,
+.nas .f-paper,
+.nas .f-sticker {
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.nas .f-paper {
+  position: absolute;
+  width: 33%;
+  aspect-ratio: 3 / 4;
+  padding: 3.4% 3.2%;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(22 21 19 / 0.2);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.04em;
+  word-break: break-all;
+  color: #2a2825;
+  overflow: hidden;
+}
+.nas .f-paper b {
+  display: block;
+  font-size: 12.5px;
   font-weight: 800;
-  font-size: clamp(22px, 6vw, 96px);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
   white-space: nowrap;
 }
-.nas .big span {
-  color: var(--lime);
+/* 앞 종이에 가려지는 만큼 글자를 안쪽으로 */
+.nas .f-paper:not(.photo):not(.p3) {
+  padding-right: 11.5%;
 }
-.nas .doors {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 36px;
+.nas .f-paper b.late {
+  color: var(--red);
 }
-.nas .door {
+.nas .f-paper.photo {
+  padding: 0;
+}
+.nas .f-paper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 접힌 귀퉁이 */
+.nas .f-paper.p3 {
+  clip-path: polygon(0 0, 78% 0, 100% 17%, 100% 100%, 0 100%);
+}
+.nas .f-paper.p3::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22%;
+  height: 17%;
+  border-bottom-left-radius: 5px;
+  background: linear-gradient(to top right, #fff 20%, #cfc8c0 50%);
+}
+.nas .p1 {
+  left: 8%;
+  top: 7%;
+  transform: rotate(-7deg);
+}
+.nas .p2 {
+  left: 30%;
+  top: 2%;
+  transform: rotate(2deg);
+}
+.nas .p3 {
+  left: 51%;
+  top: 7%;
+  transform: rotate(11deg);
+}
+.nas .p2:not(.photo) {
+  background: #fff6cf;
+}
+.nas .f-pink .p1 {
+  background: #ffe6f1;
+}
+.nas .f-orange .p1 {
+  background: #ffeeda;
+}
+.nas .f-sticker {
+  position: absolute;
+  right: 1%;
+  top: 14%;
+  z-index: 1;
+  width: 31%;
+  filter: drop-shadow(0 3px 5px rgb(22 21 19 / 0.28));
+  transform: rotate(7deg);
+}
+.nas .f-sticker svg,
+.nas .f-sticker img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* 아래쪽이 폴더 앞장에 가려지는 스티커 */
+.nas .f-sticker.tucked {
+  right: 2%;
+  top: -7%;
+  z-index: auto;
+  width: 41%;
+  transform: none;
+}
+.nas .f-green .f-sticker.tucked {
+  right: 1%;
+  top: -5%;
+  width: 56%;
+}
+.nas .f-label {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 6.5%;
   display: flex;
   flex-direction: column;
-  min-height: 218px;
-  padding: 24px 26px 22px;
-  border-radius: 22px;
-  transition: transform 0.18s;
+  line-height: 1.36;
+  color: #161513;
 }
-.nas .door.s-birthday {
-  background: #f2ddec;
-  color: #4d1238;
+.nas .f-label strong {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
 }
-.nas .door.s-gl {
-  background: #2455f5;
-  color: #fff;
-}
-.nas .door:hover {
-  transform: translateY(-4px);
-}
-.nas .door:focus-visible {
-  outline-color: var(--lime);
-  outline-offset: 4px;
-}
-.nas .door-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  font-weight: 600;
-}
-.nas .door strong {
-  margin-top: auto;
-  font-size: clamp(23px, 2.7vw, 36px);
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-}
-.nas .door-foot {
-  margin-top: 12px;
+.nas .f-next {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
   font-weight: 500;
 }
-.nas .door-foot b {
-  margin-right: 9px;
-  padding: 3px 9px;
-  border-radius: 99px;
-  background: var(--navy);
-  color: var(--lime);
-  font-size: 13px;
-  font-weight: 700;
+.nas .f-count {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-right: 34px;
+  font-size: 13.5px;
+  font-weight: 500;
   white-space: nowrap;
 }
-.nas .door-foot b.late {
+.nas .f-count em {
+  padding: 0 7px;
+  border-radius: 99px;
   background: #fff;
   color: var(--red);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 19px;
+}
+.nas .f-go {
+  position: absolute;
+  right: 6%;
+  bottom: 6.5%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 99px;
+  background: #fff;
+  color: #161513;
+}
+@media (hover: hover) {
+  .nas .folder:hover .f-front {
+    transform: perspective(700px) rotateX(-9deg);
+  }
+  .nas .folder:hover .p1 {
+    transform: translate(-4%, -8%) rotate(-10deg);
+  }
+  .nas .folder:hover .p2 {
+    transform: translateY(-10%) rotate(1deg);
+  }
+  .nas .folder:hover .p3 {
+    transform: translate(4%, -7%) rotate(14deg);
+  }
+  .nas .folder:hover .f-sticker {
+    transform: translateY(-6%) rotate(2deg);
+  }
+}
+.nas.desk .cell.out {
+  background: #faf6f2;
+}
+.nas.desk .cell.today {
+  background: #fff6cf;
+}
+.nas.desk .body {
+  padding-top: 44px;
 }
 
 /* ── 본문 ── */
@@ -733,6 +921,9 @@
 }
 
 @media (max-width: 1100px) {
+  .nas .folders {
+    grid-template-columns: 1fr 1fr;
+  }
   .nas .plan {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -741,22 +932,50 @@
   }
 }
 @media (max-width: 760px) {
-  .nas .hero {
-    padding: 20px 16px 18px;
-    border-radius: 18px;
-  }
-  .nas .doors {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    margin-top: 22px;
-  }
-  .nas .door {
-    min-height: 146px;
-    padding: 18px 18px 17px;
-    border-radius: 18px;
-  }
   .nas .body {
     padding-top: 26px;
+  }
+  .nas.desk {
+    padding: 22px 16px 26px;
+    border-radius: 20px;
+    background-size: 46px 46px;
+    background-position: 22px 22px;
+  }
+  .nas .desk-head p {
+    font-size: 16px;
+  }
+  .nas .folders {
+    gap: 24px 14px;
+    margin-top: 24px;
+  }
+  .nas .f-paper {
+    padding: 4px 5px;
+    border-radius: 5px;
+    font-size: 9.5px;
+  }
+  .nas .f-paper b {
+    font-size: 10.5px;
+  }
+  .nas .f-label strong {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .nas .f-next,
+  .nas .f-go {
+    display: none;
+  }
+  .nas .f-count {
+    padding-right: 0;
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .nas .f-count em {
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 17px;
+  }
+  .nas.desk .body {
+    padding-top: 32px;
   }
   .nas .sec h1,
   .nas .sec h2 {
@@ -824,7 +1043,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nas .door {
+  .nas .f-front,
+  .nas .f-paper,
+  .nas .f-sticker {
     transition: none;
   }
 }

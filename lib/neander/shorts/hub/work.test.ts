@@ -64,6 +64,14 @@ test("업로드: 링크 있으면 끝남, 앞날이면 할 일, 지났는데 링
   assert.deepEqual(items.filter((i) => i.id.startsWith("g-post")).map((i) => i.state), ["done", "todo", "late"]);
 });
 
+test("업로드 상태: 링크 없이 업로드완료로 표시해도 끝남, 제작완료는 아직 할 일", () => {
+  const post = (id: string, date: string, status: "made" | "uploaded") => ({ id, clientId: "a", date, type: "reel" as const, title: id, status, created: at });
+  const { items } = gl({ posts: [post("p1", "2026-12-20", "uploaded"), post("p2", "2026-12-28", "made"), post("p3", "2026-12-24", "made")] });
+  const posts = items.filter((i) => i.id.startsWith("g-post"));
+  assert.deepEqual(posts.map((i) => i.state), ["done", "todo", "late"]);
+  assert.deepEqual(posts[1].facts[1], ["상태", "제작완료"]);
+});
+
 test("보고서: 보낸 달은 끝남, 다음 송부일은 할 일", () => {
   const { items } = gl({ reports: [{ clientId: "a", due: "2026-12-09", from: "2026-11-04", to: "2026-12-09", files: [], sent: { date: "2026-12-09", by: "선화" } }] });
   const r = items.filter((i) => i.id.startsWith("g-report"));

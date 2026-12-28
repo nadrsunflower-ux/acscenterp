@@ -7,7 +7,7 @@
 // ============================================================
 
 import { addDays, addMonths, diffDays, fmtMDW, fmtRange, monthNum, monthOf } from "./gl/dates";
-import { counts, cycleDueIn, labelSteps, periodMonthOf, periodOf, POST_LABEL, postState, trackOf } from "./gl/derive";
+import { counts, cycleDueIn, labelSteps, periodMonthOf, periodOf, POST_LABEL, postState, STATUS_LABEL, statusOf, trackOf } from "./gl/derive";
 import type { ISODate, State } from "./gl/types";
 import { BIRTHDAY_SITE, GL_SITE } from "./sites";
 
@@ -131,9 +131,10 @@ export function glWork(s: Pick<State, "clients" | "posts" | "videos" | "events" 
     for (const p of s.posts.filter((p) => p.clientId === c.id)) {
       const state = postState(p, today);
       const facts: Item["facts"] = [["업체", c.name]];
+      if (p.type !== "etc") facts.push(["상태", STATUS_LABEL[statusOf(p)]]);
       if (p.sub) facts.push(["내용", p.sub]);
       if (p.assignee) facts.push(["담당", p.assignee]);
-      if (state === "nolink") facts.push(["확인", "날짜가 지났는데 게시물 링크가 없습니다"]);
+      if (state === "late") facts.push(["확인", "날짜가 지났는데 업로드완료 표시가 없습니다"]);
       items.push({
         ...base,
         id: `g-post-${p.id}`,

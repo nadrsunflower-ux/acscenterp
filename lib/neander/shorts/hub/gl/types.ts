@@ -9,7 +9,9 @@ export type Month = string; // "2026-12"
  * delivery : 영상을 만들어 넘기고 업로드는 업체가 직접 (바비온)
  */
 export type ClientKind = "channel" | "delivery";
-export type PostType = "reel" | "carousel" | "image" | "etc";
+export type PostType = "reel" | "carousel" | "etc";
+/** 업로드 상태: 예정 → 제작완료 → 업로드완료 */
+export type PostStatus = "planned" | "made" | "uploaded";
 /** plan = 기획 전달(한 달 치를 한 번에). draft · approve 는 예전 기록(초본 전달 · 업체 업로드)을 읽으려고 남겨 둠 */
 export type EventType = "plan" | "draft" | "request" | "revision" | "approve" | "etc";
 export type Role = "admin" | "member";
@@ -39,6 +41,7 @@ export interface Post {
   clientId: string;
   date: ISODate;
   type: PostType;
+  status?: PostStatus; // 없으면 예정. 게시물 링크가 있으면 늘 업로드완료 (derive 의 statusOf)
   title: string; // 릴스는 "시리즈 N화"로 저장(화면 어디서나 그대로 쓰도록)
   sub?: string;
   series?: string; // 릴스 시리즈 제목
