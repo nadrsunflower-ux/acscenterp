@@ -29,7 +29,10 @@ export const fmtNum = (n: number) => n.toLocaleString("ko-KR");
 
 /* ── 한 달 = 10일 ~ 다음 달 9일 ─────────────────────────────
  * 뷰클린 · 바비온 모두 매달 10일을 기준으로 본다(2026-12-26). 이름은 시작하는 달: 12.10 – 1.9 = 12월.
- * 관리를 시작한 달은 시작일부터(뷰클린 11.4 – 12.9 = 11월). 그래서 뷰클린 보고 기간과 한 달이 늘 같다. */
+ * 관리를 시작한 달은 시작일부터(뷰클린 11.4 – 12.9 = 11월). 그래서 뷰클린 보고 기간과 한 달이 늘 같다.
+ *
+ * 업체마다 시작하는 날을 바꿀 수 있다(Client.monthStart, 2026-12-28). 제이진옴므는 30일: 12.30 – 1.29.
+ * 16일 뒤에 시작하면 날이 더 많은 다음 달 이름을 쓴다(12.30 – 1.29 = 1월). 2월처럼 30일이 없으면 말일에 시작한다. */
 
 export const MONTH_START = 10;
 
@@ -39,17 +42,35 @@ export interface Period {
   to: ISODate;
 }
 
-/** 관리를 시작한 달 = 첫 한 달 */
-export const firstPeriod = (client: Pick<Client, "startDate">): Month => monthOf(client.startDate);
+type Terms = Pick<Client, "startDate" | "monthStart">;
 
-export function periodOf(client: Pick<Client, "startDate">, month: Month): Period {
-  const from = month === firstPeriod(client) ? client.startDate : dayInMonth(month, MONTH_START);
-  return { month, from, to: addDays(dayInMonth(addMonths(month, 1), MONTH_START), -1) };
+export const monthStartOf = (client: Pick<Client, "monthStart">) => client.monthStart ?? MONTH_START;
+
+/** 관리 시작일을 생각하지 않은 그 한 달의 첫날 */
+function opens(client: Terms, month: Month): ISODate {
+  const day = monthStartOf(client);
+  return dayInMonth(day > 15 ? addMonths(month, -1) : month, day);
+}
+function naturalMonth(client: Terms, d: ISODate): Month {
+  const next = addMonths(monthOf(d), 1);
+  return [next, monthOf(d)].find((m) => opens(client, m) <= d) ?? addMonths(monthOf(d), -1);
+}
+
+/** 관리를 시작한 달 = 첫 한 달. 며칠 안 남기고 시작했으면 그 며칠은 다음 한 달에 붙인다(12.28 시작 → 12.28 – 1.29) */
+export function firstPeriod(client: Terms): Month {
+  if (monthStartOf(client) === MONTH_START) return monthOf(client.startDate);
+  const m = naturalMonth(client, client.startDate);
+  return diffDays(client.startDate, opens(client, addMonths(m, 1))) < 15 ? addMonths(m, 1) : m;
+}
+
+export function periodOf(client: Terms, month: Month): Period {
+  const from = month === firstPeriod(client) ? client.startDate : opens(client, month);
+  return { month, from, to: addDays(opens(client, addMonths(month, 1)), -1) };
 }
 
 /** 그날이 든 한 달(12.9 → 11월, 12.10 → 12월). 관리를 시작하기 전 날짜는 첫 달로 */
-export function periodMonthOf(client: Pick<Client, "startDate">, d: ISODate): Month {
-  const m = Number(d.slice(8)) >= MONTH_START ? monthOf(d) : addMonths(monthOf(d), -1);
+export function periodMonthOf(client: Terms, d: ISODate): Month {
+  const m = naturalMonth(client, d);
   const first = firstPeriod(client);
   return m < first ? first : m;
 }
@@ -66,6 +87,15 @@ export interface Cycle {
 
 export function cycleDueIn(client: Client, month: Month): Cycle | null {
   if (!client.reportDay) return null;
+  if (monthStartOf(client) !== MONTH_START) {
+    // 한 달 기준을 따로 정한 업체: 송부일까지 끝난 가장 최근 한 달을 다룬다
+    const due = dayInMonth(month, client.reportDay);
+    const m = naturalMonth(client, addDays(due, 1));
+    const covered = addMonths(m, -1);
+    if (covered < firstPeriod(client)) return null;
+    const { from, to } = periodOf(client, covered);
+    return { due, from, to };
+  }
   const firstMonth = addMonths(monthOf(client.startDate), 1);
   if (month < firstMonth) return null;
   const due = dayInMonth(month, client.reportDay);
@@ -78,7 +108,11 @@ export function currentCycle(client: Client, today: ISODate): Cycle | null {
   const month = monthOf(today);
   const now = cycleDueIn(client, month);
   if (now && today <= now.due) return now;
-  return cycleDueIn(client, addMonths(month, 1)) ?? cycleDueIn(client, addMonths(monthOf(client.startDate), 1));
+  for (const m of [addMonths(month, 1), addMonths(monthOf(client.startDate), 1), addMonths(monthOf(client.startDate), 2)]) {
+    const c = cycleDueIn(client, m);
+    if (c) return c;
+  }
+  return null;
 }
 
 /** 첫 보고 기간부터 지금 기간까지, 최근 것부터 */

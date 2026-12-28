@@ -33,6 +33,7 @@ export interface Client {
   color: string; // 폴더 색 (hex)
   startDate: ISODate; // 관리 시작일
   reportDay: number | null; // 매월 보고서 송부일
+  monthStart?: number; // 한 달이 시작하는 날. 없으면 10일 (제이진옴므는 30일)
   archived?: boolean;
 }
 

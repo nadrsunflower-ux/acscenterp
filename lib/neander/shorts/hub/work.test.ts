@@ -109,6 +109,13 @@ test("바비온 시리즈 기록: 시리즈 이름이 제목, 차수는 시리�
   assert.deepEqual(r.notices.map((n) => n.text), ["나 ‘북부대공’ 수정"], "시리즈로 기획을 보낸 달은 기획이 비었다고 알리지 않는다");
 });
 
+test("한 달 기준이 30일인 업체(제이진옴므): 12.30 – 1.29 = 1월", () => {
+  const jj: Client = { ...channel, monthStart: 30, startDate: "2026-12-28", reportDay: 29 };
+  const r = gl({ clients: [jj], posts: [{ id: "p", clientId: "a", date: "2027-01-05", type: "reel", title: "x", created: at }] });
+  assert.equal(r.items.find((i) => i.id === "g-post-p")!.href.endsWith("?m=2027-01"), true);
+  assert.deepEqual(r.items.filter((i) => i.id.startsWith("g-report")).slice(0, 2).map((i) => [i.date, i.title]), [["2027-01-29", "1월 보고서 송부"], ["2027-02-28", "2월 보고서 송부"]]);
+});
+
 test("할 일은 기한 지남 · 이번 주 · 다음 주 · 그 뒤로 나뉜다", () => {
   const { items } = birthdayWork([ev({ id: "1", planning: "2026-12-20" }), ev({ id: "2", planning: "2026-12-27" }), ev({ id: "3", planning: "2026-12-31" })], TODAY);
   const plans = items.filter((i) => i.label === "기획 마감");
