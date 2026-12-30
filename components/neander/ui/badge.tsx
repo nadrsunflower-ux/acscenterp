@@ -85,34 +85,31 @@ export function StatusDot({
   );
 }
 
-/** 건수 배지 (탐색 메뉴·탭) */
+/** 건수 배지 (탐색 메뉴·탭) — 「99+」 처럼 줄이지 않고 실제 수를 쉼표와 함께 다 보인다 */
 export function CountBadge({
   count,
   tone = "danger",
-  max = 99,
   className,
   label,
 }: {
   count: number;
   tone?: Tone;
-  max?: number;
   className?: string;
   /** 스크린리더용 설명 (예: "미확인 3건") */
   label?: string;
 }) {
   if (count <= 0) return null;
-  const shown = count > max ? `${max}+` : String(count);
   const solid = tone === "neutral" ? "bg-nd-fg/[.08] text-nd-fg-2" : `${toneCls[tone].solid} text-white`;
   return (
     <span
       className={cn(
-        "nd-num inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-nd-micro font-semibold leading-none",
+        "nd-num inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1.5 text-nd-micro font-semibold leading-none",
         tone === "accent" ? "bg-nd-accent-soft text-nd-accent-strong" : solid,
         className,
       )}
       aria-label={label}
     >
-      {shown}
+      {count.toLocaleString("ko-KR")}
     </span>
   );
 }

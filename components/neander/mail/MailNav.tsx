@@ -663,7 +663,7 @@ export function MailNav({
                     aria-hidden
                     className="absolute -top-1.5 left-full -ml-1 rounded-full bg-nd-accent px-1 text-[10px] font-semibold leading-[14px] tabular-nums text-white"
                   >
-                    {n > 999 ? "999+" : n}
+                    {n.toLocaleString("ko-KR")}
                   </span>
                 )}
               </span>
