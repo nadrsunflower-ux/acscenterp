@@ -1,7 +1,7 @@
 // 발주처 — 브라우저 쪽 요청 (팀원 모두 · 서버는 app/api/neander/clients)
 import { getNeanderAuth } from "@/lib/neander/firebase";
 import type { ClientDoc, ClientInput, ClientLog, ClientTemplate, TemplateFile, TimelineItem, DueItem } from "./model";
-import type { Candidate, ClientRow, DueRow, ProjectLite, QuoteLite, SentFile, UnlinkedProject } from "./server/service";
+import type { Candidate, ClientRow, DueRow, LeadRow, ProjectLite, QuoteLite, SentFile, UnlinkedProject } from "./server/service";
 import type { MailAccountChoice } from "./server/outreach";
 
 const URL_ = "/api/neander/clients";
@@ -35,6 +35,7 @@ async function act<T = { ok: true }>(action: string, body: Record<string, unknow
 
 export interface ClientList {
   clients: ClientRow[];
+  leads: LeadRow[];
   due: DueRow[];
   unlinked: UnlinkedProject[];
   candidates: Candidate[];
@@ -72,6 +73,8 @@ export const fetchTemplates = () => get<{ templates: ClientTemplate[] }>("view=t
 export const createClient = (patch: Partial<ClientInput>) => act<{ id: string }>("save", { patch });
 export const saveClient = (id: string, patch: Partial<ClientInput>) => act<{ ok: true; updatedAt: number }>("save", { id, patch });
 export const deleteClient = (id: string) => act<{ ok: true; unlinked: number }>("delete", { id });
+/** 영업할 곳 → 발주처 (영업할 곳 목록에서는 빠진다) */
+export const promoteLead = (id: string) => act("lead.promote", { id });
 /** clientId: 발주처 id · 「-」(발주처 없음) · null(연결 풀기) */
 export const linkProjects = (projectIds: string[], clientId: string | null) => act("link", { projectIds, clientId });
 export const addClientLog = (id: string, log: Partial<ClientLog>) => act<{ ok: true; log: ClientLog }>("log.add", { id, log });

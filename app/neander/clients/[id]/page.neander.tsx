@@ -70,6 +70,7 @@ import {
 } from "@/components/neander/ui";
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { RichNoteEditor } from "@/components/neander/finance/RichNoteEditor";
+import { LeadFields, LeadSummary } from "@/components/neander/clients/LeadsTab";
 import { DueBadge, KindBadge, forgetClientOptions, shortDate, useHashTab } from "@/components/neander/clients/parts";
 import {
   CLIENT_KINDS,
@@ -159,8 +160,8 @@ function ClientDetail({ id }: { id: string }) {
         className="mb-4"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/neander/clients" className={buttonClass("secondary", "md")}>
-              <Icon icon={ArrowLeft} size={15} /> 목록
+            <Link href={c.lead ? "/neander/clients#leads" : "/neander/clients"} className={buttonClass("secondary", "md")}>
+              <Icon icon={ArrowLeft} size={15} /> {c.lead ? "영업할 곳" : "목록"}
             </Link>
             <Button icon={MailPlus} onClick={() => setContacting(true)}>
               연락하기
@@ -182,7 +183,7 @@ function ClientDetail({ id }: { id: string }) {
         </Card>
       )}
 
-      <KpiStrip className="mb-4" columns={fin ? 6 : 4}>
+      {c.lead ? <LeadSummary client={c} lead={c.lead} lastContact={data.stats.lastContact} onMoved={load} /> : <KpiStrip className="mb-4" columns={fin ? 6 : 4}>
         <KpiItem label="프로젝트" value={data.stats.projects} unit="건" hint={activeCount ? `진행 중 ${activeCount}` : undefined} />
         <KpiItem label="수주율" value={data.stats.rate === null ? "—" : `${Math.round(data.stats.rate * 100)}%`} hint={`수주 ${data.stats.won} · 취소 ${data.stats.lost} · 심사 중 · 보류 ${data.stats.open}`} />
         <KpiItem label="마지막 연락" value={data.stats.lastContact ? shortDate(data.stats.lastContact) : "—"} />
@@ -193,7 +194,7 @@ function ClientDetail({ id }: { id: string }) {
         />
         {fin && <KpiItem label="계약 합계 (공급가액)" value={data.stats.contractSum ? <Money value={data.stats.contractSum} /> : "—"} hint="수주한 프로젝트" />}
         {fin && <KpiItem label="보낸 견적 (공급가액)" value={data.stats.quotedSum ? <Money value={data.stats.quotedSum} /> : "—"} />}
-      </KpiStrip>
+      </KpiStrip>}
 
       <Tabs
         className="mb-4"
@@ -204,7 +205,7 @@ function ClientDetail({ id }: { id: string }) {
           { key: "timeline", label: "소통 기록", badge: data.timeline.length },
           { key: "projects", label: "프로젝트", badge: data.projects.length },
           { key: "files", label: "보낸 자료", badge: data.files.length },
-          { key: "info", label: "정보 · 담당자" },
+          { key: "info", label: c.lead ? "제안 자료 · 담당자" : "정보 · 담당자" },
         ]}
       />
 
@@ -217,7 +218,7 @@ function ClientDetail({ id }: { id: string }) {
           onSaved={(patch) => setData((d) => (d ? { ...d, client: { ...d.client, ...patch } as ClientDetailView["client"] } : d))}
           onDeleted={() => {
             forgetClientOptions();
-            router.push("/neander/clients");
+            router.push(c.lead ? "/neander/clients#leads" : "/neander/clients");
           }}
         />
       )}
@@ -659,8 +660,8 @@ function FilesTab({ data }: { data: ClientDetailView }) {
 
 // ---- 정보 · 담당자 (바로 저장) -------------------------------------------------
 
-type InfoForm = Pick<ClientInput, "name" | "aliases" | "kind" | "domains" | "website" | "bizNo" | "address" | "contacts" | "note" | "noteRich" | "cadence">;
-const INFO_KEYS = ["name", "aliases", "kind", "domains", "website", "bizNo", "address", "contacts", "note", "noteRich", "cadence"] as const;
+type InfoForm = Pick<ClientInput, "name" | "aliases" | "kind" | "domains" | "website" | "bizNo" | "address" | "contacts" | "note" | "noteRich" | "cadence" | "lead">;
+const INFO_KEYS = ["name", "aliases", "kind", "domains", "website", "bizNo", "address", "contacts", "note", "noteRich", "cadence", "lead"] as const;
 const fromClient = (c: ClientDoc): InfoForm => Object.fromEntries(INFO_KEYS.map((k) => [k, c[k]])) as InfoForm;
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -716,6 +717,7 @@ function InfoTab({ data, onSaved, onDeleted }: { data: ClientDetailView; onSaved
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
+      {form.lead && <LeadFields lead={form.lead} onChange={(lead) => edit((f) => ({ ...f, lead }))} />}
       <Card as="section" aria-label="기본 정보" padding="sm">
         <SectionHeader
           title="기본 정보"
@@ -810,7 +812,8 @@ function InfoTab({ data, onSaved, onDeleted }: { data: ClientDetailView; onSaved
         )}
       </Card>
 
-      <Card as="section" aria-label="메모" padding="sm" className="xl:col-span-2">
+      {/* 영업할 곳은 전화하면서 읽는 자료라 메모를 맨 위로 */}
+      <Card as="section" aria-label="메모" padding="sm" className={cn("xl:col-span-2", form.lead && "order-first")}>
         <SectionHeader title="메모" hint="■ 지금 상태 · 고객 · 거래 방식 · 주의할 것 — 프로젝트 메모와 같은 틀" />
         {!!data.client.hiddenSections && (
           <InlineNotice icon={Lock} className="mb-3">
@@ -827,7 +830,7 @@ function InfoTab({ data, onSaved, onDeleted }: { data: ClientDetailView; onSaved
           icon={Trash2}
           className="text-nd-danger-text"
           onClick={async () => {
-            if (!(await ask({ title: `「${data.client.name}」 발주처를 지울까요?`, message: "연결된 프로젝트는 그대로 두고 연결만 풀립니다. 손으로 적은 기록 · 메모는 사라집니다.", tone: "danger", confirmLabel: "지우기" }))) return;
+            if (!(await ask({ title: `「${data.client.name}」 ${data.client.lead ? "영업할 곳을" : "발주처를"} 지울까요?`, message: "연결된 프로젝트는 그대로 두고 연결만 풀립니다. 손으로 적은 기록 · 메모는 사라집니다.", tone: "danger", confirmLabel: "지우기" }))) return;
             try {
               await deleteClient(data.client.id);
               onDeleted();
@@ -836,7 +839,7 @@ function InfoTab({ data, onSaved, onDeleted }: { data: ClientDetailView; onSaved
             }
           }}
         >
-          발주처 지우기
+          {data.client.lead ? "영업할 곳에서 지우기" : "발주처 지우기"}
         </Button>
       </div>
     </div>

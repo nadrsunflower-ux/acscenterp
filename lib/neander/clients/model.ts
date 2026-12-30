@@ -75,6 +75,42 @@ export interface ClientCadence {
   memo?: string;
 }
 
+// ---- 영업할 곳 -----------------------------------------------------------
+//  아직 거래하지 않은 회사도 같은 문서(neander_clients)에 두되 lead 를 달아 가른다.
+//  lead 가 있으면 「영업할 곳」 탭에만 나오고 발주처 목록 · 발주처 고르기 · 연결 추천 · 보고에는 안 나온다.
+//  거래가 시작되면(발주처로 옮기기 · 같은 이름으로 발주처 만들기 · 새 후보에서 넣기) lead 를 떼어 발주처가 된다.
+
+export const LEAD_GRADES = ["A", "B", "C"] as const;
+export type LeadGrade = (typeof LEAD_GRADES)[number];
+export const LEAD_GRADE_LABEL: Record<LeadGrade, string> = { A: "바로 제안", B: "확인 필요", C: "가능성 낮음" };
+
+export interface ClientLead {
+  grade: LeadGrade;
+  /** 전화할 달 YYYY-MM */
+  month?: string;
+  /** 먼저 걸 순서 (1부터) — 있으면 목록 맨 위 */
+  order?: number;
+  /** 제안할 행사 */
+  event?: string;
+  /** 전화하기 전에 정할 것 · 조심할 것 한 줄 */
+  warn?: string;
+  /** 이미 거래해서 발주처 문서가 따로 있으면 그 id */
+  clientId?: string;
+}
+
+/** 발주처인가 — 영업할 곳으로만 적어 둔 회사가 아니면 */
+export const isClient = (c: Pick<ClientDoc, "lead">) => !c.lead;
+
+/** 영업할 곳 순서 — 먼저 걸 순서 › 전화할 달 › 등급 › 이름 */
+export function compareLeads(a: ClientLead & { name: string }, b: ClientLead & { name: string }): number {
+  return (
+    (a.order ?? 9999) - (b.order ?? 9999) ||
+    (a.month ?? "9999").localeCompare(b.month ?? "9999") ||
+    a.grade.localeCompare(b.grade) ||
+    a.name.localeCompare(b.name, "ko")
+  );
+}
+
 export interface ClientDoc {
   id: string;
   /** 사명 (개인이면 이름) */
@@ -92,6 +128,8 @@ export interface ClientDoc {
   noteRich?: NoteRich;
   logs?: ClientLog[];
   cadence?: ClientCadence;
+  /** 있으면 영업할 곳 */
+  lead?: ClientLead;
   createdAt: number;
   createdBy?: string;
   updatedAt?: number;
@@ -255,6 +293,20 @@ export function sanitizeCadence(raw: unknown): ClientCadence | undefined {
   return c.everyMonths || c.nextDate || c.memo ? c : undefined;
 }
 
+export function sanitizeLead(raw: unknown): ClientLead | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const order = Math.round(Number(r.order));
+  return compact({
+    grade: (LEAD_GRADES as readonly string[]).includes(String(r.grade)) ? (r.grade as LeadGrade) : "B",
+    month: typeof r.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) ? r.month : undefined,
+    order: Number.isFinite(order) && order >= 1 && order <= 9998 ? order : undefined,
+    event: str(r.event, 120),
+    warn: str(r.warn, 200),
+    clientId: str(r.clientId, 60),
+  });
+}
+
 const compact = <T extends object>(o: T): T => {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(o)) if (v !== undefined && !(Array.isArray(v) && v.length === 0)) out[k] = v;
@@ -289,6 +341,7 @@ export function sanitizeClient(raw: unknown): Sanitized<ClientInput> {
       noteRich: reconcileNoteRich(note, sanitizeNoteRich(r.noteRich)),
       logs,
       cadence: sanitizeCadence(r.cadence),
+      lead: sanitizeLead(r.lead),
     }) as ClientInput,
   };
 }

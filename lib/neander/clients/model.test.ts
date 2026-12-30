@@ -3,8 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addMonths,
+  compareLeads,
   contactDue,
   fillTemplate,
+  isClient,
   normDomain,
   normName,
   parseInquiry,
@@ -48,6 +50,28 @@ test("연결 추천 — 이름이 하나만 맞으면 · 둘 맞으면 고르지
   assert.equal(suggestClientFor({ client: "WOW LAB" }, clients), "wow");
   assert.equal(suggestClientFor({ client: "홍길동", note: "- 홍길동 · gdhong@vectorplan.example" }, clients), "vp");
   assert.equal(suggestClientFor({ client: "모르는 곳" }, clients), undefined);
+});
+
+test("영업할 곳 — lead 가 있으면 발주처가 아니다 · 모르는 값은 버린다", () => {
+  const r = sanitizeClient({ name: "가상 기획", lead: { grade: "Z", month: "2027-13", order: 0, event: " 가상 축제 ", warn: "", clientId: "" } });
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.deepEqual(r.value.lead, { grade: "B", event: "가상 축제" });
+  assert.equal(isClient(r.value), false);
+  const plain = sanitizeClient({ name: "가상 기획", lead: null });
+  assert.ok(plain.ok && !("lead" in plain.value) && isClient(plain.value));
+});
+
+test("영업할 곳 순서 — 먼저 걸 순서 › 달 › 등급 › 이름", () => {
+  const xs = [
+    { name: "다", grade: "A" as const, month: "2027-03" },
+    { name: "나", grade: "B" as const, month: "2027-02" },
+    { name: "가", grade: "A" as const, month: "2027-02" },
+    { name: "라", grade: "C" as const, month: "2027-01", order: 2 },
+    { name: "마", grade: "C" as const, month: "2027-01", order: 1 },
+    { name: "바", grade: "A" as const },
+  ];
+  assert.equal(xs.sort(compareLeads).map((x) => x.name).join(""), "마라가나다바");
 });
 
 test("발주처 정리 — 이름이 없으면 거절 · 개인 메일 도메인은 버린다", () => {
