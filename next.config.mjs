@@ -60,6 +60,17 @@ const nextConfig = {
     // 클라이언트에서도 현재 빌드 타깃을 알 수 있게 노출 (크롬 분기 등에 사용)
     NEXT_PUBLIC_APP_TARGET: TARGET,
   },
+  // AI STUDIO 개편(2026-12-26)으로 걷어 낸 화면의 옛 주소 — 즐겨찾기 · 알림 링크가 빈 화면에 닿지 않게 새 홈으로.
+  // 「내 채널」 은 남은 「연결」 로. 영구(308)가 아니라 임시(307) — 화면을 되살리면 바로 다시 쓸 수 있게.
+  async redirects() {
+    if (TARGET !== "neander") return [];
+    const gone = "projects|spaces|clients|contracts|calendar|market|trends|scout|templates|scripts|publish|analytics|team";
+    return [
+      { source: "/neander/shorts/accounts", destination: "/neander/shorts/accounts/connect", permanent: false },
+      { source: `/neander/shorts/:section(${gone})`, destination: "/neander/shorts", permanent: false },
+      { source: `/neander/shorts/:section(${gone})/:rest*`, destination: "/neander/shorts", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

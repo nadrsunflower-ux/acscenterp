@@ -113,6 +113,9 @@ const VERDICT_TONE = { allow: "success", check: "warning", block: "danger" } as 
 export const verdictLabel = (v: Verdict) => VERDICT_SHORT[v.code] ?? VERDICT_LABEL[v.level];
 export const VerdictBadge = ({ value }: { value: Verdict }) => <Badge size="lg" dot tone={VERDICT_TONE[value.level]}>{verdictLabel(value)}</Badge>;
 
+/** 받는 곳 구분 — 후보 · 영업할 곳 · 발주처 */
+export const whoText = (p: Pick<PlaceRow, "clientId" | "lead">) => (!p.clientId ? "후보" : p.lead ? "영업할 곳" : "발주처");
+
 /** 한 곳에 주소가 여럿이면 가장 풀린 판정을 앞세운다 — 어느 주소인지는 상세에서 */
 export function placeVerdict(p: PlaceRow | undefined, campaignId?: string): Verdict | null {
   const list = (p?.emails ?? []).map((e) => (campaignId ? e.byCampaign[campaignId] ?? e.verdict : e.verdict));

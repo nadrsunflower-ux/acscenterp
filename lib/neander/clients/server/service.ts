@@ -15,7 +15,9 @@ import { splitHiddenSections } from "@/lib/neander/projects/view";
 import {
   NO_CLIENT,
   QUOTE_STATUS_TEXT,
+  compareLeads,
   contactDue,
+  isClient,
   kstDate,
   kstMs,
   kstToday,
@@ -25,6 +27,7 @@ import {
   suggestClientFor,
   winRate,
   type ClientDoc,
+  type ClientLead,
   type DueItem,
   type DueProject,
   type DueQuote,
@@ -61,6 +64,15 @@ export interface ClientRow {
   /** 최근 행사 날 (끝난 것 포함) */
   lastEvent?: string;
   createdAt: number;
+}
+
+/** 「영업할 곳」 한 줄 */
+export interface LeadRow extends ClientLead {
+  id: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  lastContact?: ClientRow["lastContact"];
 }
 
 export interface DueRow {
@@ -139,8 +151,12 @@ export interface ClientDetail {
 
 // ---- 읽기 --------------------------------------------------------------
 
+/** 목록에 쓰는 칸만 — 메모(note · noteRich)는 길어서 상세에서만 읽는다 */
+const LIST_FIELDS = ["name", "aliases", "kind", "domains", "contacts", "logs", "cadence", "lead", "createdAt"];
+
+/** 발주처와 영업할 곳 모두 — 발주처만 쓸 때는 isClient 로 거른다 */
 export async function readClients(db: Firestore): Promise<ClientDoc[]> {
-  const snap = await db.collection(NEANDER_COL.clients).get();
+  const snap = await db.collection(NEANDER_COL.clients).select(...LIST_FIELDS).get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ClientDoc);
 }
 
@@ -233,27 +249,30 @@ function keyIndex(clients: ClientDoc[]): Map<string, string[]> {
 
 export async function buildList(db: Firestore, viewer: string, finance: boolean) {
   const today = kstToday();
-  const [clients, projects, quotes, mails, dismissed] = await Promise.all([
+  const [all, projects, quotes, mails, dismissed] = await Promise.all([
     readClients(db),
     readProjects(db),
     readQuotes(db),
     readAllClientMail(db, viewer),
     readDismissed(db),
   ]);
+  const clients = all.filter(isClient);
   const byClient = new Map<string, FinProjectDoc[]>();
   for (const p of projects) if (p.clientId && p.clientId !== NO_CLIENT) byClient.set(p.clientId, [...(byClient.get(p.clientId) ?? []), p]);
   const quotesByProject = new Map<string, FinQuoteDoc[]>();
   for (const q of quotes) quotesByProject.set(q.projectId, [...(quotesByProject.get(q.projectId) ?? []), q]);
 
+  // 메일은 영업할 곳에도 붙인다(마지막 연락). 새 후보를 거를 때는 발주처의 열쇠만 본다
+  const allKeys = keyIndex(all);
   const keys = keyIndex(clients);
   const mailsByClient = new Map<string, ClientMailEntry[]>();
   for (const e of mails) {
-    const owners = new Set(e.peers.flatMap((p) => keys.get(p) ?? []));
+    const owners = new Set(e.peers.flatMap((p) => allKeys.get(p) ?? []));
     for (const id of owners) mailsByClient.set(id, [...(mailsByClient.get(id) ?? []), e]);
   }
 
   const due: DueRow[] = [];
-  const rows: ClientRow[] = clients.map((c) => {
+  const rows: ClientRow[] = all.map((c) => {
     const ps = byClient.get(c.id) ?? [];
     const qs = ps.flatMap((p) => quotesByProject.get(p.id) ?? []);
     const ms = mailsByClient.get(c.id) ?? [];
@@ -293,6 +312,19 @@ export async function buildList(db: Firestore, viewer: string, finance: boolean)
   });
   due.sort((a, b) => a.item.date.localeCompare(b.item.date));
 
+  const rowOf = new Map(rows.map((r) => [r.id, r]));
+  const leads: LeadRow[] = all
+    .filter((c) => c.lead)
+    .map((c) => ({
+      ...c.lead!,
+      id: c.id,
+      name: c.name,
+      phone: c.contacts?.find((p) => p.phone)?.phone,
+      email: c.contacts?.find((p) => p.email)?.email,
+      lastContact: rowOf.get(c.id)?.lastContact,
+    }))
+    .sort(compareLeads);
+
   // 연결 안 된 프로젝트 — 「발주처 없음」 은 뺀다
   const unlinked: UnlinkedProject[] = projects
     .filter((p) => !p.clientId)
@@ -311,7 +343,7 @@ export async function buildList(db: Firestore, viewer: string, finance: boolean)
     const email = normEmail(inq.email);
     if (dismissed.has(email) || keys.has(email)) continue;
     const domain = `@${email.split("@")[1]}`;
-    const domainOwner = keys.get(domain)?.[0];
+    const domainOwner = (keys.get(domain) ?? allKeys.get(email) ?? allKeys.get(domain))?.[0];
     const prev = byEmail.get(email);
     if (prev) {
       prev.count++;
@@ -322,8 +354,9 @@ export async function buildList(db: Firestore, viewer: string, finance: boolean)
       continue;
     }
     // 같은 회사로 보이는 발주처 — 회사 도메인이 같거나, 적은 회사 이름이 발주처 이름 · 다른 이름과 같으면
-    const byName = inq.company ? clients.find((c) => [c.name, ...(c.aliases ?? [])].some((n) => normName(n) && normName(n) === normName(inq.company))) : undefined;
-    const dc = domainOwner ? clients.find((c) => c.id === domainOwner) : byName;
+    const byName = inq.company ? [...clients, ...all].find((c) => [c.name, ...(c.aliases ?? [])].some((n) => normName(n) && normName(n) === normName(inq.company))) : undefined;
+    const hit = domainOwner ? all.find((c) => c.id === domainOwner) : byName;
+    const dc = hit?.lead?.clientId ? (clients.find((c) => c.id === hit.lead!.clientId) ?? hit) : hit;
     byEmail.set(email, {
       email,
       name: inq.name,
@@ -341,7 +374,8 @@ export async function buildList(db: Firestore, viewer: string, finance: boolean)
   const noted = projects.map((p) => `${p.client ?? ""}\n${p.note ?? ""}`.toLowerCase()).join("\n");
   const candidates = [...byEmail.values()].filter((c) => !noted.includes(c.email)).sort((a, b) => b.date - a.date);
 
-  return { clients: rows.sort((a, b) => a.name.localeCompare(b.name, "ko")), due, unlinked, candidates };
+  const clientIds = new Set(clients.map((c) => c.id));
+  return { clients: rows.filter((r) => clientIds.has(r.id)).sort((a, b) => a.name.localeCompare(b.name, "ko")), leads, due, unlinked, candidates };
 }
 
 // ---- 상세 -------------------------------------------------------------

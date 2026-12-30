@@ -3,7 +3,7 @@ import { FieldValue, type DocumentReference } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/neander/server/admin";
 import { accessErrorResponse, hasFinanceAccess, requireMember } from "@/lib/neander/server/auth";
 import { NEANDER_COL } from "@/lib/neander/collections";
-import { isYmd, kstToday, sanitizeClient, shortId, type ClientDoc } from "@/lib/neander/clients/model";
+import { isClient, isYmd, kstToday, sanitizeClient, shortId, type ClientDoc } from "@/lib/neander/clients/model";
 import { indexClientMail } from "@/lib/neander/clients/server/mail-index";
 import { readClients } from "@/lib/neander/clients/server/service";
 import { publicOrigin } from "@/lib/neander/mail/server/track";
@@ -263,13 +263,26 @@ export async function POST(req: Request) {
         if (clientId) await read<ClientDoc>(db.collection(NEANDER_COL.clients).doc(clientId), "발주처");
         else {
           if (!mine.docs.some((d) => (d.data() as SendRecord).repliedDate)) throw new Error("답이 오거나 견적이 나간 뒤에 발주처로 옮깁니다. 먼저 보낸 기록의 상태를 「답장」 이나 「견적」 으로 바꿔 주세요.");
-          const dup = findSameName(t.name, await readClients(db));
+          const all = await readClients(db);
+          const dup = findSameName(t.name, all.filter(isClient)) ?? all.find((c) => c.id === findSameName(t.name, all)?.lead?.clientId);
           if (dup) return NextResponse.json({ error: `「${dup.name}」 발주처가 이미 있습니다. 합칠까요?`, same: { id: dup.id, name: dup.name } }, { status: 409 });
+          const contacts = t.contact || t.email || t.phone ? [{ id: shortId(), name: t.contact ?? "", email: t.email, phone: t.phone }] : [];
+          // 「영업할 곳」에 같은 회사가 있으면 새로 만들지 않고 그 회사를 발주처로 옮긴다 (통화 기록 · 메모가 그대로 남는다)
+          const lead = findSameName(t.name, all);
+          if (lead) {
+            const ref = db.collection(NEANDER_COL.clients).doc(lead.id);
+            const cur = await read<ClientDoc>(ref, "영업할 곳");
+            batch.update(ref, { lead: FieldValue.delete(), ...clean({ address: cur.address ? undefined : t.address, contacts: cur.contacts?.length ? undefined : contacts.length ? contacts : undefined }), ...stamp });
+            batch.update(targets.doc(id), { clientId: lead.id, ...stamp });
+            mine.docs.forEach((d) => batch.update(d.ref, { clientId: lead.id, ...stamp }));
+            await batch.commit();
+            return NextResponse.json({ clientId: lead.id });
+          }
           const checked = sanitizeClient({
             name: t.name,
             kind: t.kind,
             address: t.address,
-            contacts: t.contact || t.email || t.phone ? [{ id: shortId(), name: t.contact ?? "", email: t.email, phone: t.phone }] : [],
+            contacts,
             note: ["■ 지금 상태", "시즌 영업 후보에서 옮김", ...t.jobs.map((j) => `- ${[j.event, j.when].filter(Boolean).join(" · ")}`), ...(t.note ? ["", t.note] : [])].join("\n"),
           });
           if (!checked.ok) throw new Error(checked.error);

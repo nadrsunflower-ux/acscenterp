@@ -35,6 +35,8 @@ export interface PlaceRow {
   key: string;
   targetId?: string;
   clientId?: string;
+  /** 발주처 화면의 「영업할 곳」 — 문서는 발주처와 같은 곳에 있지만 아직 거래가 없다 */
+  lead?: true;
   name: string;
   kind: ClientKind;
   aliases?: string[];
@@ -92,7 +94,7 @@ const lite = (t: TradeState): TradeLite =>
 
 const jobsFor = (jobs: TargetJob[] | undefined, finance: boolean) => (jobs ?? []).map((j) => (finance ? j : { ...j, budgetWon: undefined }));
 
-/** 받는 곳 명단 — 발주처 + 아직 발주처가 아닌 후보. 발주처로 옮긴 후보의 행사는 그 발주처 줄에 얹는다 */
+/** 받는 곳 명단 — 발주처 + 영업할 곳 + 아직 발주처가 아닌 후보. 발주처로 옮긴 후보의 행사는 그 발주처 줄에 얹는다 */
 function buildPlaces(targets: Target[], sends: SendRecord[], consents: ConsentEvent[], book: TradeBook, finance: boolean): PlaceRow[] {
   const campaignsOf = new Map<string, Set<string>>();
   for (const s of sends) campaignsOf.set(placeKey(s), (campaignsOf.get(placeKey(s)) ?? new Set()).add(s.campaignId));
@@ -118,13 +120,18 @@ function buildPlaces(targets: Target[], sends: SendRecord[], consents: ConsentEv
   for (const c of book.clients) {
     const key = `c:${c.id}`;
     const from = moved.get(c.id) ?? [];
+    // 발주처 문서가 따로 있는 영업할 곳은 그 발주처 줄 하나로 — 이미 이 줄로 넣은 기록이 있을 때만 남긴다
+    if (c.lead?.clientId && ids.has(c.lead.clientId) && !campaignsOf.has(key) && !from.length) continue;
+    const jobs = from.flatMap((t) => jobsFor(t.jobs, finance));
+    if (c.lead?.event && !jobs.length) jobs.push({ event: c.lead.event });
     rows.push({
-      key, clientId: c.id, name: c.name, kind: c.kind, aliases: c.aliases, jobs: from.flatMap((t) => jobsFor(t.jobs, finance)), fit: from.find((t) => t.fit)?.fit,
+      key, clientId: c.id, lead: c.lead ? true : undefined, name: c.name, kind: c.kind, aliases: c.aliases, jobs, fit: from.find((t) => t.fit)?.fit,
       contact: c.contacts?.[0]?.name, phone: c.contacts?.find((p) => p.phone)?.phone, address: c.address, formUrl: from.find((t) => t.formUrl)?.formUrl,
       emails: emails(key, undefined, c), trade: lite(tradeStateOf(book.byClient.get(c.id) ?? [], book.today)),
     });
   }
-  return rows.sort((a, b) => Number(!!a.clientId) - Number(!!b.clientId) || (a.rank ?? 9) - (b.rank ?? 9) || a.name.localeCompare(b.name, "ko"));
+  const order = (p: PlaceRow) => (!p.clientId ? 0 : p.lead ? 1 : 2);
+  return rows.sort((a, b) => order(a) - order(b) || (a.rank ?? 9) - (b.rank ?? 9) || a.name.localeCompare(b.name, "ko"));
 }
 
 /** 「보냄」 기록마다 그 뒤 그 주소에서 온 메일이 있는가 — 날짜만 본다(제목 · 본문은 싣지 않는다) */

@@ -12,7 +12,7 @@ import { Badge, Button, Icon, IconButton, Input, Select, buttonClass, useConfirm
 import { METHODS, METHOD_LABEL, SEND_STATUSES, SEND_STATUS_LABEL, nearSends, placeKey, sendDay, wasSent, type Method, type SendRecord, type SendStatus } from "@/lib/neander/outreach/model";
 import { removeSend, saveSend, setSendStatus } from "@/lib/neander/outreach/client";
 import { draftHref } from "@/lib/neander/clients/client";
-import { MemberSelect, VerdictBadge, dayText, placeVerdict, useOutreach } from "./parts";
+import { MemberSelect, VerdictBadge, dayText, placeVerdict, useOutreach, whoText } from "./parts";
 
 export function SendLine({ send, show = "both" }: { send: SendRecord; show?: "both" | "place" | "campaign" }) {
   const o = useOutreach();
@@ -53,7 +53,7 @@ export function SendLine({ send, show = "both" }: { send: SendRecord; show?: "bo
           {show !== "campaign" && (
             <button type="button" className="block max-w-full truncate text-left text-[14px] font-medium text-nd-fg hover:underline" onClick={() => o.openPlace(key)}>
               {place?.name ?? "지워진 곳"}
-              {place && !place.clientId && <span className="ml-1.5 text-[13px] font-normal text-nd-fg-3">후보</span>}
+              {place && (!place.clientId || place.lead) && <span className="ml-1.5 text-[13px] font-normal text-nd-fg-3">{whoText(place)}</span>}
             </button>
           )}
           {show !== "place" && (

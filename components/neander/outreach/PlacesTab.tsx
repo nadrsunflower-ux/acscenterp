@@ -1,6 +1,6 @@
 "use client";
 
-// 보낼 곳 — 거래가 없는 후보와 기존 발주처를 한 명단으로. 후보를 발주처 목록에 미리 넣지 않는다
+// 보낼 곳 — 거래가 없는 후보 · 발주처 화면의 「영업할 곳」 · 기존 발주처를 한 명단으로. 후보를 발주처 목록에 미리 넣지 않는다
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ClipboardPaste, FileSpreadsheet, Plus } from "lucide-react";
@@ -11,9 +11,9 @@ import { placeKey } from "@/lib/neander/outreach/model";
 import { saveTarget } from "@/lib/neander/outreach/client";
 import { AddToCampaignDialog, PasteDialog } from "./dialogs";
 import { downloadPostList } from "./post";
-import { Legal, VerdictBadge, dayText, placeVerdict, useOutreach } from "./parts";
+import { Legal, VerdictBadge, dayText, placeVerdict, useOutreach, whoText } from "./parts";
 
-const WHO = ["all", "target", "client"] as const;
+const WHO = ["all", "target", "lead", "client"] as const;
 const MAIL = ["all", "allow", "check", "block", "none"] as const;
 
 export function PlacesTab() {
@@ -37,7 +37,7 @@ export function PlacesTab() {
   const rows = useMemo(() => {
     const n = normName(q);
     return data.places.filter((p) => {
-      if (who === "target" ? p.clientId : who === "client" ? !p.clientId : false) return false;
+      if (who === "target" ? p.clientId : who === "lead" ? !p.lead : who === "client" ? !p.clientId || p.lead : false) return false;
       if (camp && !codes.get(p.key)?.has(camp.id)) return false;
       if (mail !== "all" && (placeVerdict(p, camp?.id)?.level ?? "none") !== mail) return false;
       return !n || [p.name, p.contact ?? "", ...(p.aliases ?? []), ...p.jobs.map((j) => j.event), ...p.emails.map((e) => e.address)].some((s) => normName(s).includes(n));
@@ -67,7 +67,7 @@ export function PlacesTab() {
       )}
       <FilterBar className="mb-4" actions={<><Button size="sm" variant="secondary" icon={ClipboardPaste} onClick={() => setDialog("paste")}>표 붙여넣기</Button><Button size="sm" icon={Plus} onClick={() => setDialog("new")}>후보 추가</Button></>}>
         <FilterField label="검색" htmlFor="outreach-q" className="w-full sm:w-auto"><SearchInput id="outreach-q" className="w-full sm:w-60" value={q} onValueChange={setQ} placeholder="이름 · 맡은 행사 · 메일" ariaLabel="받는 곳 검색" /></FilterField>
-        <FilterField label="구분" as="div"><SegmentedControl ariaLabel="구분" value={who} onChange={setWho} options={[{ value: "all", label: "전체" }, { value: "target", label: "후보" }, { value: "client", label: "발주처" }]} /></FilterField>
+        <FilterField label="구분" as="div"><SegmentedControl ariaLabel="구분" value={who} onChange={setWho} options={[{ value: "all", label: "전체" }, { value: "target", label: "후보" }, { value: "lead", label: "영업할 곳" }, { value: "client", label: "발주처" }]} /></FilterField>
         <FilterField label="메일"><Select size="sm" className="w-[9rem]" value={mail} onChange={(e) => setMail(e.target.value as (typeof MAIL)[number])}><option value="all">전체</option><option value="allow">메일 가능</option><option value="check">확인 필요</option><option value="block">메일 막음</option><option value="none">주소 없음</option></Select></FilterField>
         <FilterField label="캠페인" className="w-full sm:w-auto"><Select size="sm" className="w-full sm:w-[15rem]" value={camp?.id ?? ""} onChange={(e) => setCid(e.target.value)}><option value="">전체</option>{data.campaigns.map((c) => <option key={c.id} value={c.id}>{c.code} {c.season}</option>)}</Select></FilterField>
       </FilterBar>
@@ -100,7 +100,7 @@ export function PlacesTab() {
                         <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={(e) => { e.stopPropagation(); o.openPlace(p.key); }}>{p.name}</button>
                         {p.fit && <span className="block truncate text-[13px] text-nd-fg-3" title={p.fit}>{p.fit}</span>}
                       </Td>
-                      <Td><span className="flex gap-1.5"><Badge size="lg" tone={p.clientId ? "neutral" : "info"}>{p.clientId ? "발주처" : "후보"}</Badge><KindBadge kind={p.kind} /></span></Td>
+                      <Td><span className="flex gap-1.5"><Badge size="lg" tone={p.clientId && !p.lead ? "neutral" : "info"}>{whoText(p)}</Badge><KindBadge kind={p.kind} /></span></Td>
                       <Td className="max-w-[20rem] text-nd-fg-2">
                         {p.jobs[0] && <span className="block truncate" title={p.jobs.map((j) => j.event).join("\n")}>{p.jobs[0].event}{p.jobs[0].when && ` · ${p.jobs[0].when}`}{p.jobs.length > 1 && ` 외 ${p.jobs.length - 1}`}</span>}
                         {p.trade && p.trade.kind !== "none" && <span className="block truncate text-[13px]">{p.trade.code} {p.trade.name}{p.trade.kind === "running" ? " · 진행 중" : p.trade.end ? ` · ${dayText(p.trade.end, data.today)} 끝남` : ""}</span>}

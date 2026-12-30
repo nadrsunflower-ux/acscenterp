@@ -69,6 +69,7 @@ function Body({ place, onClose, onAddTo }: { place: PlaceRow; onClose: () => voi
         )}
       </div>
       {!place.clientId && !replied && <p className="-mt-2 text-[13px] text-nd-fg-3">아직 거래가 없는 후보입니다. 기록의 상태가 답장이나 견적이 되면 발주처로 옮길 수 있습니다.</p>}
+      {place.lead && <p className="-mt-2 text-[13px] text-nd-fg-3">발주처 화면의 「영업할 곳」에 있는 회사입니다. 거래가 시작되면 그 화면에서 발주처로 옮깁니다.</p>}
 
       {place.targetId && !place.clientId ? <TargetForm place={place} /> : <ClientFacts place={place} />}
 

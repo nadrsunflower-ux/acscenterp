@@ -15,7 +15,7 @@ import {
   type Method, type SendRecord,
 } from "@/lib/neander/outreach/model";
 import { addCampaign, addConsent, addSends, draftSend, importTargets, saveSettings } from "@/lib/neander/outreach/client";
-import { Legal, VerdictBadge, dayText, personOf, useOutreach } from "./parts";
+import { Legal, VerdictBadge, dayText, personOf, useOutreach, whoText } from "./parts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "처리하지 못했습니다.");
 const Large = ({ children }: { children: React.ReactNode }) => <div data-nd-text="comfortable" className="flex flex-col gap-4">{children}</div>;
@@ -227,7 +227,7 @@ export function AddToCampaignDialog({ open, places: fixed, campaignId, onClose, 
               {shown.map((p) => (
                 <li key={p.key} className="px-3 py-2.5">
                   <Checkbox checked={picked.has(p.key)} onChange={(e) => setPicked((s) => { const x = new Set(s); if (e.target.checked) x.add(p.key); else x.delete(p.key); return x; })}
-                    label={<span>{p.name} <span className="text-[13px] text-nd-fg-3">{p.clientId ? "발주처" : "후보"}{p.jobs[0] ? ` · ${p.jobs[0].event}` : ""}</span></span>} />
+                    label={<span>{p.name} <span className="text-[13px] text-nd-fg-3">{whoText(p)}{p.jobs[0] ? ` · ${p.jobs[0].event}` : ""}</span></span>} />
                 </li>
               ))}
               {!shown.length && <li className="px-3 py-4 text-[14px] text-nd-fg-3">맞는 곳이 없습니다.</li>}
@@ -302,7 +302,7 @@ export function PasteDialog({ open, onClose }: { open: boolean; onClose: () => v
                 {r.same ? (
                   <Select size="sm" className="w-[17rem]" aria-label={`${r.input.name} 합치기`} value={choice[i] ?? ""} onChange={(e) => setChoice((c) => ({ ...c, [i]: e.target.value }))}>
                     <option value="">같은 이름이 있습니다 — 고르기</option>
-                    <option value={r.same.key}>{r.same.clientId ? "발주처" : "후보"} 「{r.same.name}」에 합치기</option>
+                    <option value={r.same.key}>{whoText(r.same)} 「{r.same.name}」에 합치기</option>
                     <option value="new">다른 곳이니 새로 만들기</option>
                     <option value="skip">이 줄은 넣지 않기</option>
                   </Select>

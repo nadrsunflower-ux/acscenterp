@@ -46,7 +46,9 @@ export async function toTrades(db: Firestore, projects: FinProjectDoc[], today: 
 
 export async function loadTradeBook(db: Firestore): Promise<TradeBook> {
   const today = kstToday();
-  const [clients, projects] = await Promise.all([readCol<ClientDoc>(db, NEANDER_COL.clients), readCol<FinProjectDoc>(db, NEANDER_COL.finProjects)]);
+  // 메모는 길어서 읽지 않는다 — 영업할 곳(lead)까지 수백 곳이다
+  const readBook = async () => (await db.collection(NEANDER_COL.clients).select("name", "aliases", "kind", "domains", "contacts", "address", "logs", "lead").get()).docs.map((d) => ({ id: d.id, ...d.data() }) as ClientDoc);
+  const [clients, projects] = await Promise.all([readBook(), readCol<FinProjectDoc>(db, NEANDER_COL.finProjects)]);
   const trades = await toTrades(db, projects, today);
   const byClient = new Map<string, TradeProject[]>();
   for (const p of projects) if (p.clientId && p.clientId !== NO_CLIENT) byClient.set(p.clientId, [...(byClient.get(p.clientId) ?? []), trades.get(p.id)!]);

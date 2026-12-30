@@ -3,8 +3,9 @@
 // ============================================================
 //  발주처 — 목록 (팀원 모두)
 // ------------------------------------------------------------
-//  탭 다섯 개 (주소 끝 해시로 남는다)
+//  탭 여섯 개 (주소 끝 해시로 남는다)
 //    발주처       회사(개인 기획자 포함) 한 곳 = 한 줄 — 프로젝트 수 · 수주율 · 마지막 연락 · 다음 연락
+//    영업할 곳    아직 거래하지 않은 회사 — 전화할 때 · 제안할 행사 (components/neander/clients/LeadsTab.tsx)
 //    연락할 곳    정기 연락 · 작년 이맘때 행사 · 견적 답 기다림 (lib/neander/clients/model.ts contactDue)
 //    연결 대기    발주처가 정해지지 않은 프로젝트 — 이름 · 메일 도메인으로 추천
 //    새 후보      홈페이지로 연락했는데 아직 어느 발주처와도 안 맞는 주소
@@ -48,6 +49,7 @@ import {
   useToast,
 } from "@/components/neander/ui";
 import { ClientPickerDialog, DueBadge, KindBadge, forgetClientOptions, shortDate, useHashTab } from "@/components/neander/clients/parts";
+import { LeadsTab } from "@/components/neander/clients/LeadsTab";
 import { CLIENT_KINDS, CLIENT_KIND_LABEL, NO_CLIENT, kstDate, normName, type ClientKind } from "@/lib/neander/clients/model";
 import {
   createClient,
@@ -60,7 +62,7 @@ import {
 } from "@/lib/neander/clients/client";
 import { PROJECT_STATUS_LABEL, type ProjectStatus } from "@/lib/neander/finance/project";
 
-const TABS = ["list", "due", "unlinked", "candidates", "report"] as const;
+const TABS = ["list", "leads", "due", "unlinked", "candidates", "report"] as const;
 type TabKey = (typeof TABS)[number];
 
 let cache: ClientList | null = null;
@@ -122,6 +124,7 @@ export default function ClientsPage() {
 
   const tabs = [
     { key: "list", label: "발주처", badge: data.clients.length },
+    { key: "leads", label: "영업할 곳", badge: data.leads.length },
     { key: "due", label: "연락할 곳", badge: data.due.length },
     { key: "unlinked", label: "연결 대기", badge: data.unlinked.length },
     { key: "candidates", label: "새 후보", badge: data.candidates.length },
@@ -143,7 +146,7 @@ export default function ClientsPage() {
               <Icon icon={MailPlus} size={15} /> 연락 서식
             </Link>
             <Button icon={Plus} onClick={() => setAdding(true)}>
-              발주처 추가
+              {tab === "leads" ? "영업할 곳 추가" : "발주처 추가"}
             </Button>
           </div>
         }
@@ -230,6 +233,7 @@ export default function ClientsPage() {
         </>
       )}
 
+      {tab === "leads" && <LeadsTab leads={data.leads} />}
       {tab === "due" && <DueTab data={data} />}
       {tab === "unlinked" && <UnlinkedTab data={data} reload={load} />}
       {tab === "candidates" && <CandidatesTab data={data} reload={load} />}
@@ -237,6 +241,7 @@ export default function ClientsPage() {
 
       <AddClientDialog
         open={adding}
+        lead={tab === "leads"}
         onClose={() => setAdding(false)}
         onCreated={(id) => {
           forgetClientOptions();
@@ -573,7 +578,8 @@ function ReportTab({ data }: { data: ClientList }) {
 
 // ---- 발주처 추가 -------------------------------------------------------------
 
-function AddClientDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+/** lead — 「영업할 곳」 탭에서 열면 발주처가 아니라 영업할 곳으로 만든다 */
+function AddClientDialog({ open, lead, onClose, onCreated }: { open: boolean; lead: boolean; onClose: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<ClientKind>("company");
   const [domain, setDomain] = useState("");
@@ -582,16 +588,16 @@ function AddClientDialog({ open, onClose, onCreated }: { open: boolean; onClose:
   useEffect(() => {
     if (open) {
       setName("");
-      setKind("company");
+      setKind(lead ? "agency" : "company");
       setDomain("");
       setError(null);
     }
-  }, [open]);
+  }, [open, lead]);
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      const { id } = await createClient({ name, kind, domains: domain ? [domain] : [] });
+      const { id } = await createClient({ name, kind, domains: domain ? [domain] : [], lead: lead ? { grade: "B" } : undefined });
       onClose();
       onCreated(id);
     } catch (e) {
@@ -604,8 +610,8 @@ function AddClientDialog({ open, onClose, onCreated }: { open: boolean; onClose:
     <Dialog
       open={open}
       onClose={onClose}
-      title="발주처 추가"
-      description="담당자 · 메모 · 정기 연락은 만든 뒤 발주처 화면에서 적습니다."
+      title={lead ? "영업할 곳 추가" : "발주처 추가"}
+      description={lead ? "발주처 목록에는 나오지 않습니다. 전화번호 · 제안할 행사는 만든 뒤 회사 화면에서 적습니다." : "담당자 · 메모 · 정기 연락은 만든 뒤 발주처 화면에서 적습니다."}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>취소</Button>
