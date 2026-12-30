@@ -21,6 +21,7 @@ import type { MailAttachmentMeta, MailComposeState, MailSendInput, MailSummary }
 import { cleanupBlobs, deleteBlobs, setPinned } from "./blobs";
 import { normalizeRecipients, sendComposed, validateRecipients } from "./send";
 import { snippetOf } from "./parse";
+import { CampaignMailError, findCampaignMail } from "@/lib/neander/outreach/server/guard";
 import { boxRef, cleanAddrs, readAccount, senderName, sortKeys, stripUndefined, toSummary, userOf, type MailDoc } from "./store";
 
 const LEASE_MS = 3 * 60_000;
@@ -66,6 +67,7 @@ function cleanCompose(c: MailComposeState): MailComposeState {
     self: c.self || undefined,
     saveSent: c.saveSent === false ? false : undefined,
     individually: c.individually || undefined,
+    outreach: typeof c.outreach === "string" && c.outreach ? c.outreach : undefined,
   });
 }
 
@@ -86,6 +88,8 @@ export async function saveDraft(
 
   // 지난 저장에 있다가 빠진 첨부는 치운다
   const prev = draftId ? ((await ref.get()).data() as MailDoc | undefined) : undefined;
+  // 캠페인 메일 표시는 다시 저장해도 남는다 — 떨어지면 보낼 때 광고 표시를 확인할 수 없다
+  if (!c.outreach && prev?.compose?.outreach) c.outreach = prev.compose.outreach;
   const keep = new Set(c.blobs.map((b) => b.id));
   const dropped = (prev?.compose?.blobs ?? []).filter((b) => !keep.has(b.id)).map((b) => b.id);
   // 조각은 메일 계정이 아니라 올린 ERP 사용자의 것이다
@@ -148,6 +152,8 @@ export async function scheduleMail(
   const sendAt = Number(input.sendAt);
   if (!sendAt || sendAt < Date.now() + 60_000) throw new Error("예약 시각은 지금부터 1분 뒤 이후로 골라 주세요.");
   validateRecipients(normalizeRecipients(input, acc));
+  // 시즌 영업 캠페인 메일은 예약하지 않는다 — 사람이 보는 앞에서 한 통씩만 보낸다
+  if (!input.self && (await findCampaignMail(db, owner, input))) throw new CampaignMailError("캠페인 메일은 예약할 수 없습니다. 내용을 확인하고 바로 보내 주세요.");
 
   const c = cleanCompose(input);
   const by = actor ?? userOf(acc);

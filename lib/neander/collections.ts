@@ -87,6 +87,21 @@ export const NEANDER_COL = {
   clientTemplates: "neander_client_templates",
   /** 발주처 화면 설정 — 「새 발주처 후보」 에서 넘긴 주소 (문서 dismissed) */
   clientMeta: "neander_client_meta",
+  // ---- 시즌 영업 (/neander/outreach · lib/neander/outreach) — 서버(Admin SDK)만 접근 ----
+  /** 제안 캠페인 한 건 = 문서 1개 (문서 id = 코드 2027-01) */
+  outreachCampaigns: "neander_outreach_campaigns",
+  /** 아직 거래가 없는 후보 — 답이 오거나 견적이 나가면 발주처로 옮기고 clientId 를 남긴다 */
+  outreachTargets: "neander_outreach_targets",
+  /** 보낸 기록 — 캠페인 × 받는 곳 × 1차/2차 */
+  outreachSends: "neander_outreach_sends",
+  /** 광고 수신 동의 · 철회 · 거부 · 거래처 확인 — 쌓기만 한다(고치거나 지우지 않는다) */
+  outreachConsents: "neander_outreach_consents",
+  /** 수신거부 링크 — 문서 id = 토큰의 sha256 (토큰은 저장하지 않는다). 로그인 없이 그 주소 하나만 처리 */
+  outreachLinks: "neander_outreach_links",
+  /** 조사 자료 — 종류 · 연도 · 조사일마다 문서 1개 (지난 자료를 덮지 않는다) */
+  outreachResearch: "neander_outreach_research",
+  /** 시즌 영업 설정(settings) · 준비할 일(check-…) */
+  outreachMeta: "neander_outreach_meta",
   /** 프로젝트 문서 — 견적서·계약서 (문서 1개 = 서류 1개, kind 로 구분, 파일은 Storage 경로, 만든 계약서는 본문 body 를 문서 안에) */
   finDocs: "neander_fin_docs",
   /**

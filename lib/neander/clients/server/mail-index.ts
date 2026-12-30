@@ -44,6 +44,8 @@ export interface ClientMailEntry {
   peers: string[];
   dir: "in" | "out";
   inquiry?: InquiryInfo;
+  /** 시즌 영업 캠페인 메일의 보낸 기록 id */
+  outreach?: string;
   indexedAt: number;
 }
 
@@ -137,6 +139,7 @@ export async function indexClientMail(db: Firestore, opts: { budgetMs?: number }
           peers: [...new Set(peers)].slice(0, 40),
           dir: inquiry ? "in" : box === "sent" ? "out" : "in",
           inquiry,
+          outreach: box === "sent" && typeof m.outreach === "string" ? m.outreach : undefined,
           indexedAt: Date.now(),
         };
         writer.set(db.collection(NEANDER_COL.clientMail).doc(entryId(acc.owner, box, d.id)), clean(entry));

@@ -1001,6 +1001,8 @@ export async function POST(req: Request) {
               ...opsFromServer,
               // 발주처 연결은 발주처 화면 · 프로젝트 워크스페이스가 고친다 — 통째 저장이 지우지 않게 저장본을 지킨다
               clientId: typeof keep.clientId === "string" ? keep.clientId : undefined,
+              // 시즌 영업 캠페인 연결도 같은 까닭으로 지킨다 (lib/neander/outreach)
+              outreachId: typeof keep.outreachId === "string" ? keep.outreachId : undefined,
               createdAt: keep.createdAt ?? now,
               createdBy: keep.createdBy,
               opsUpdatedAt: keep.opsUpdatedAt,

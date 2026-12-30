@@ -35,6 +35,7 @@ import { packCapped, parseRaw, snippetOf, unpackBody, type MailBody } from "./pa
 import { fetchRawForDoc } from "./sync";
 import { deleteBlobs, readBlob } from "./blobs";
 import { newTrackId, trackPixel, writeTracks } from "./track";
+import { guardCampaignMail } from "@/lib/neander/outreach/server/guard";
 import {
   boxRef,
   cleanAddrs,
@@ -231,9 +232,12 @@ export async function sendComposed(
   if (acc.authFailed) throw new Error("메일 비밀번호가 맞지 않아 멈춰 있습니다. 메일 설정에서 비밀번호를 다시 넣어 주세요.");
   const input = normalizeRecipients(raw, acc);
   validateRecipients(input);
-  const password = openSecret(acc.secret, owner);
   const self = !!input.self;
-  const saveSent = self || input.saveSent !== false;
+  // 시즌 영업 캠페인 메일이면 (광고) 표시 · 수신거부 링크 · 받는 사람 한 명 · 발송 판정을 다시 본다. 어기면 여기서 멈춘다
+  const campaign = self ? null : await guardCampaignMail(db, owner, input);
+  const password = openSecret(acc.secret, owner);
+  // 캠페인 메일은 보낸메일함에 꼭 남긴다 — 「보냄」 확인이 그 기록을 본다
+  const saveSent = self || !!campaign || input.saveSent !== false;
 
   // 첨부 조각·답장 원본의 권한은 메일 계정이 아니라 ERP 사용자 기준이다
   const user = actor ?? userOf(acc);
@@ -355,6 +359,7 @@ export async function sendComposed(
       ...base,
       ...sortKeys(base),
       bcc: input.bcc.length ? cleanAddrs(input.bcc) : undefined,
+      outreach: campaign?.sendId,
       messageId: firstMessageId,
       inReplyTo: threading.inReplyTo ?? null,
       references: threading.references ?? [],

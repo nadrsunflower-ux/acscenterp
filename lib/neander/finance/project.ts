@@ -578,6 +578,11 @@ export interface FinProjectDoc {
    * 발주처 화면 · 프로젝트 워크스페이스가 고친다 — 재무 통째 저장(project.save)은 저장본을 지킨다.
    */
   clientId?: string;
+  /**
+   * 어느 시즌 영업 캠페인에서 왔는가 (neander_outreach_campaigns · lib/neander/outreach).
+   * 시즌 영업 화면 · 프로젝트 워크스페이스가 고친다 — clientId 처럼 재무 통째 저장이 저장본을 지킨다.
+   */
+  outreachId?: string;
   status: ProjectStatus;
   /** 진행 기간 `YYYY-MM-DD` — 일을 시작해 정산까지 걸리는 동안 */
   startDate?: string;

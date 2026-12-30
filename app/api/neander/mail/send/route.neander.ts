@@ -5,6 +5,7 @@ import { sendComposed } from "@/lib/neander/mail/server/send";
 import { scheduleMail } from "@/lib/neander/mail/server/compose";
 import { publicOrigin } from "@/lib/neander/mail/server/track";
 import { MailAccessError, resolveAccount } from "@/lib/neander/mail/server/store";
+import { CampaignMailError } from "@/lib/neander/outreach/server/guard";
 import { isMailBox, type MailAddr, type MailBlobRef, type MailSendInput } from "@/lib/neander/mail/types";
 
 // 메일 보내기 — 카페24 SMTP 로 보내고 ERP 「보낸메일함」에 남긴다 (send.ts).
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
       self: raw.self === true,
       saveSent: raw.saveSent !== false,
       individually: raw.individually === true,
+      outreach: typeof raw.outreach === "string" && /^[\w-]{1,80}$/.test(raw.outreach) ? raw.outreach : undefined,
       draftId: typeof raw.draftId === "string" && /^[\w-]{1,80}$/.test(raw.draftId) ? raw.draftId : undefined,
       sendAt: Number(raw.sendAt) || undefined,
     };
@@ -72,6 +74,7 @@ export async function POST(req: Request) {
     const denied = accessErrorResponse(e);
     if (denied) return denied;
     if (e instanceof MailAccessError) return NextResponse.json({ error: e.message }, { status: 403 });
+    if (e instanceof CampaignMailError) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error("[mail/send]", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "알 수 없는 오류" }, { status: 500 });
   }

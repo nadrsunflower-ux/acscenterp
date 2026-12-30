@@ -36,6 +36,7 @@ import {
   LayoutDashboard,
   Link2,
   Mail,
+  Megaphone,
   ListChecks,
   MessageCircle,
   Package,
@@ -306,13 +307,15 @@ export const PROJECTS_NAV: NavGroup[] = [
       { href: "/neander/projects", label: "전체 프로젝트", icon: FolderOpen },
       // 발주처 — 회사(개인 기획자 포함) 한 곳 = 한 기록. 소통 기록 · 정기 연락 · 연락 서식 (lib/neander/clients/model.ts)
       { href: "/neander/clients", label: "발주처", icon: Building2 },
+      // 시즌 영업 — 1년치 제안 발송 계획 · 보낼 곳 · 보낸 기록 · 메일 발송 판정 (lib/neander/outreach/model.ts)
+      { href: "/neander/outreach", label: "시즌 영업", icon: Megaphone },
       { href: "/neander/client-templates", label: "연락 서식", icon: FileText },
     ],
   },
 ];
 
 export const WORKSPACES: Workspace[] = [
-  { key: "projects", label: "프로젝트", href: "/neander/projects", icon: FolderOpen, nav: PROJECTS_NAV, also: ["/neander/clients", "/neander/client-templates"] },
+  { key: "projects", label: "프로젝트", href: "/neander/projects", icon: FolderOpen, nav: PROJECTS_NAV, also: ["/neander/clients", "/neander/client-templates", "/neander/outreach"] },
   { key: "finance", label: "재무", href: "/neander/finance", icon: Wallet, nav: FINANCE_NAV },
   { key: "sales", label: "매출", href: "/neander/sales", icon: TrendingUp, nav: SALES_NAV },
   { key: "shorts", label: "AI STUDIO", href: "/neander/shorts", icon: Clapperboard, nav: SHORTS_NAV },

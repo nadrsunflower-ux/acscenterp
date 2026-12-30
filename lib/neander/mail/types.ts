@@ -164,6 +164,8 @@ export interface MailComposeState {
   saveSent?: boolean;
   /** 한 사람씩 보내기 */
   individually?: boolean;
+  /** 시즌 영업 캠페인 메일이면 그 보낸 기록 id — 보낼 때 서버가 광고 표시 · 수신거부 · 발송 판정을 다시 본다 (lib/neander/outreach/server/guard.ts) */
+  outreach?: string;
 }
 
 export interface MailSendInput extends MailComposeState {

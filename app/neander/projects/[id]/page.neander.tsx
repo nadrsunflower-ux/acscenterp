@@ -31,6 +31,7 @@ import {
 } from "@/components/neander/ui";
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { ProjectClientButton } from "@/components/neander/clients/parts";
+import { ProjectCampaignSelect } from "@/components/neander/outreach/parts";
 import { ProjectDetailEditor } from "@/components/neander/finance/ProjectDetailEditor";
 import { ProjectFacts } from "@/components/neander/projects/ProjectGlance";
 import { FinanceView, PROJECTS_BASE } from "@/components/neander/projects/FinanceView";
@@ -189,13 +190,14 @@ function ProjectOps({ id }: { id: string }) {
         description={[saved.code, saved.client].filter(Boolean).join(" · ")}
         className="mb-4"
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <SaveState
               saving={saving}
               savedAt={savedAt}
               failed={failed && failed.count >= 2 ? failed.message : null}
               onRetry={() => setFailed((f) => (f ? { ...f, count: 0 } : f))}
             />
+            <ProjectCampaignSelect projectId={id} outreachId={saved.outreachId} onChanged={refresh} />
             <ProjectClientButton projectId={id} clientId={saved.clientId} clientText={saved.client} onChanged={refresh} />
           </div>
         }

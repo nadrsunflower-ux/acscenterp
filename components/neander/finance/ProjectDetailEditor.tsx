@@ -121,6 +121,7 @@ import {
 import { useFinance } from "@/components/neander/finance/FinanceProvider";
 import { useCrumbTail } from "@/components/neander/shell/context";
 import { ProjectClientButton } from "@/components/neander/clients/parts";
+import { ProjectCampaignSelect } from "@/components/neander/outreach/parts";
 import { MoneyTiles, Panel, ProjectFacts, ProjectGlance } from "@/components/neander/projects/ProjectGlance";
 import {
   deleteFinProject,
@@ -1077,6 +1078,7 @@ export function ProjectDetailEditor({
         }
         actions={
           <>
+            <ProjectCampaignSelect projectId={id} outreachId={saved.outreachId} onChanged={refresh} />
             <ProjectClientButton projectId={id} clientId={saved.clientId} clientText={form.client} onChanged={refresh} />
             <IconButton
               ref={moreRef}

@@ -10,8 +10,10 @@ import { fetchSalesSummary, type SalesMonthSummary } from "@/lib/neander/sales/c
 import { storeLabel } from "@/lib/neander/sales/types";
 import { fetchOpenProjects } from "@/lib/neander/finance/client";
 import { DeliveryDate } from "@/components/neander/finance/DeliveryDate";
-import { DueBadge } from "@/components/neander/clients/parts";
+import { DueBadge, relDay, shortDate } from "@/components/neander/clients/parts";
 import { fetchClientDue } from "@/lib/neander/clients/client";
+import { fetchOutreachWeek } from "@/lib/neander/outreach/client";
+import type { WeekCampaign } from "@/lib/neander/outreach/server/service";
 import type { DueRow } from "@/lib/neander/clients/server/service";
 import {
   PROJECT_STATUS_LABEL,
@@ -251,7 +253,11 @@ export default function DashboardPage() {
       <OpenProjects />
 
       {/* 이번 주 연락할 발주처 — 정기 연락 · 작년 행사 · 견적 답 기다림 (팀원 모두) */}
-      <DueClients />
+      {/* 한쪽이 비면 다른 쪽이 폭을 다 쓴다 */}
+      <div className="flex flex-col gap-x-6 lg:flex-row lg:items-start [&>*]:min-w-0 [&>*]:flex-1">
+        <DueClients />
+        <WeekCampaigns />
+      </div>
 
       {/* 주간 업무 (모두의 이번 주 일일업무) */}
       <WeeklyTasks tasks={tasks} members={members} today={today} />
@@ -396,6 +402,37 @@ function DueClients() {
               {d.clientName}
             </Link>
             <span className="min-w-0 flex-1 truncate text-[14px] text-nd-fg-2">{d.item.label}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** 이번 주 보낼 시즌 영업 캠페인 — 없으면 카드를 그리지 않는다 */
+function WeekCampaigns() {
+  const { user } = useAuth();
+  const [week, setWeek] = useState<WeekCampaign[]>([]);
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    fetchOutreachWeek().then((r) => alive && setWeek(r.week)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user]);
+  if (!week.length) return null;
+  return (
+    <Card padding="none" className="mb-6 overflow-hidden">
+      <div className="px-5 pt-5">
+        <SectionHeader title="이번 주 보낼 시즌 제안" hint={`${week.length}개`} action={<Link href="/neander/outreach" className="text-nd-caption font-medium text-nd-accent-strong hover:underline">전체 →</Link>} />
+      </div>
+      <ul className="divide-y divide-nd-line">
+        {week.map((c) => (
+          <li key={`${c.id}-${c.step}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-[14px]">
+            <span className="text-nd-fg-2">{shortDate(c.date)} · {relDay(c.date)}</span>
+            <Link href={`/neander/outreach?campaign=${c.id}`} className="font-medium text-nd-fg hover:underline">{c.season}</Link>
+            <span className="text-nd-fg-2">{c.priority} · {c.step}차 · {c.waiting ? `${c.waiting}곳` : "받는 곳 미정"}</span>
           </li>
         ))}
       </ul>

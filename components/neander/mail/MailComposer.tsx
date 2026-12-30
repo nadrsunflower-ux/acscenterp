@@ -247,6 +247,7 @@ export function MailComposer({ init, onClose }: { init: ComposeInit | null; onCl
     self: self || undefined,
     saveSent,
     individually: individually || undefined,
+    outreach: init?.outreach,
   });
 
   const saveNow = async (): Promise<boolean> => {

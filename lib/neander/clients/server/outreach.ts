@@ -17,7 +17,7 @@ import { deleteBlobs, readBlob, saveBuffer, setPinned } from "@/lib/neander/mail
 import { saveDraft } from "@/lib/neander/mail/server/compose";
 import { textToHtml } from "@/lib/neander/mail/server/send";
 import { canUse, listUserAccounts, readAccount } from "@/lib/neander/mail/server/store";
-import type { MailComposeState } from "@/lib/neander/mail/types";
+import type { MailAddr, MailComposeState } from "@/lib/neander/mail/types";
 import { TEMPLATE_BLOB_OWNER, fillTemplate, shortId, type ClientDoc, type ClientTemplate, type TemplateFile } from "../model";
 
 export interface MailAccountChoice {
@@ -88,19 +88,44 @@ export async function createDraft(
   me: string,
   input: { clientId: string; contactIds?: string[]; templateId?: string; acct: string },
 ): Promise<{ acct: string; id: string }> {
-  const acc = await readAccount(db, input.acct);
-  if (!acc || !canUse(acc, me)) throw new Error("그 메일 계정을 쓸 수 없습니다. 메일 화면에서 계정을 연결해 주세요.");
   const csnap = await db.collection(NEANDER_COL.clients).doc(input.clientId).get();
   if (!csnap.exists) throw new Error("발주처가 없습니다.");
   const client = { id: csnap.id, ...csnap.data() } as ClientDoc;
   const picked = (client.contacts ?? []).filter((c) => c.email && (!input.contactIds?.length || input.contactIds.includes(c.id)));
+  return createDraftTo(db, me, {
+    acct: input.acct,
+    templateId: input.templateId,
+    clientName: client.name,
+    to: picked.map((c) => (c.name ? { name: c.name, address: c.email! } : { address: c.email! })),
+  });
+}
+
+/**
+ * 받는 사람을 정해 초안을 만든다 — 발주처 연락(위)과 시즌 영업(lib/neander/outreach/server/mail.ts)이 함께 쓴다.
+ * finish 는 서식을 채운 제목 · 본문을 마지막으로 다듬는 자리다(광고 표시 · 수신거부 안내).
+ */
+export async function createDraftTo(
+  db: Firestore,
+  me: string,
+  input: {
+    acct: string;
+    templateId?: string;
+    clientName: string;
+    to: MailAddr[];
+    finish?: (d: { subject: string; text: string; html: string; from: { address: string } }) => { subject: string; text: string; html: string; outreach?: string };
+  },
+): Promise<{ acct: string; id: string }> {
+  const acc = await readAccount(db, input.acct);
+  if (!acc || !canUse(acc, me)) throw new Error("그 메일 계정을 쓸 수 없습니다. 메일 화면에서 계정을 연결해 주세요.");
   const tpl = input.templateId
     ? ((await db.collection(NEANDER_COL.clientTemplates).doc(input.templateId).get()).data() as ClientTemplate | undefined)
     : undefined;
   if (input.templateId && !tpl) throw new Error("서식이 없습니다.");
 
-  const vars = { contact: picked[0]?.name, client: client.name, sender: acc.name };
+  const vars = { contact: input.to[0]?.name, client: input.clientName, sender: acc.name };
   const text = fillTemplate(tpl?.text ?? "{담당자} 님, 안녕하세요.\n네안데르입니다.\n\n", vars);
+  const filled = { subject: fillTemplate(tpl?.subject ?? "[네안데르] ", vars), text, html: textToHtml(text) };
+  const done = input.finish ? input.finish({ ...filled, from: { address: acc.address } }) : filled;
   // 첨부 — 서식의 것을 쓰는 사람 몫으로 복사
   const blobs = [];
   for (const f of tpl?.files ?? []) {
@@ -109,12 +134,10 @@ export async function createDraft(
     blobs.push({ id: copy.id, name: copy.name, type: copy.type, size: copy.size });
   }
   const compose: MailComposeState = {
-    to: picked.map((c) => (c.name ? { name: c.name, address: c.email! } : { address: c.email! })),
+    to: input.to,
     cc: [],
     bcc: [],
-    subject: fillTemplate(tpl?.subject ?? "[네안데르] ", vars),
-    html: textToHtml(text),
-    text,
+    ...done,
     mode: "rich",
     blobs,
   };

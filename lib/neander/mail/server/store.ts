@@ -208,6 +208,8 @@ export interface MailDoc {
   opens?: number;
   /** 임시보관함 — 다시 열어 쓸 작성 내용 */
   compose?: MailComposeState;
+  /** 시즌 영업 캠페인 메일의 보낸 기록 id — 「보냄」 확인이 이것으로 찾는다 (lib/neander/outreach) */
+  outreach?: string;
   /** 임시저장한 ERP 사용자 — 첨부 조각의 주인 (팀 공용 계정에서는 계정 주인과 다르다) */
   by?: string;
   /** 받은 시각 (ERP 에 들어온 때) */

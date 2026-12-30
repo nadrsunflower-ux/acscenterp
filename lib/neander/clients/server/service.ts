@@ -31,6 +31,7 @@ import {
   type InquiryInfo,
   type TimelineItem,
 } from "../model";
+import { METHOD_LABEL, SEND_STATUS_LABEL, type Campaign, type SendRecord } from "@/lib/neander/outreach/model";
 import { findClientMail, readAllClientMail, type ClientMailEntry } from "./mail-index";
 
 // ---- 화면에 보내는 모양 ------------------------------------------------
@@ -349,9 +350,10 @@ export async function buildDetail(db: Firestore, id: string, viewer: string, fin
   const snap = await db.collection(NEANDER_COL.clients).doc(id).get();
   if (!snap.exists) return null;
   const c = { id: snap.id, ...snap.data() } as ClientDoc;
-  const [projectsSnap, quotesAll] = await Promise.all([
+  const [projectsSnap, quotesAll, offersSnap] = await Promise.all([
     db.collection(NEANDER_COL.finProjects).where("clientId", "==", id).get(),
     readQuotes(db),
+    db.collection(NEANDER_COL.outreachSends).where("clientId", "==", id).get(),
   ]);
   const ps = projectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as FinProjectDoc);
   const pids = new Set(ps.map((p) => p.id));
@@ -364,6 +366,12 @@ export async function buildDetail(db: Firestore, id: string, viewer: string, fin
   for (const m of mails) timeline.push(mailItem(m));
   for (const l of c.logs ?? []) {
     timeline.push({ key: `l:${l.id}`, kind: "log", at: kstMs(l.date) + (l.at % 86_400_000) / 1000, dateOnly: true, dir: l.dir, title: l.text.split("\n")[0].slice(0, 120), detail: l.text.includes("\n") ? l.text : undefined, by: l.by, logId: l.id, logKind: l.kind });
+  }
+  // 시즌 영업으로 보낸 제안 — 메일은 위의 메일 줄로 이미 보이므로 우편 · 대면 · 제휴 창구 · 입찰만
+  const offers = offersSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as SendRecord).filter((s) => s.sentDate && s.method !== "mail");
+  const seasons = new Map(offers.length ? (await db.getAll(...[...new Set(offers.map((s) => s.campaignId))].map((c) => db.collection(NEANDER_COL.outreachCampaigns).doc(c)))).map((d) => [d.id, (d.data() as Campaign | undefined)?.season ?? d.id]) : []);
+  for (const s of offers) {
+    timeline.push({ key: `o:${s.id}`, kind: "log", at: kstMs(s.sentDate!), dateOnly: true, dir: "out", title: `시즌 제안 ${s.step}차 (${METHOD_LABEL[s.method]}) — ${seasons.get(s.campaignId)}`, detail: [s.status === "sent" ? "" : SEND_STATUS_LABEL[s.status], s.memo].filter(Boolean).join(" · ") || undefined, href: `/neander/outreach?campaign=${s.campaignId}#records` });
   }
   const pname = new Map(ps.map((p) => [p.id, p.name]));
   for (const q of qs) {
