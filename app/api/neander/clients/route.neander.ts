@@ -8,8 +8,10 @@ import { listUserAccounts } from "@/lib/neander/mail/server/store";
 import { syncMailbox } from "@/lib/neander/mail/server/sync";
 import {
   NO_CLIENT,
+  isClient,
   isFreeDomain,
   normEmail,
+  normName,
   sanitizeClient,
   sanitizeLog,
   shortId,
@@ -22,12 +24,12 @@ import { createDraft, deleteTemplate, listTemplates, mailChoices, saveTemplate }
 // ============================================================
 //  발주처 API (/neander/clients) — 팀원 모두
 // ------------------------------------------------------------
-//  GET  ?view=list            목록 · 연락할 곳 · 연결 대기 프로젝트 · 새 후보 (메일 색인을 먼저 조금 잇는다)
+//  GET  ?view=list            목록 · 영업할 곳 · 연락할 곳 · 연결 대기 프로젝트 · 새 후보 (메일 색인을 먼저 조금 잇는다)
 //       ?id=…                 상세 — 소통 기록 · 프로젝트 · 견적 · 보낸 자료 · 연락할 때 · 메일 계정 · 서식
 //       ?view=due             대시보드 카드 — 7일 안에 연락할 곳
-//       ?view=options         고르기용 — 발주처 id · 이름
+//       ?view=options         고르기용 — 발주처 id · 이름 (영업할 곳은 뺀다)
 //       ?view=templates       연락 서식
-//  POST { action, … }         save · delete · link · log.add · log.remove · candidate.create · candidate.dismiss
+//  POST { action, … }         save · delete · lead.promote(영업할 곳 → 발주처) · link · log.add · log.remove · candidate.create · candidate.dismiss
 //                             draft · mail.refresh · template.save · template.delete
 //  금액은 재무 권한자에게만 싣는다(service.ts). 메모의 「■ 원가」 구역은 재무 권한이 없으면 빼고 보내고
 //  저장할 때 제자리에 되넣는다(프로젝트 워크스페이스와 같은 규칙).
@@ -61,7 +63,7 @@ export async function GET(req: Request) {
     }
     if (view === "due") return NextResponse.json({ due: await buildDue(db, user.email) });
     if (view === "options") {
-      const clients = await readClients(db);
+      const clients = (await readClients(db)).filter(isClient);
       return NextResponse.json({ clients: clients.map((c) => ({ id: c.id, name: c.name, kind: c.kind, aliases: c.aliases })).sort((a, b) => a.name.localeCompare(b.name, "ko")) });
     }
     if (view === "templates") return NextResponse.json({ templates: await listTemplates(db) });
@@ -73,7 +75,10 @@ export async function GET(req: Request) {
 }
 
 /** 화면이 고칠 수 있는 칸 — 손 기록(logs)은 log.add · log.remove 로만 */
-const EDITABLE = ["name", "aliases", "kind", "domains", "website", "bizNo", "address", "contacts", "note", "noteRich", "cadence"] as const;
+const EDITABLE = ["name", "aliases", "kind", "domains", "website", "bizNo", "address", "contacts", "note", "noteRich", "cadence", "lead"] as const;
+
+/** 영업할 곳이면 발주처로 옮기는 칸 — 이미 발주처이거나 발주처 문서가 따로 있으면(lead.clientId) 아무것도 안 바꾼다 */
+const promote = (c: Pick<ClientDoc, "lead"> | undefined) => (c?.lead && !c.lead.clientId ? { lead: FieldValue.delete() } : {});
 
 export async function POST(req: Request) {
   try {
@@ -94,8 +99,16 @@ export async function POST(req: Request) {
         if (!id) {
           const checked = sanitizeClient(picked);
           if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
-          const dup = (await readClients(db)).find((c) => c.name.trim() === checked.value.name.trim());
-          if (dup) return NextResponse.json({ error: `「${dup.name}」 발주처가 이미 있습니다.`, id: dup.id }, { status: 409 });
+          const all = await readClients(db);
+          const dup = all.find((c) => c.name.trim() === checked.value.name.trim() && (isClient(c) || checked.value.lead));
+          if (dup) return NextResponse.json({ error: `「${dup.name}」 ${isClient(dup) ? "발주처가" : "영업할 곳이"} 이미 있습니다.`, id: dup.id }, { status: 409 });
+          // 영업하던 회사를 발주처로 만들면 새 문서를 또 만들지 않고 그 회사를 옮긴다 (적어 둔 통화 기록 · 메모가 그대로 남는다)
+          const lead = checked.value.lead ? undefined : all.find((c) => !isClient(c) && normName(c.name) === normName(checked.value.name));
+          if (lead?.lead?.clientId) return NextResponse.json({ id: lead.lead.clientId });
+          if (lead) {
+            await col.doc(lead.id).update({ ...promote(lead), updatedAt: now, updatedBy: user.email });
+            return NextResponse.json({ id: lead.id });
+          }
           const ref = await col.add(plain({ ...checked.value, createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email }));
           return NextResponse.json({ id: ref.id });
         }
@@ -134,13 +147,27 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, unlinked: linked.size });
       }
 
+      case "lead.promote": {
+        const ref = col.doc(String(body.id ?? ""));
+        const doc = (await ref.get()).data() as ClientDoc | undefined;
+        if (!doc) throw new Error("회사가 없습니다.");
+        if (doc.lead?.clientId) throw new Error("이미 발주처에 있는 회사입니다.");
+        await ref.update({ ...promote(doc), updatedAt: now, updatedBy: user.email });
+        return NextResponse.json({ ok: true });
+      }
+
       // ---- 프로젝트 연결 — clientId 는 이 길과 프로젝트 워크스페이스만 고친다 ----
       case "link": {
         const projectIds = (Array.isArray(body.projectIds) ? body.projectIds : [body.projectId]).map(String).filter(Boolean);
         const clientId = body.clientId === null || body.clientId === "" ? null : String(body.clientId);
         if (!projectIds.length) throw new Error("프로젝트를 골라 주세요.");
-        if (clientId && clientId !== NO_CLIENT && !(await col.doc(clientId).get()).exists) throw new Error("발주처가 없습니다.");
+        const target = clientId && clientId !== NO_CLIENT ? await col.doc(clientId).get() : null;
+        if (target && !target.exists) throw new Error("발주처가 없습니다.");
+        const doc = target?.data() as ClientDoc | undefined;
+        if (doc?.lead?.clientId) throw new Error("이미 발주처에 있는 회사입니다. 「거래한 기록 보기」 에서 연결해 주세요.");
         const batch = db.batch();
+        const moved = promote(doc);
+        if (target && Object.keys(moved).length) batch.update(target.ref, { ...moved, updatedAt: now, updatedBy: user.email });
         for (const pid of projectIds) {
           batch.update(db.collection(NEANDER_COL.finProjects).doc(pid), { clientId: clientId ?? FieldValue.delete(), updatedAt: now, updatedBy: user.email });
         }
@@ -178,7 +205,8 @@ export async function POST(req: Request) {
         const contact = { id: shortId(), name: name || email.split("@")[0], email, phone: phone || undefined };
         if (into) {
           // 같은 회사 발주처에 담당자로 넣기
-          await col.doc(into).update({ contacts: FieldValue.arrayUnion(plain(contact)), updatedAt: now, updatedBy: user.email });
+          const owner = (await col.doc(into).get()).data() as ClientDoc | undefined;
+          await col.doc(into).update({ ...promote(owner), contacts: FieldValue.arrayUnion(plain(contact)), updatedAt: now, updatedBy: user.email });
           return NextResponse.json({ id: into });
         }
         const domain = email.split("@")[1] ?? "";
@@ -189,10 +217,12 @@ export async function POST(req: Request) {
           contacts: [contact],
         });
         if (!checked.ok) throw new Error(checked.error);
-        const dup = (await readClients(db)).find((c) => c.name.trim() === checked.value.name.trim());
+        const all = await readClients(db);
+        const dup = [...all.filter(isClient), ...all].find((c) => c.name.trim() === checked.value.name.trim());
         if (dup) {
-          await col.doc(dup.id).update({ contacts: FieldValue.arrayUnion(plain(contact)), updatedAt: now, updatedBy: user.email });
-          return NextResponse.json({ id: dup.id });
+          const owner = dup.lead?.clientId ?? dup.id;
+          await col.doc(owner).update({ ...promote(dup), contacts: FieldValue.arrayUnion(plain(contact)), updatedAt: now, updatedBy: user.email });
+          return NextResponse.json({ id: owner });
         }
         const ref = await col.add(plain({ ...checked.value, createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email }));
         return NextResponse.json({ id: ref.id });

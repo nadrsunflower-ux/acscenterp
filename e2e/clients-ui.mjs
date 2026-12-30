@@ -30,6 +30,11 @@ const list = (finance) => ({
     { id: "c2", name: "개인 기획자 김가상", kind: "person", contacts: 1, contact: "김가상", projects: 1, won: 1, lost: 0, open: 0, rate: 1, active: [], contractSum: finance ? 1_000_000 : undefined, quotedSum: finance ? 0 : undefined, createdAt: 2 },
     { id: "c3", name: "가상 문화재단", kind: "public", contacts: 0, projects: 0, won: 0, lost: 0, open: 0, rate: null, active: [], createdAt: 3 },
   ],
+  leads: [
+    { id: "s1", name: "가상 기획사", grade: "A", month: "2027-01", order: 1, event: "가상 채용박람회", warn: "직접 입찰할지 먼저 정하기", phone: "02-000-0001", email: "a@s1.example" },
+    { id: "s2", name: "가상 축제단", grade: "B", month: "2027-02", event: "가상 겨울축제", phone: "02-000-0002", lastContact: { date: day(-1), dir: "out", what: "담당자 메일 받음" } },
+    { id: "s3", name: "가상 거래처", grade: "C", month: "2027-02", event: "가상 포럼", email: "c@s3.example", clientId: "c1" },
+  ],
   due: [{ clientId: "c1", clientName: "가상 이벤트 주식회사", contact: "홍길동", item: { reason: "quote", date: day(-1), label: "견적 T-9 보낸 지 8일 · 가상 신년회", projectId: "p1" } }],
   unlinked: [
     { id: "p9", code: "T-9", name: "가상 문화재단 축제", client: "가상 문화재단", status: "planning", suggestion: { id: "c3", name: "가상 문화재단" } },
@@ -37,6 +42,19 @@ const list = (finance) => ({
   ],
   candidates: [{ email: "new@lead.example", name: "새고객", company: "리드 상사", kinds: ["회사소개서 요청"], date: ms(day(-2)), subject: "[네안데르 회사소개서 요청] 새고객", count: 1, href: "/neander/mail?acct=a&box=inbox&id=m9" }],
 });
+
+/** 영업할 곳의 상세 — 프로젝트 · 견적 · 메일이 없다 */
+const leadDetail = (finance) => ({
+  ...detail(finance),
+  client: {
+    id: "s1", name: "가상 기획사", kind: "agency", contacts: [{ id: "main", name: "담당자", phone: "02-000-0001", email: "a@s1.example" }],
+    note: "■ 전화 첫마디\n안녕하세요, 가상 채용박람회 때문에 전화드렸습니다.\n\n■ 메일\n제목: 가상 제안", createdAt: 1,
+    ...(moved ? {} : { lead: { grade: "A", month: "2027-01", order: 1, event: "가상 채용박람회", warn: "직접 입찰할지 먼저 정하기" } }),
+  },
+  projects: [], quotes: [], timeline: [], due: [], files: [], keys: [],
+  stats: { projects: 0, won: 0, lost: 0, open: 0, rate: null },
+});
+let moved = false;
 
 const detail = (finance) => ({
   financeAccess: finance,
@@ -68,7 +86,7 @@ const detail = (finance) => ({
 const mocks = {
   auth: `const user={getIdToken:async()=>'fixture-only',email:'fixture@example.com'};export const getNeanderAuth=()=>({currentUser:user,onAuthStateChanged(callback){queueMicrotask(()=>callback(user));return()=>{}}});export const getNeanderDb=()=>({});export const getNeanderApp=()=>({});export const getNeanderStorage=()=>({});`,
   shell: `export const ToolbarPortal=({children})=>children;export const useCrumbTail=()=>{};export const useShellContext=()=>({});export const useDockReservation=()=>{};`,
-  navigation: `export const useParams=()=>({id:'c1'});export const usePathname=()=>'/neander/clients';export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({push(h){(window.__pushed??=[]).push(h)},replace(){},prefetch(){},back(){}});`,
+  navigation: `export const useParams=()=>({id:window.__id??'c1'});export const usePathname=()=>'/neander/clients';export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({push(h){(window.__pushed??=[]).push(h)},replace(){},prefetch(){},back(){}});`,
   link: `import {forwardRef} from 'react';export default forwardRef(function Link({href,children,prefetch,replace,scroll,...props},ref){return <a ref={ref} href={typeof href==='string'?href:'#'} onClick={(e)=>{e.preventDefault();(window.__clicked??=[]).push(href)}} {...props}>{children}</a>});`,
 };
 
@@ -99,14 +117,15 @@ const errors = [];
 const posts = [];
 const checks = [];
 
-async function open(entry, finance) {
+async function open(entry, finance, id = "c1") {
   const { js, css: extra } = await bundle(entry);
   page = await browser.newPage({ viewport: { width: 1500, height: 1100 }, timezoneId: "Asia/Seoul" });
   page.setDefaultTimeout(7_000);
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => {
+  await page.addInitScript((clientId) => {
+    window.__id = clientId;
     window.process = { env: { NODE_ENV: "test" }, browser: true };
-  });
+  }, id);
   await page.route("**/*", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -117,7 +136,7 @@ async function open(entry, finance) {
       const id = url.searchParams.get("id");
       const view = url.searchParams.get("view");
       if (view === "templates") return route.fulfill({ contentType: "application/json", body: JSON.stringify({ templates: detail(finance).templates }) });
-      const body = id ? detail(finance) : view === "options" ? { clients: list(finance).clients.map(({ id, name, kind, aliases }) => ({ id, name, kind, aliases })) } : list(finance);
+      const body = id === "s1" ? leadDetail(finance) : id ? detail(finance) : view === "options" ? { clients: list(finance).clients.map(({ id, name, kind, aliases }) => ({ id, name, kind, aliases })) } : list(finance);
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     }
     if (url.pathname === "/api/neander/projects" && req.method() === "GET") {
@@ -126,6 +145,7 @@ async function open(entry, finance) {
     if (url.pathname === "/api/neander/clients" && req.method() === "POST") {
       const body = req.postDataJSON();
       posts.push(body);
+      if (body.action === "lead.promote") moved = true;
       if (body.action === "template.save") return route.fulfill({ contentType: "application/json", body: JSON.stringify({ template: { files: [], createdAt: 1, ...body.template, id: body.template.id ?? "t2" } }) });
       const reply = body.action === "draft" ? { acct: body.acct, id: "d1" } : body.action === "log.add" ? { ok: true, log: { ...body.log, id: "l2", at: 2 } } : body.action === "candidate.create" ? { id: "c9" } : { ok: true, updatedAt: 3 };
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(reply) });
@@ -162,6 +182,41 @@ try {
   await page.getByRole("radio", { name: "기관 · 학교" }).click().catch(async () => page.getByRole("button", { name: "기관 · 학교" }).click());
   await expect(table.locator("tbody tr")).toHaveCount(1);
   checks.push("검색 · 구분 거르기");
+
+  // ---- 영업할 곳 — 발주처 목록과 섞이지 않는다
+  await page.getByLabel("구분", { exact: true }).getByText("전체", { exact: true }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(table).not.toContainText("가상 기획사");
+  await page.getByRole("tab", { name: /영업할 곳/ }).click();
+  assert.equal(new URL(page.url()).hash, "#leads");
+  const leads = page.getByRole("table", { name: "영업할 곳 목록" });
+  await expect(leads.locator("tbody tr")).toHaveCount(3);
+  await expect(leads.locator("tbody tr").first()).toContainText("02-000-0001");
+  await expect(leads).toContainText("직접 입찰할지 먼저 정하기");
+  await expect(leads).toContainText("이미 거래한 발주처");
+  await expect(leads).toContainText("메일만 있음");
+  await page.screenshot({ path: path.join(out, "1b-leads.png"), fullPage: true });
+  await page.getByLabel("전화할 때").selectOption("2027-02");
+  await expect(leads.locator("tbody tr")).toHaveCount(2);
+  await page.getByLabel("연락했는지").getByText("연락함").click();
+  await expect(leads.locator("tbody tr")).toHaveCount(1);
+  await expect(leads).toContainText("담당자 메일 받음");
+  await page.getByLabel("연락했는지").getByText("전체").click();
+  await page.getByLabel("전화할 때").selectOption("first");
+  await expect(leads.locator("tbody tr")).toHaveCount(1);
+  await page.getByLabel("전화할 때").selectOption("all");
+  await page.getByLabel("영업할 곳 검색").fill("겨울축제");
+  await expect(leads.locator("tbody tr")).toHaveCount(1);
+  await page.getByLabel("영업할 곳 검색").fill("");
+  await leads.locator("tbody tr").first().click();
+  await expect.poll(() => page.evaluate(() => window.__pushed?.at(-1))).toBe("/neander/clients/s1#info");
+  await page.getByRole("button", { name: "영업할 곳 추가" }).click();
+  const add = page.getByRole("dialog", { name: "영업할 곳 추가" });
+  await add.getByLabel("사명 (개인이면 이름)").fill("새 기획사");
+  await add.getByRole("button", { name: "만들기" }).click();
+  await expect.poll(() => posts.find((p) => p.action === "save" && !p.id)?.patch?.lead?.grade).toBe("B");
+  posts.splice(posts.findIndex((p) => p.action === "save" && !p.id), 1);
+  checks.push("영업할 곳 탭 — 발주처와 따로 · 달 · 연락 · 먼저 걸 곳 거르기 · 추가");
 
   await page.getByRole("tab", { name: /연락할 곳/ }).click();
   assert.equal(new URL(page.url()).hash, "#due");
@@ -247,6 +302,27 @@ try {
   assert.deepEqual(posts.find((p) => p.action === "draft"), { action: "draft", clientId: "c1", contactIds: ["k1"], templateId: "t1", acct: "a" });
   await expect.poll(() => page.evaluate(() => window.__pushed?.at(-1))).toBe("/neander/mail?acct=a&box=drafts&id=d1");
   checks.push("연락하기 — 서식 · 첫 담당자 · 회사 계정 → 메일 초안으로");
+  await page.close();
+
+  // ================= 영업할 곳 상세 =================
+  await open("./app/neander/clients/[id]/page.neander.tsx", true, "s1");
+  const lead = page.getByRole("region", { name: "영업", exact: true });
+  await expect(lead).toContainText("02-000-0001");
+  await expect(lead).toContainText("가상 채용박람회");
+  await expect(page.getByText("수주율")).toHaveCount(0);
+  await page.getByRole("tab", { name: /제안 자료/ }).click();
+  await expect(page.getByText("안녕하세요, 가상 채용박람회 때문에 전화드렸습니다.")).toBeVisible();
+  await page.screenshot({ path: path.join(out, "4b-lead.png"), fullPage: true });
+  const saves = posts.filter((p) => p.action === "save").length;
+  await page.getByLabel("등급").selectOption("C");
+  await expect.poll(() => posts.filter((p) => p.action === "save").length, { timeout: 6_000 }).toBe(saves + 1);
+  assert.deepEqual(posts.filter((p) => p.action === "save").at(-1).patch, { lead: { grade: "C", month: "2027-01", order: 1, event: "가상 채용박람회", warn: "직접 입찰할지 먼저 정하기" } });
+  await page.getByRole("button", { name: "발주처로 옮기기" }).click();
+  await page.getByRole("button", { name: "옮기기", exact: true }).click();
+  await expect.poll(() => posts.find((p) => p.action === "lead.promote")?.id).toBe("s1");
+  await expect(page.getByText("수주율")).toBeVisible();
+  await expect(page.getByRole("button", { name: "발주처로 옮기기" })).toHaveCount(0);
+  checks.push("영업할 곳 상세 — 전화번호 · 제안 자료 · 등급 저장 · 발주처로 옮기기");
   await page.close();
 
   // ================= 상세 (재무 권한 없음) =================
