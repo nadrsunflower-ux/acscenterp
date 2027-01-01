@@ -80,6 +80,8 @@ export interface Member {
    * 빈 버튼. 저장소가 public 이라 주소를 코드에 적지 않고 팀원 문서에 둔다.
    */
   prepUrl?: string;
+  /** 성과 관리(/neander/performance)를 보는 임원 — 메뉴를 보일지에만 쓴다. 권한은 서버의 명단이 정한다 */
+  exec?: boolean;
   createdAt: number;
 }
 export type MemberInput = Omit<Member, "id" | "createdAt">;

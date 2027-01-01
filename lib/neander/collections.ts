@@ -6,6 +6,9 @@
 //  서버 번들로 딸려온다. 상수에는 의존성이 없어야 한다.
 // ============================================================
 
+/** 성과 관리를 시험할 때만 다른 이름의 모음에 쓴다 (docs/performance.md). 운영에는 넣지 않는다 */
+const PERF = process.env.NEANDER_PERF_SPACE || "neander_perf";
+
 /** NEANDER 컬렉션 이름 (neander_ 접두사로 AC'SCENT 데이터와 분리) */
 export const NEANDER_COL = {
   members: "neander_members",
@@ -102,6 +105,21 @@ export const NEANDER_COL = {
   outreachResearch: "neander_outreach_research",
   /** 시즌 영업 설정(settings) · 준비할 일(check-…) */
   outreachMeta: "neander_outreach_meta",
+  // ---- 성과 관리 (/neander/performance · lib/neander/performance) — 서버(Admin SDK)만 접근, 임원 네 사람만 ----
+  /** 성과 한 건 = 문서 1개 — 덧붙인 기록 · 이의 · 확인 · 달마다의 심사 결과가 문서 안에 */
+  perfItems: `${PERF}_items`,
+  /** 이어진 일 — 어느 성과가 어느 성과를 도왔나 */
+  perfLinks: `${PERF}_links`,
+  /** 달 — 감사 지적 · 네 사람의 동의 · 확정한 숫자 (문서 id = YYYY-MM) */
+  perfMonths: `${PERF}_months`,
+  /** 심사 기록 — 심사 셋이 낸 답과 이유 원문 (쌓기만 한다) */
+  perfJudgements: `${PERF}_judgements`,
+  /** 공개 기록 — 앞줄의 지문을 품는 사슬 (문서 id = 순번, 쌓기만 한다. performance/chain.ts) */
+  perfLog: `${PERF}_log`,
+  /** 심사기에게 줄 물음 — 이름을 가린 글과 받은 답. 답을 읽으면 지운다 (performance/server/desk.ts) */
+  perfAsks: `${PERF}_asks`,
+  /** 임원 명단(settings) · 기록 끝(head) · 심사기가 도는 PC(pcs) · 심사 진행과 PC 의 소식(live) */
+  perfMeta: `${PERF}_meta`,
   /** 프로젝트 문서 — 견적서·계약서 (문서 1개 = 서류 1개, kind 로 구분, 파일은 Storage 경로, 만든 계약서는 본문 body 를 문서 안에) */
   finDocs: "neander_fin_docs",
   /**

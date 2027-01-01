@@ -246,7 +246,7 @@ export function SidebarContent({
               </div>
             )}
             <ul className="flex flex-col gap-0.5">
-              {g.items.map((item) => (
+              {g.items.filter((item) => !item.execOnly || currentMember?.exec).map((item) => (
                 <li key={item.href}>
                   <NavRow
                     item={item}
