@@ -13,6 +13,7 @@ import {
   Building2,
   CircleDollarSign,
   ArrowLeftRight,
+  Award,
   Bot,
   Boxes,
   CalendarCheck,
@@ -63,6 +64,8 @@ export interface NavItem {
   /** 정확히 일치할 때만 활성 (섹션 홈) */
   exact?: boolean;
   badge?: BadgeKey;
+  /** 임원에게만 메뉴를 보인다 (Member.exec). 보이지 않게만 하는 것이고, 막는 일은 그 화면의 서버가 한다 */
+  execOnly?: boolean;
 }
 
 export interface NavGroup {
@@ -99,6 +102,8 @@ export const GLOBAL_NAV: NavGroup[] = [
     items: [
       { href: "/neander/sales", label: "매출", icon: TrendingUp },
       { href: "/neander/finance", label: "재무", icon: Wallet },
+      // 임원 네 사람의 한 달 성과를 AI 심사단이 재고 보너스를 나눈다 (lib/neander/performance)
+      { href: "/neander/performance", label: "성과 관리", icon: Award, execOnly: true },
     ],
   },
   {
