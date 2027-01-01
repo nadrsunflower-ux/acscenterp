@@ -12,7 +12,7 @@ import type { FinQuoteDoc } from "@/lib/neander/finance/docs";
 import { canonical } from "../chain";
 import { itemsAt, linksAt, sinceOf } from "../content";
 import { settle, type Settlement } from "../engine";
-import { prevMonth, type CarriedItem, type Exec, type LogRow, type MonthDoc, type PerfItem, type PerfLink } from "../model";
+import { nextMonth, prevMonth, type CarriedItem, type Exec, type LogRow, type MonthDoc, type PerfItem, type PerfLink } from "../model";
 import type { Pc } from "../pcs";
 import { RULE_VERSION } from "../rules";
 import { afterCounted, readProjects, type ProjectFact } from "./facts";
@@ -56,6 +56,16 @@ export function monthsFrom(start: string, today: string): string[] {
   const out: string[] = [];
   for (let m = today.slice(0, 7); m >= start && out.length < 60; m = prevMonth(m)) out.push(m);
   return out.length ? out : [start];
+}
+
+/** 먼저 보일 달 — 이번 달에 올라온 것이 아직 없고 지난달을 확정하지 않았으면 지난달. 달이 바뀐 첫날에 빈 화면부터 보이지 않게 */
+export async function homeOf(db: Firestore, gate: Gate): Promise<string> {
+  const now = kstToday().slice(0, 7);
+  const last = prevMonth(now);
+  if (last < gate.settings.startMonth) return now;
+  const { items, months } = refs(db);
+  const [was, ...here] = await Promise.all([months.doc(last).get(), ...["month", "at"].map((k) => items.where(k, "==", now).limit(1).get())]);
+  return was.data()?.status === "closed" || here.some((x) => !(x as FirebaseFirestore.QuerySnapshot).empty) ? now : last;
 }
 
 export interface Computed {
@@ -103,10 +113,6 @@ export async function carryOf(db: Firestore, gate: Gate, month: string): Promise
 }
 /** 확정한 달은 확정할 때의 계산 그대로 — 나중에 계산식을 고쳐도 지난 달은 움직이지 않는다 */
 const frozen = (s: Settlement, { closed }: MonthDoc): Settlement => (closed?.settlement ? { ...closed.settlement, carry: closed.items } : s);
-const nextMonth = (m: string) => {
-  const [y, n] = m.split("-").map(Number);
-  return n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, "0")}`;
-};
 
 /** 네 사람이 동의하는 숫자의 지문 — 금액 · 점수가 한 자리라도 바뀌거나 연습 달로 바꾸면 달라져 동의를 다시 받는다 */
 export const digestOf = (s: Settlement, { trial }: Pick<MonthDoc, "trial">) =>

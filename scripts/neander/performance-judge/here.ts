@@ -2,7 +2,7 @@
 import type { Effort, Tool } from "@/lib/neander/performance/pcs";
 import { callTool, markOf, readLimit, stopBy } from "./tools.mjs";
 
-const STOP = { pay: "한도를 넘기면 돈이 나가는 계정이라 부르지 않습니다", full: "구독 한도의 90%를 넘겨 써서 부르지 않습니다" };
+const STOP = { pay: "한도를 넘기면 돈이 나가는 계정이라 부르지 않습니다", full: "구독 한도의 97%를 넘겨 써서 부르지 않습니다" };
 /** 읽은 한도는 이만큼만 믿는다 */
 const FRESH = 180_000;
 type Limit = Awaited<ReturnType<typeof readLimit>>;

@@ -67,7 +67,7 @@ export function LiveStrip() {
                       : `${short.length}건은 심사 둘의 답으로 먼저 점수를 냈습니다.`}
         </p>
         <div className="flex flex-wrap gap-2">
-          {stop && !data.pcs.length && <AddPcButton variant="primary" />}
+          {stop && !data.pcs.some((p) => p.judge) && <AddPcButton variant="primary" />}
           {waiting.length > 0 && <Button size="sm" icon={Gavel} variant={active.length || stop ? "secondary" : "primary"} onClick={() => void judge(waiting.map((i) => i.id))}>{active.length ? `나머지 ${waiting.length}건도 심사하기` : `${waiting.length}건 심사하기`}</Button>}
           {auditLeft && !auditing && auditError && <Button size="sm" icon={Gavel} onClick={() => void audit()}>감사 다시 하기</Button>}
         </div>

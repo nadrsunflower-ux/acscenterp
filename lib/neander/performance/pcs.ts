@@ -29,6 +29,11 @@ export interface Pc {
   label: string;
   /** 더한 때 */
   made: number;
+  /** 이 PC 로 심사를 돕나 */
+  judge: boolean;
+  /** 이 PC 의 클로드 코드로 성과를 올릴 수 있나 · 마지막으로 쓴 때(0 이면 아직 없음) */
+  linked: boolean;
+  used: number;
   /** 마지막으로 소식을 보낸 때 — 0 이면 아직 켠 적이 없다 */
   at: number;
   /** 방금까지 소식이 있었나 — 서버가 읽을 때 잰다. 브라우저의 시계는 틀릴 수 있다 */
@@ -80,9 +85,10 @@ export function haltText(pcs: Pc[], tool: Tool, now = Date.now()): string {
   return states.length ? `켜진 PC에 ${TOOL_LABEL[tool]}가 없음` : "켜진 PC가 없음";
 }
 /** 심사 셋이나 감사 셋을 시작하지 못하는 까닭 — 시작할 수 있으면 비어 있다 */
-export function stopOf(pcs: Pc[], seats: { label: string; tool: Tool }[], nameOf: (id: string) => string, now = Date.now()): string | undefined {
+export function stopOf(all: Pc[], seats: { label: string; tool: Tool }[], nameOf: (id: string) => string, now = Date.now()): string | undefined {
+  const pcs = all.filter((p) => p.judge);
   if (seats.filter((s) => ableOf(pcs, s.tool).length).length >= LEAST) return undefined;
-  if (!pcs.length) return "심사 AI를 부를 PC가 아직 없습니다. 내 PC를 더하면 시작합니다.";
+  if (!pcs.length) return "심사 AI를 부를 PC가 아직 없습니다. 심사도 돕게 내 PC를 연결하면 시작합니다.";
   const on = pcs.filter((p) => p.on);
   if (!on.length) return `심사 AI를 부르는 PC가 꺼져 있습니다. ${[...new Set(pcs.map((p) => nameOf(p.who)))].join(" · ")} 님의 PC가 켜지면 저절로 이어집니다.`;
   if (!on.some(isOn)) return "PC에 깔린 심사기가 옛것입니다. 「심사 기록」 탭의 그 PC 아래에 있는 명령을 그 PC에서 돌리면 이어집니다.";

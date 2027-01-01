@@ -93,7 +93,7 @@ test("한도가 차면 상태를 함께 적어 돌려주고, 풀리면 기다리
 test("부르고 나서 한도가 찬 것을 알면 다음부터 쉬고, 다른 계정으로 바뀌면 그 계정의 한도를 새로 읽는다", async () => {
   const { d, post } = desk();
   let mark = "앞 계정", used = 0.5;
-  const s = serve({ post, pace: PACE, tools: fake({ markOf: (/** @type {string} */ t) => (t === "claude" ? mark : "m"), readLimit: only("claude", () => ({ used: mark === "앞 계정" ? used : 0.1 }), { used: 0 }), callTool: async () => { used = 0.95; return { json: {}, limit: { used, until: Date.now() + 3_600_000 } }; } }) });
+  const s = serve({ post, pace: PACE, tools: fake({ markOf: (/** @type {string} */ t) => (t === "claude" ? mark : "m"), readLimit: only("claude", () => ({ used: mark === "앞 계정" ? used : 0.1 }), { used: 0 }), callTool: async () => { used = 0.98; return { json: {}, limit: { used, until: Date.now() + 3_600_000 } }; } }) });
   d.asks.push({ id: "q1", tool: "claude", ...paper });
   await until(() => d.answers.length, "답");
   assert.deepEqual([s.state.claude.ok, "why" in d.answers[0]], [false, false], "이번 답은 그대로 쓰고, 다음부터 쉰다");
@@ -197,7 +197,8 @@ test("풀릴 때를 모르는 채 잇달아 거절당하면 점점 오래 쉬고
     d.asks.push({ id: `q${n}`, tool: "codex", ...paper });
     d.knock++;
     await until(() => d.answers.length === n, "답");
-    times.push(Math.round(((s.state.codex.until ?? s.state.codex.at) - s.state.codex.at) / 30));
+    const { until: end, noAt } = s.state.codex;
+    times.push(end ? Math.round((end - noAt) / 30) : 0);
   };
   for (let n = 0; n < 4; n++) await ask();
   assert.deepEqual([d.answers[0].why, d.answers[0].tools.codex.why], ["full", "sick"], "한도가 찼는지 알 수 없다");
@@ -241,15 +242,27 @@ test("한도를 읽는 도중에 계정이 바뀌면, 새 계정의 한도까지
 test("한도를 읽어 거의 찼으면 부르지 않는다", async () => {
   const { d, post } = desk();
   let calls = 0;
-  const s = serve({ post, pace: PACE, tools: fake({ readLimit: async (/** @type {string} */ t) => (t === "codex" ? { used: 0.92, until: Date.now() + 9_000 } : { used: 0 }), callTool: async () => { calls++; return { json: {} }; } }) });
+  const s = serve({ post, pace: PACE, tools: fake({ readLimit: async (/** @type {string} */ t) => (t === "codex" ? { used: 0.98, until: Date.now() + 9_000 } : { used: 0 }), callTool: async () => { calls++; return { json: {} }; } }) });
   d.asks.push({ id: "q1", tool: "codex", ...paper });
   await until(() => d.answers.length, "답하지 못했다는 알림");
   await s.stop();
   assert.deepEqual([d.answers[0].why, calls], ["full", 0]);
 });
+test("한도를 읽느라 물음의 시간이 절반도 남지 않았으면 부르지 않는다 — 답하기 전에 끊길 것에 한도를 쓰지 않게", async () => {
+  const { d, post } = desk();
+  let mark = "앞 계정", calls = 0;
+  const s = serve({ post, pace: PACE, tools: fake({ markOf: (/** @type {string} */ t) => (t === "claude" ? mark : "m"), readLimit: only("claude", async () => { if (mark !== "앞 계정") await rest(300); return { used: 0.1 }; }, { used: 0 }), callTool: async () => { calls++; return { json: {} }; } }) });
+  await until(() => s.state.claude.ok, "첫 한도 읽기");
+  mark = "새 계정";
+  d.asks.push({ id: "q1", tool: "claude", ...paper, ms: 360 });
+  d.knock++;
+  await until(() => d.answers.length, "답하지 못했다는 알림");
+  assert.deepEqual([d.answers[0].why, calls], ["sick", 0]);
+  await s.stop();
+});
 test("한도를 못 읽으면 남은 여유만큼만 지난 값을 믿는다. 그 뒤로는 모르는 것으로 본다", async () => {
-  // 30%를 썼으면 여유가 60%라 240ms, 80%를 썼으면 10%라 40ms 동안 믿는다
-  for (const [used, trusted] of [[0.3, 240], [0.8, 40]]) {
+  // 37%를 썼으면 여유가 60%라 240ms, 87%를 썼으면 10%라 40ms 동안 믿는다
+  for (const [used, trusted] of [[0.37, 239], [0.87, 39]]) {
     const { post } = desk();
     let broken = false, reads = 0;
     const s = serve({ post, pace: { ...PACE, limit: { ...PACE.limit, claude: 20 }, again: 20 }, tools: fake({ readLimit: only("claude", () => { reads++; if (broken) throw halt("bad"); return { used }; }, { used: 0 }) }) });
@@ -269,12 +282,12 @@ test("한도를 못 읽으면 남은 여유만큼만 지난 값을 믿는다. �
 test("지난 값을 믿기로 한 때가 지났으면, 그 사이에 한 번 못 읽었더라도 부르기 바로 앞에서 다시 읽는다", async () => {
   const { d, post } = desk();
   let broken = false, reads = 0, calls = 0;
-  const s = serve({ post, pace: { ...PACE, limit: { ...PACE.limit, claude: 20 }, again: 10_000 }, tools: fake({ readLimit: only("claude", () => { reads++; if (broken) throw halt("bad"); return { used: 0.3 }; }, { used: 0 }), callTool: async () => { calls++; return { json: {} }; } }) });
+  const s = serve({ post, pace: { ...PACE, limit: { ...PACE.limit, claude: 20 }, again: 10_000 }, tools: fake({ readLimit: only("claude", () => { reads++; if (broken) throw halt("bad"); return { used: 0.37 }; }, { used: 0 }), callTool: async () => { calls++; return { json: {} }; } }) });
   await until(() => s.state.claude.ok, "처음 읽은 것");
   broken = true;
   const from = reads;
   await until(() => reads > from, "못 읽기");
-  // 30%를 썼으면 240ms 동안 믿는다. 부르기 앞에 다시 읽는 간격(500ms)은 그보다 길다
+  // 37%를 썼으면 240ms 동안 믿는다. 부르기 앞에 다시 읽는 간격(500ms)은 그보다 길다
   await until(() => Date.now() - s.state.claude.sure > 260, "믿기로 한 때가 지나기");
   d.asks.push({ id: "q1", tool: "claude", ...paper });
   d.knock++;
@@ -307,14 +320,15 @@ test("PC 가 잠들었다 깨면 번호가 그대로여도 처음부터 다시 �
 test("한도를 읽지 못하면 부르지 않고 곧 다시 읽는다. 또 못 읽으면 천천히 다시 읽는다", async () => {
   const { d, post } = desk();
   let left = 1, reads = 0, calls = 0;
-  const s = serve({ post, pace: { ...PACE, again: 2_000 }, tools: fake({ readLimit: async (/** @type {string} */ t) => { if (t === "agy" && (reads++, left-- > 0)) throw halt("late"); return { used: 0 }; }, callTool: async () => { calls++; return { json: {} }; } }) });
+  const s = serve({ post, pace: { ...PACE, again: 5_000, retry: 300 }, tools: fake({ readLimit: async (/** @type {string} */ t) => { if (t === "agy" && (reads++, left-- > 0)) throw halt("late"); return { used: 0 }; }, callTool: async () => { calls++; return { json: {} }; } }) });
   d.asks.push({ id: "q1", tool: "agy", ...paper });
   await until(() => d.answers.length, "답하지 못했다는 알림");
   assert.deepEqual([d.answers[0].why, calls], ["sick", 0], "한도를 모르는 채로는 부르지 않는다");
-  await until(() => s.state.agy.ok, "다시 읽은 것", 500);
+  await until(() => s.state.agy.ok, "다시 읽은 것", 2_000);
   await s.stop();
   left = 9; reads = 0;
-  const slow = serve({ post, pace: { ...PACE, again: 2_000 }, tools: fake({ readLimit: async (/** @type {string} */ t) => { if (t === "agy" && (reads++, left-- > 0)) throw halt("late"); return { used: 0 }; } }) });
+  const slow = serve({ post, pace: { ...PACE, again: 5_000 }, tools: fake({ readLimit: async (/** @type {string} */ t) => { if (t === "agy" && (reads++, left-- > 0)) throw halt("late"); return { used: 0 }; } }) });
+  await until(() => reads === 2, "곧 다시 읽기");
   await rest(150);
   await slow.stop();
   assert.equal(reads, 2, "늘 못 읽는 것을 쉬지 않고 되풀이하지 않는다");
@@ -360,7 +374,7 @@ test("심사는 둘까지 함께 시작하고, 시작하지 못한 것은 잠시
     d.start = d.start.filter((x) => x.id !== job.id);
     return { ok: true, points: 1 };
   };
-  const s = serve({ post, pace: { ...PACE, rest: 200 }, tools: fake() });
+  const s = serve({ post, pace: { ...PACE, rest: 5_000 }, tools: fake() });
   await until(() => d.start.length === 1, "나머지 심사");
   await s.stop();
   assert.equal(most, 2);

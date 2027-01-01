@@ -85,6 +85,7 @@ export const setTrial = (month: string, on: boolean) => act<{ on: boolean }>("mo
 export const queueJudge = (month: string, ids: string[]) => act<{ queued: number }>("judge.queue", { month, ids });
 export const queueAudit = (month: string) => act("audit.queue", { month });
 export const openToAll = () => act("gate.open", {});
-/** 심사 AI 를 부르는 PC 더하기 · 빼기 — 열쇠는 더할 때 한 번만 온다 */
-export const addPc = (label: string) => act<{ key: string }>("pc.add", { label });
+/** 내 PC 연결 · 그 PC 의 클로드 코드 다시 연결 · 빼기. judge 는 심사도 돕나 — 열쇠는 연결할 때 한 번만 온다 */
+export const addPc = (label: string, judge: boolean) => act<{ key: string }>("pc.add", { label, judge });
+export const linkPc = (id: string, judge: boolean) => act<{ key: string }>("pc.link", { id, judge });
 export const removePc = (id: string) => act("pc.remove", { id });

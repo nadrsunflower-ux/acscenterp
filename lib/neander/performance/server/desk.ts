@@ -15,6 +15,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { FieldPath, FieldValue, type DocumentSnapshot, type Firestore } from "firebase-admin/firestore";
+import { AccessError } from "@/lib/neander/server/auth";
 import { fitJosa } from "../blind";
 import { shortId, type Job, type MonthDoc, type PerfItem } from "../model";
 import { AUDITORS, JUDGES } from "../panel";
@@ -312,35 +313,59 @@ export async function answer(db: Firestore, { pc }: PcGate, b: News & { id?: unk
 
 // ---- 사람이 하는 일 -------------------------------------------------
 /** 한 사람이 더해 둘 수 있는 PC */
-const PCS_EACH = 3;
+const PCS_EACH = 5;
+const secretOf = () => randomBytes(24).toString("base64url");
+type PcRows = Record<string, Omit<PcRow, "id">>;
 export function deskOf(db: Firestore, gate: Gate) {
   const r = refs(db);
   const me = gate.me;
   const month = kstToday().slice(0, 7);
   return {
-    /** 내 PC 를 더한다 — 열쇠는 이때 한 번만 보여 주고, 서버에는 지문만 남긴다 */
+    /**
+     * 내 PC 를 연결한다 — 그 PC 의 클로드 코드로 성과를 올리고, judge 를 끄지 않았으면 심사도 돕는다.
+     * 열쇠는 이때 한 번만 보여 주고 서버에는 지문만 남긴다. 모양은 「PC 번호.심사기의 비밀.클로드 코드의 비밀」 이고, 쓰지 않는 쪽은 비어 있다.
+     */
     async "pc.add"(b: Body) {
       const label = text(b.label, 30, "PC 이름") || "내 PC";
       const id = shortId();
-      const secret = randomBytes(24).toString("base64url");
+      const [judge, up] = [b.judge === false ? "" : secretOf(), secretOf()];
       await change(db, me, async ({ tx, log }) => {
-        const rows = ((await tx.get(r.pcs)).data() ?? {}) as Record<string, Omit<PcRow, "id">>;
-        if (Object.values(rows).filter((p) => p.who === me.id).length >= PCS_EACH) throw new Error(`PC는 한 사람이 ${PCS_EACH}대까지 더할 수 있습니다. 쓰지 않는 PC를 먼저 빼 주세요.`);
-        tx.set(r.pcs, { ...rows, [id]: { who: me.id, label, hash: sha256(secret), made: Date.now() } });
-        log({ kind: "pc", month, text: `심사 AI를 부르는 PC에 「${label}」${fitJosa(label, "를")} 더함` });
+        const rows = ((await tx.get(r.pcs)).data() ?? {}) as PcRows;
+        if (Object.values(rows).filter((p) => p.who === me.id).length >= PCS_EACH) throw new Error(`PC는 한 사람이 ${PCS_EACH}대까지 연결할 수 있습니다. 쓰지 않는 PC를 먼저 빼 주세요.`);
+        tx.set(r.pcs, { ...rows, [id]: { who: me.id, label, ...(judge ? { hash: sha256(judge) } : {}), up: sha256(up), made: Date.now() } });
+        log({ kind: "pc", month, text: `「${label}」${fitJosa(label, "를")} 연결함 — 클로드 코드로 성과 올리기${judge ? " · 심사 돕기" : ""}` });
       });
       forgetGate();
-      return { key: `${id}.${secret}` };
+      return { key: `${id}.${judge}.${up}` };
+    },
+    /** 이미 있는 내 PC 의 클로드 코드를 다시 연결한다 — 앞서 준 열쇠는 그 순간부터 쓸 수 없다. 심사기의 열쇠는 그대로 둔다. judge 를 켜면 그것도 새로 준다 — 심사를 돕지 않던 PC 와, 심사기를 깔기 전에 앞의 한 줄을 잃어버린 PC */
+    async "pc.link"(b: Body) {
+      const id = idOf(b.id, "PC");
+      const up = secretOf();
+      let judge = "";
+      await change(db, me, async ({ tx, log }) => {
+        const rows = ((await tx.get(r.pcs)).data() ?? {}) as PcRows;
+        const pc = rows[id];
+        if (!pc) throw new Error("이미 뺀 PC입니다.");
+        if (pc.who !== me.id) throw new AccessError(403, "본인의 PC만 연결할 수 있습니다.");
+        judge = b.judge === true ? secretOf() : "";
+        tx.set(r.pcs, { ...rows, [id]: { ...pc, up: sha256(up), ...(judge ? { hash: sha256(judge) } : {}) } });
+        // 새 열쇠로 들르기 전까지는 연결된 것으로 보이지 않게
+        tx.set(r.live, { used: { [id]: FieldValue.delete() } }, { merge: true });
+        log({ kind: "pc", month, text: `「${pc.label}」의 클로드 코드를 다시 연결함${judge ? " · 심사 돕기" : ""}` });
+      });
+      forgetGate();
+      return { key: `${id}.${judge}.${up}` };
     },
     /** PC 를 뺀다 — 네 사람 누구나 뺄 수 있고, 누가 뺐는지 기록에 남는다 */
     async "pc.remove"(b: Body) {
       const id = idOf(b.id, "PC");
       await change(db, me, async ({ tx, log }) => {
-        const { [id]: gone, ...rest } = ((await tx.get(r.pcs)).data() ?? {}) as Record<string, Omit<PcRow, "id">>;
+        const { [id]: gone, ...rest } = ((await tx.get(r.pcs)).data() ?? {}) as PcRows;
         if (!gone) throw new Error("이미 뺀 PC입니다.");
         tx.set(r.pcs, rest);
-        tx.set(r.live, { pcs: { [id]: FieldValue.delete() } }, { merge: true });
-        log({ kind: "pc", month, text: `심사 AI를 부르는 PC에서 ${gate.execs.find((e) => e.id === gone.who)?.name ?? "?"}의 「${gone.label}」${fitJosa(gone.label, "를")} 뺌` });
+        tx.set(r.live, { pcs: { [id]: FieldValue.delete() }, used: { [id]: FieldValue.delete() } }, { merge: true });
+        log({ kind: "pc", month, text: `연결한 PC에서 ${gate.execs.find((e) => e.id === gone.who)?.name ?? "?"}의 「${gone.label}」${fitJosa(gone.label, "를")} 뺌` });
       });
       forgetGate();
       return {};

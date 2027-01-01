@@ -16,12 +16,13 @@ import { OBJECTION_LABEL, itemNo, type Entry, type LogRow, type PerfLink, type R
 import { judgeOf } from "@/lib/neander/performance/panel";
 import { FLAG_LABEL, LINK_LABEL, LINK_SHARE, TYPE_RULE } from "@/lib/neander/performance/rules";
 import type { ItemView } from "@/lib/neander/performance/server/service";
+import { moneyThrough } from "@/lib/neander/performance/steps";
 import { askLeft } from "@/lib/neander/performance/todo";
 import { isActive, isShort, restsUntil, usePerf, writtenIn } from "./ctx";
 import { ItemActions } from "./ItemActions";
 import { ItemJudges } from "./ItemJudges";
 import { People } from "./ItemPeople";
-import { ScoreSteps, moneyThrough } from "./ItemScore";
+import { ScoreSteps } from "./ItemScore";
 import { BizName, Dot, GradeBadge, IDLE, JobState, KEEP, Section, ShareBar, lateText, monthName, num, pct, periodText, pts, useAct, useAsk, when, won } from "./parts";
 import type { Turn } from "./place";
 

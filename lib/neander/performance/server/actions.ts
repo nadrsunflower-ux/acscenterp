@@ -13,7 +13,7 @@ import { NEANDER_COL } from "@/lib/neander/collections";
 import { AccessError } from "@/lib/neander/server/auth";
 import { fitJosa } from "../blind";
 import { canonical } from "../chain";
-import { MAY, appendAt, bodyPrint, itemAt, linksAt, onlyProofs, recounted, seenKey, writeAt, type Written } from "../content";
+import { MAY, appendAt, bodyPrint, itemAt, linksAt, onlyProofs, recounted, seenKey, whoAdded, writeAt, type Written } from "../content";
 import {
   OBJECTION_LABEL, itemNo, prevMonth, sameStory, shortId,
   type Entry, type Evidence, type ItemBody, type Job, type Objection, type ObjectionKind, type PerfItem, type PerfLink, type Ruling,
@@ -33,7 +33,7 @@ const mustFit = (raw: object, more: object) => {
 };
 /** 여러 달에 걸쳐 이 성과에 적힌 사람들 */
 const everyone = (i: PerfItem) => [...new Set([i, ...Object.values(i.past ?? {})].flatMap((b) => b.people.map((p) => p.id)))];
-const mine = (i: PerfItem, gate: Gate) => i.createdBy === gate.me.id || everyone(i).includes(gate.me.id);
+export const mine = (i: PerfItem, gate: Gate) => i.createdBy === gate.me.id || everyone(i).includes(gate.me.id);
 const mustBeMine = (i: PerfItem, gate: Gate) => {
   if (!mine(i, gate)) throw new AccessError(403, "함께 한 사람이나 등록한 사람만 고칠 수 있습니다. 다르게 생각하면 「이의」를 남겨 주세요.");
 };
@@ -158,7 +158,7 @@ export function actionsOf(db: Firestore, gate: Gate) {
           mustFit(raw, body);
           tx.update(ref, { ...body, ...lineUpAll(raw, month, body) });
           log({ kind: "edit", month, itemId: cur.id, text: `${itemNo(cur)} 「${v.title}」 내용을 고침${gone.length ? ` — ${gone.map((p) => nameOf(p.id)).join(" · ")} 이름을 뺌` : ""}`, data: { before: pickForLog(cur), after: pickForLog(next) } });
-          return { id: cur.id };
+          return { id: cur.id, no: cur.no };
         }
         if (!booked) throw new Error("장부에 없는 계약입니다. 계약을 다시 골라 주세요.");
         recount();
@@ -171,14 +171,14 @@ export function actionsOf(db: Firestore, gate: Gate) {
         const no = nextNo();
         const own = v.people.some((p) => p.id === me.id) ? { [me.id]: now } : {};
         const doc: Omit<PerfItem, "id"> = {
-          no, month, ...v, entries: [], objections: [], confirms: own, vouched: own,
+          no, month, ...v, entries: [], objections: [], confirms: own, vouched: own, ...(typeof b.from === "string" ? { from: b.from.slice(0, 40) } : {}),
           source: "self", months: {}, jobs: { [month]: queued(month) }, createdAt: now, createdBy: me.id, updatedAt: now,
         };
         tx.create(ref, clean(doc));
         linkRows.forEach((l) => tx.create(r.links.doc(), clean(l)));
         targets.forEach((t) => again(tx, t, month, true));
         log({ kind: "add", month, itemId: ref.id, text: `성과 ${no} 「${v.title}」 등록`, data: { after: pickForLog(v), links: linkRows.length } });
-        return { id: ref.id };
+        return { id: ref.id, no };
       });
     },
 
@@ -203,6 +203,7 @@ export function actionsOf(db: Firestore, gate: Gate) {
         const raw = await readIn<PerfItem>(tx, ref, "성과");
         if (raw.void) throw new Error("뺀 성과에는 덧붙일 수 없습니다.");
         if (raw.month > month) throw new Error(`${monthOnly(raw.month)}에 처음 올린 성과입니다. ${monthOnly(raw.month)} 화면에서 덧붙여 주세요.`);
+        if (raw.entries.some((e) => e.month === month && e.by === me.id && e.text === body)) throw new Error("같은 글을 이미 덧붙였습니다. 더한 일이 있으면 그것만 적어 주세요.");
         if (raw.entries.length >= ENTRIES_MAX) throw new Error(`한 성과에는 ${ENTRIES_MAX}번까지 덧붙일 수 있습니다. 자잘한 것은 모아서 「고치기」로 내용에 적어 주세요.`);
         const cur = itemAt(raw, month);
         if ((url || label) && cur.evidence.length >= EVIDENCE_MAX) throw new Error(`근거는 ${EVIDENCE_MAX}개까지 적을 수 있습니다. 「고치기」에서 비슷한 근거를 하나로 묶은 뒤 덧붙여 주세요.`);
@@ -210,7 +211,7 @@ export function actionsOf(db: Firestore, gate: Gate) {
         if (after && q && after < q.after) throw new Error(`「${q.label}」${fitJosa(q.label, "은")} 이미 ${q.after.toLocaleString("ko-KR")}${q.unit}입니다. 더한 수가 아니라 지금 전체 수를 적어 주세요.`);
         // 이름이 없는 사람은 본인이 한 일만 덧붙인다 — 남의 이름으로 남의 성과에 적지 못하게
         const out = !mine(raw, gate);
-        const who = out ? [me.id] : picked.length ? picked : cur.people.some((p) => p.id === me.id) ? [me.id] : cur.people.map((p) => p.id);
+        const who = whoAdded(cur, me.id, picked, out);
         const now = Date.now();
         const w = appendAt(raw, month, { who, text: body, qtyAfter: after, evidence: url || label ? { id: shortId(), label: label || url!, url, by: me.id } : undefined, by: me.id, now, order: gate.settings.execs });
         const twice = recounted(w.body, await sameName(tx, raw.root), id);

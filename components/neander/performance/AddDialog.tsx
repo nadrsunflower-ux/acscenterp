@@ -20,6 +20,7 @@ import { LONGEST, tooLong } from "@/lib/neander/performance/tidy";
 import { isIn, isMine } from "@/lib/neander/performance/todo";
 import { BooksNote, useBooks } from "./Books";
 import { usePerf, type AddInit } from "./ctx";
+import { SAY } from "./JudgePcs";
 import { ItemForm, blankForm, formOfProject, linkRow, problemOf, type FormValue } from "./ItemForm";
 import { MoreFields, moreInput, moreProblem, type More } from "./MoreFields";
 import { KEEP, Why, Working, monthName, shutWhy, useAsk, won } from "./parts";
@@ -105,8 +106,9 @@ export function AddDialog({ init, onClose }: { init: AddInit; onClose: () => voi
   const shut = shutWhy(closed);
   /** 글을 정리해 줄 내 PC 가 켜져 있나 */
   const helper = ableOf(data.pcs, RECORDER.tool, me.id).length > 0;
-  const mine = data.pcs.filter((p) => p.who === me.id);
-  const noHelp = helper ? "" : mine.some(isOn) ? `지금은 글을 성과별로 나눠 드리지 못합니다(${haltText(mine, RECORDER.tool)}).` : `내 PC를 ${mine.length ? "" : "「심사 기록」에서 더해 "}켜 두면, 적은 글을 성과별로 나눠 칸까지 채워 드립니다.`;
+  const mine = data.pcs.filter((p) => p.who === me.id && p.judge);
+  const noHelp = helper ? "" : mine.some(isOn) ? `지금은 글을 성과별로 나눠 드리지 못합니다(${haltText(mine, RECORDER.tool)}).` : `내 PC${mine.length ? "를 켜 두면" : "로 심사도 돕게 연결해 두면"}, 여기에 적은 글도 성과별로 나눠 칸까지 채워 드립니다.`;
+  const linked = data.pcs.some((p) => p.who === me.id && p.linked && p.used);
   const long = tooLong("한 일", text, LONGEST.draft);
 
   useEffect(() => {
@@ -227,7 +229,7 @@ export function AddDialog({ init, onClose }: { init: AddInit; onClose: () => voi
             placeholder={"예: 이번 주에 ○○ 고객 부스를 설치하고 이틀 동안 현장을 봤어요. 제작은 △△가 했고 견적과 연락은 내가 했어요.\n문제은행에 1,000문항을 더 넣었고 지금은 모두 16만 1,000문항이에요."} />
           {busy === "draft" ? <Working>글을 읽고 성과별로 나누는 중입니다. 보통 30초쯤 걸립니다.</Working>
             : stuck ? <InlineNotice tone="warning" action={<Button size="sm" variant="secondary" onClick={byHand}>적은 글로 직접 채우기</Button>}>{stuck}</InlineNotice>
-              : <p className="text-[13px] leading-relaxed text-nd-fg-3">함께 한 사람, 숫자(전에 있던 수와 지금 전체 수), 확인할 수 있는 주소를 같이 적으면 심사가 덜 되묻습니다. 이미 올린 일을 더 했으면 그 성과에 덧붙입니다. {noHelp}</p>}
+              : <p className="text-[13px] leading-relaxed text-nd-fg-3">함께 한 사람, 숫자(전에 있던 수와 지금 전체 수), 확인할 수 있는 주소를 같이 적으면 심사가 덜 되묻습니다. 이미 올린 일을 더 했으면 그 성과에 덧붙입니다. {noHelp}{linked && ` 여기에 적는 대신 클로드 코드에 「${SAY}」라고 해도 됩니다.`}</p>}
           {!!found?.length && (
             <div>
               <p className="mb-2 text-[14px] font-medium text-nd-fg">장부에는 있는데 아직 올리지 않은 계약 {found.length}건</p>

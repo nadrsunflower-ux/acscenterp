@@ -44,9 +44,10 @@ export const refs = (db: Firestore) => ({
   judgements: db.collection(NEANDER_COL.perfJudgements),
   log: db.collection(NEANDER_COL.perfLog),
   asks: db.collection(NEANDER_COL.perfAsks),
+  drafts: db.collection(NEANDER_COL.perfDrafts),
   meta: db.collection(NEANDER_COL.perfMeta),
   head: db.collection(NEANDER_COL.perfMeta).doc("head"),
-  /** 자주 바뀌고 기록에 남기지 않는 것 — 심사 진행(jobs) · PC 의 소식(pcs) · 새 물음이 왔다는 번호(knock) */
+  /** 자주 바뀌고 기록에 남기지 않는 것 — 심사 진행(jobs) · PC 의 소식(pcs) · 클로드 코드를 마지막으로 쓴 때(used) · 새 물음이 왔다는 번호(knock) */
   live: db.collection(NEANDER_COL.perfMeta).doc("live"),
   pcs: db.collection(NEANDER_COL.perfMeta).doc("pcs"),
   settings: db.collection(NEANDER_COL.perfMeta).doc("settings"),
@@ -57,6 +58,8 @@ export interface Actor {
   id: string;
   name: string;
   email: string;
+  /** 화면이 아니라 클로드 코드로 한 것 — 기록에 함께 남는다 */
+  via?: "cc";
 }
 export interface Gate {
   me: Actor;
@@ -64,20 +67,23 @@ export interface Gate {
   execs: Exec[];
 }
 
-/** 심사기가 도는 PC 하나 — 열쇠는 지문만 둔다 */
+/** 임원이 연결한 PC 하나 — 열쇠는 지문만 둔다. 심사기의 열쇠로는 사람의 일을 하나도 할 수 없고, 클로드 코드의 열쇠로는 심사에 답할 수 없다 */
 export interface PcRow {
   id: string;
   who: string;
   label: string;
-  hash: string;
+  /** 심사기의 열쇠 — 심사를 돕지 않는 PC 에는 없다 */
+  hash?: string;
+  /** 이 PC 의 클로드 코드가 성과를 올릴 때 쓰는 열쇠 */
+  up?: string;
   made: number;
 }
-/** 더해 둔 PC 에 마지막 소식을 붙인다 */
-export const pcsOf = (rows: PcRow[], live?: FirebaseFirestore.DocumentData): Pc[] => rows.map(({ id, who, label, made }) => {
+/** 연결해 둔 PC 에 마지막 소식을 붙인다 */
+export const pcsOf = (rows: PcRow[], live?: FirebaseFirestore.DocumentData): Pc[] => rows.map(({ id, who, label, made, hash, up }) => {
   const now = live?.pcs?.[id];
   const at = Number(now?.at ?? 0);
   const v = Number(now?.v ?? 0);
-  return { id, who, label, made, at, on: Date.now() - at < (v === PC_VERSION ? ON_MS : OLD_ON_MS), v, tools: now?.tools ?? {} };
+  return { id, who, label, made, judge: !!hash, linked: !!up, used: Number(live?.used?.[id] ?? 0), at, on: Date.now() - at < (v === PC_VERSION ? ON_MS : OLD_ON_MS), v, tools: now?.tools ?? {} };
 });
 /** live 를 이미 읽었으면 그것으로 */
 export const pcsNow = async (db: Firestore, live?: FirebaseFirestore.DocumentData) => pcsOf((await roster(db)).pcs, live ?? (await refs(db).live.get()).data());
@@ -127,9 +133,11 @@ export async function requireExec(req: Request, db: Firestore): Promise<Gate> {
   return { me: { id, name: execs.find((e) => e.id === id)!.name, email: user.email }, settings, execs };
 }
 
+/** 저장해 둔 지문의 열쇠가 맞나 */
+const fits = (hash: string | undefined, secret: string | undefined) => !!hash && !!secret && timingSafeEqual(Buffer.from(hash), Buffer.from(sha256(secret)));
 /** 심사기가 제 열쇠를 보이는 자리 — 「PC 번호.비밀」 */
 export const PC_HEADER = "x-neander-judge";
-/** 심사기는 쉴 때도 하루에 몇천 번 들르므로 명단을 더 오래 기억해 둔다. 모르는 PC 가 오면 방금 더한 것인지 다시 읽어 본다 */
+/** 심사기는 쉴 때도 하루에 몇천 번 들르므로 명단을 더 오래 기억해 둔다. 모르는 PC 가 오면 방금 연결한 것인지 다시 읽어 본다 */
 const PC_REMEMBER_MS = 300_000;
 const PC_AGAIN_MS = 5_000;
 export interface PcGate {
@@ -138,15 +146,40 @@ export interface PcGate {
   gate: Gate;
   rows: PcRow[];
 }
-/** 임원이 화면에서 더한 PC 만 — 이름을 가린 물음을 받고 답하는 일만 할 수 있다 */
+/** 임원이 화면에서 연결한 PC 만 — 이름을 가린 물음을 받고 답하는 일만 할 수 있다 */
 export async function requirePc(req: Pick<Request, "headers">, db: Firestore): Promise<PcGate> {
   const [id, secret] = (req.headers.get(PC_HEADER) ?? "").split(".");
   const old = await roster(db, PC_REMEMBER_MS);
-  const { settings, execs, pcs } = old.pcs.some((p) => p.id === id) ? old : await roster(db, PC_AGAIN_MS);
+  // 심사를 돕지 않던 PC 에 방금 열쇠를 더했을 수 있어, 기억하는 명단으로 맞지 않으면 다시 읽어 본다
+  const { settings, execs, pcs } = old.pcs.some((p) => p.id === id && fits(p.hash, secret)) ? old : await roster(db, PC_AGAIN_MS);
   const pc = pcs.find((p) => p.id === id);
-  if (!settings?.execs?.length || !pc || !secret || !timingSafeEqual(Buffer.from(pc.hash), Buffer.from(sha256(secret)))) throw new AccessError(401, "더해 둔 PC가 아닙니다. 성과 관리의 「심사 기록」에서 이 PC를 다시 더해 주세요.");
+  if (!settings?.execs?.length || !pc || !fits(pc.hash, secret)) throw new AccessError(401, "연결해 둔 PC가 아닙니다. 성과 관리의 「심사 기록」에서 이 PC를 다시 연결해 주세요.");
   if (!settings.execs.includes(pc.who) || (settings.preview?.length && !settings.preview.includes(pc.who))) throw new AccessError(403, "이 PC로는 아직 심사할 수 없습니다.");
   return { pc, gate: { me: { ...JUDGE_AI, email: "" }, settings, execs }, rows: pcs };
+}
+
+/** 설치 명령이 열쇠만 확인할 때 붙인다 — 아직 클로드 코드에 연결하기 전이라, 화면에 「연결됨」으로 보이지 않게 쓴 때를 적지 않는다 */
+const CHECK_HEADER = "x-neander-check";
+/** 마지막으로 썼다고 적어 두는 간격 */
+const USED_MS = 300_000;
+/** 열쇠의 지문 → 적은 때. 다시 연결하면 지문이 바뀌므로 새 열쇠를 처음 쓴 것을 바로 적는다 */
+const usedAt = new Map<string, number>();
+/**
+ * 임원의 PC 에 있는 클로드 코드 — 그 임원의 이름으로 올리고 고친다. 열쇠를 빼앗긴 PC 가 잠깐이라도 더 쓰지 못하게 명단을 늘 새로 읽는다.
+ * 결과 동의 · 확정 · 조정안 · PC 연결과 빼기는 이 길에 없다(mcp/tools.ts). 그것은 사람이 화면에서 한다.
+ */
+export async function requireUploader(req: Pick<Request, "headers">, db: Firestore): Promise<Gate> {
+  const [id, secret] = (/^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? "").split(".");
+  const { settings, execs, pcs } = await roster(db, 0);
+  const pc = pcs.find((p) => p.id === id);
+  if (!settings?.execs?.length || !pc || !fits(pc.up, secret) || !settings.execs.includes(pc.who)) throw new AccessError(401, "이 PC는 성과 관리에 연결돼 있지 않습니다. ERP 「성과 관리 → 심사 기록」의 「연결한 PC」에서 이 PC의 「다시 연결」을 누르고(목록에 없으면 「내 PC 연결」), 새로 나온 한 줄을 이 PC에서 돌린 뒤 클로드 코드를 다시 열어 주세요.");
+  if (settings.preview?.length && !settings.preview.includes(pc.who)) throw new AccessError(403, "성과 관리를 준비하고 있습니다. 준비가 끝나면 네 사람 모두에게 열립니다.");
+  const now = Date.now();
+  if (!req.headers.get(CHECK_HEADER) && now - (usedAt.get(pc.up!) ?? 0) > USED_MS) {
+    usedAt.set(pc.up!, now);
+    await refs(db).live.set({ used: { [id]: now } }, { merge: true });
+  }
+  return { me: { id: pc.who, name: execs.find((e) => e.id === pc.who)!.name, email: "", via: "cc" }, settings, execs };
 }
 
 // ---- 읽기 ------------------------------------------------------
@@ -189,7 +222,7 @@ export interface Tx {
 export const JUDGE_AI = { id: "ai:judge", name: "심사 AI" };
 export const AUDIT_AI = { id: "ai:audit", name: "감사 AI" };
 /** 바꾸기 한 번. fn 안에서 먼저 읽고 나중에 쓴다(Firestore 규칙). 기록과 번호 올리기는 여기서 한다 */
-export async function change<T>(db: Firestore, actor: Pick<Actor, "id" | "name">, fn: (t: Tx) => Promise<T>): Promise<T> {
+export async function change<T>(db: Firestore, actor: Pick<Actor, "id" | "name" | "via">, fn: (t: Tx) => Promise<T>): Promise<T> {
   const r = refs(db);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(r.head);
@@ -198,7 +231,7 @@ export async function change<T>(db: Firestore, actor: Pick<Actor, "id" | "name">
     const out = await fn({ tx, head, log: (row) => void rows.push(row), nextNo: () => ++head.no });
     const at = Date.now();
     for (const row of rows) {
-      const body: Omit<LogRow, "hash"> = clean({ seq: head.seq + 1, at, actor: actor.name, by: actor.id, ...row, prev: head.hash });
+      const body: Omit<LogRow, "hash"> = clean({ seq: head.seq + 1, at, actor: actor.name, by: actor.id, ...row, ...(actor.via ? { data: { ...row.data, via: actor.via } } : {}), prev: head.hash });
       const hash = sha256(chainInput(body));
       tx.create(r.log.doc(String(body.seq).padStart(7, "0")), { ...body, hash });
       head.seq = body.seq;

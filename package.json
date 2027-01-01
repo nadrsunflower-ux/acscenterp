@@ -35,7 +35,7 @@
     "finance:test-api-cost": "tsx --test lib/neander/finance/api-cost.test.ts",
     "finance:test-api-cost-ledger": "tsx --test lib/neander/finance/api-cost-ledger.test.ts",
     "finance:test-key-watch": "tsx --test lib/neander/finance/key-watch.test.ts",
-    "performance:test": "tsx --conditions react-server --test lib/neander/performance/*.test.ts lib/neander/performance/server/*.test.ts scripts/neander/performance-judge/*.test.mjs",
+    "performance:test": "tsx --conditions react-server --test lib/neander/performance/*.test.ts lib/neander/performance/server/*.test.ts lib/neander/performance/server/mcp/*.test.ts scripts/neander/performance-judge/*.test.mjs",
     "performance:panel": "tsx --conditions react-server scripts/neander/performance-panel-check.ts",
     "performance:audit": "tsx --conditions react-server scripts/neander/performance-audit-check.ts",
     "finance:import-suspense": "tsx scripts/neander/import-suspense.ts",

@@ -13,7 +13,7 @@ import { pcsOf } from "./store";
 
 const NOW = Date.UTC(2027, 0, 5, 3, 0);
 const ok = (...tools: Tool[]) => Object.fromEntries(tools.map((t) => [t, { ok: true }])) as Record<Tool, ToolState>;
-const pc = (id: string, p: Partial<Pc> = {}): Pc => ({ id, who: `${id} 주인`, label: id, made: 0, at: NOW, on: true, tools: ok(...TOOLS), v: PC_VERSION, ...p });
+const pc = (id: string, p: Partial<Pc> = {}): Pc => ({ id, who: `${id} 주인`, label: id, made: 0, judge: true, linked: false, used: 0, at: NOW, on: true, tools: ok(...TOOLS), v: PC_VERSION, ...p });
 const ask = (id: string, p: Partial<Ask> = {}): Ask => ({ id, kind: "judge", tool: "claude", model: "m", effort: "low", who: "심사 1", user: Buffer.alloc(0), at: NOW - 1_000, until: NOW + 100_000, ...p });
 const ids = (x: { mine: Ask[] }) => x.mine.map((a) => a.id);
 const room = { claude: 3, codex: 3, agy: 3 };

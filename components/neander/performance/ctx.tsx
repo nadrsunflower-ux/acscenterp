@@ -59,8 +59,8 @@ export interface PerfCtx {
   /** among 은 목록에서 열 때 그 차례 — 상세에서 앞뒤로 넘겨 본다 */
   openItem: (id: string, among?: string[]) => void;
   openAdd: (init?: AddInit) => void;
-  /** 내 PC 더하기 — 창은 페이지가 띄운다. 열쇠가 한 번만 보이므로, 누른 단추가 사라져도 창은 남아야 한다 */
-  openPc: () => void;
+  /** 내 PC 연결(번호를 주면 그 PC 를 다시 연결) — 창은 페이지가 띄운다. 열쇠가 한 번만 보이므로, 누른 단추가 사라져도 창은 남아야 한다 */
+  openPc: (id?: string) => void;
   /** 다른 달 보기 */
   goMonth: (m: string) => void;
   /** 아직 고칠 수 있는 달인가 */

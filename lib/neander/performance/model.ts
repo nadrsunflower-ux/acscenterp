@@ -290,6 +290,8 @@ export interface PerfItem extends ItemBody {
   objections: Objection[];
   rulings?: Ruling[];
   source: "self" | "survey";
+  /** 클로드 코드로 올렸으면 원고의 몇째 줄이었나 (원고 번호:줄) */
+  from?: string;
   /** 조사한 쪽이 함께 한 사람에게 묻는 말 */
   ask?: string;
   /** 물음에 답한 사람 → 시각 */
@@ -410,6 +412,10 @@ export const isYmd = (v: unknown): v is string => typeof v === "string" && /^20\
 export const prevMonth = (m: string) => {
   const [y, n] = m.split("-").map(Number);
   return n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, "0")}`;
+};
+export const nextMonth = (m: string) => {
+  const [y, n] = m.split("-").map(Number);
+  return n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, "0")}`;
 };
 /** 다음 날 */
 export const nextDay = (ymd: string) => new Date(Date.parse(`${ymd}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
