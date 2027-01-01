@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { accessErrorResponse } from "@/lib/neander/server/auth";
 import { adminDb } from "@/lib/neander/server/admin";
+import { leakIn } from "@/lib/neander/performance/leaks";
 import type { LogRow } from "@/lib/neander/performance/model";
 import { actionsOf, type ActionName } from "@/lib/neander/performance/server/actions";
 import { runAudit } from "@/lib/neander/performance/server/audit";
@@ -8,7 +9,7 @@ import { answer, visit } from "@/lib/neander/performance/server/desk";
 import { idOf, monthOf, text as textOf } from "@/lib/neander/performance/server/input";
 import { runJudge } from "@/lib/neander/performance/server/judge";
 import { draftFrom } from "@/lib/neander/performance/server/record";
-import { buildView, candidatesOf, carryOf } from "@/lib/neander/performance/server/service";
+import { buildView, candidatesOf, carryOf, homeOf } from "@/lib/neander/performance/server/service";
 import { AGAIN, AUDIT_SYSTEM, JUDGE_SYSTEM, RECORD_SYSTEM, RETHINK, TWIN } from "@/lib/neander/performance/server/prompts";
 import { PC_HEADER, pcsNow, refs, requireExec, requirePc } from "@/lib/neander/performance/server/store";
 import { LONGEST } from "@/lib/neander/performance/tidy";
@@ -76,10 +77,10 @@ export async function GET(req: Request) {
       case "candidates":
         return NextResponse.json(await candidatesOf(db, monthOf(q.get("month"), gate.settings.startMonth)));
       default: {
-        // 옛 주소에 시작한 달보다 앞이 적혀 있으면 이번 달을 보인다 — 오류로 답하면 그 주소로는 화면을 열 수 없다
+        // 달이 적혀 있지 않거나 시작한 달보다 앞이면 먼저 보일 달을 고른다 — 오류로 답하면 그 주소로는 화면을 열 수 없다
         const { startMonth } = gate.settings;
         const month = q.get("month");
-        return NextResponse.json(await buildView(db, gate, monthOf(month && month < startMonth ? undefined : month, startMonth)));
+        return NextResponse.json(await buildView(db, gate, monthOf(month && month >= startMonth ? month : await homeOf(db, gate), startMonth)));
       }
     }
   } catch (e) {
@@ -116,6 +117,8 @@ export async function POST(req: Request) {
     const db = adminDb();
     const gate = await requireExec(req, db);
     const body = await bodyOf(req);
+    const leak = leakIn(body);
+    if (leak) throw new Error(leak);
     const month = monthOf(body.month, gate.settings.startMonth);
     switch (body.action) {
       case "draft": {

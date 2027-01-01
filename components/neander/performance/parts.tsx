@@ -13,6 +13,7 @@ import { prevMonth, type Exec, type Job, type PerfItem } from "@/lib/neander/per
 import type { ItemView, PerfData } from "@/lib/neander/performance/server/service";
 import { JUDGES, judgeOf } from "@/lib/neander/performance/panel";
 import { BIZ_LABEL, GRADE_LABEL, REJUDGE_LIMIT, type Biz, type Grade } from "@/lib/neander/performance/rules";
+import { monthName, num, pct, pts, won } from "@/lib/neander/performance/steps";
 import { isActive, isResting, isShort, restsUntil, usePerf } from "./ctx";
 
 /** 우리말은 낱말 중간에서 줄을 바꾸지 않는다. 띄어쓰기 없는 긴 주소만 끊는다 */
@@ -25,14 +26,9 @@ export function useAsk() {
 }
 
 // ---- 표기 ------------------------------------------------------
-export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
-/** 점수 — 작은 점수가 0 으로 보이지 않게 자릿수를 늘린다 */
-export const num = (n: number) => (n > 0 && n < 0.1 ? n.toFixed(3) : n.toFixed(2));
-export const pts = (n: number) => `${num(n)}점`;
-export const pct = (ratio: number, digits = 1) => `${(ratio * 100).toFixed(digits)}%`;
+export { monthName, num, pct, pts, won };
 /** 감사가 짚었지만 쓰지 않은 묶음에 붙이는 말 (engine.ts 의 isIdle) */
 export const IDLE = "묶어도 합계가 줄지 않아 점수는 그대로입니다.";
-export const monthName = (m: string) => `${Number(m.slice(5))}월`;
 export const when = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 export const hourText = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 export const dayText = (ymd: string) => `${Number(ymd.slice(5, 7))}월 ${Number(ymd.slice(8))}일`;

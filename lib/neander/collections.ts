@@ -118,6 +118,8 @@ export const NEANDER_COL = {
   perfLog: `${PERF}_log`,
   /** 심사기에게 줄 물음 — 이름을 가린 글과 받은 답. 답을 읽으면 지운다 (performance/server/desk.ts) */
   perfAsks: `${PERF}_asks`,
+  /** 클로드 코드로 올리기 전에 검사해 둔 원고 — 올린 뒤에도 며칠 남겨 이어서 올릴 수 있게 한다 (performance/server/mcp/draft.ts) */
+  perfDrafts: `${PERF}_drafts`,
   /** 임원 명단(settings) · 기록 끝(head) · 심사기가 도는 PC(pcs) · 심사 진행과 PC 의 소식(live) */
   perfMeta: `${PERF}_meta`,
   /** 프로젝트 문서 — 견적서·계약서 (문서 1개 = 서류 1개, kind 로 구분, 파일은 Storage 경로, 만든 계약서는 본문 body 를 문서 안에) */

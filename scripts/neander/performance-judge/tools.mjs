@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 //  이미 내고 있는 구독으로만 부른다.
 //    · API 키가 환경 변수에 있으면 그 키로 돈이 나가므로 모두 지우고 부른다
-//    · 부르기 전에 남은 한도를 먼저 읽는다. 90%를 썼으면 부르지 않는다 — 나머지는 주인의 일에 남긴다
+//    · 부르기 전에 남은 한도를 먼저 읽는다. 97%를 썼으면 부르지 않는다 — 한도를 넘겨 크레딧이나 추가 요금을 건드리지 않게
 //    · 한도를 넘기면 돈을 내고 더 쓰는 계정(클로드의 추가 사용 · 쓴 만큼 내는 코덱스 요금제)은 아예 부르지 않는다
 //  심사에 주인의 것이 섞이지 않는다.
 //    · 주인의 설정을 쓰지 않는다. 주인의 지시문 · 메모 · 메일 · 폴더 이름이 AI 에게 가지 않는다
@@ -29,8 +29,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BASE = path.basename(HERE) === "app" ? path.dirname(HERE) : path.resolve(process.env.NEANDER_JUDGE_HOME ?? path.join(HOME, ".neander-judge"));
 /** 프로그램이 일하는 폴더. AI 에게 보이는 자리라 주인의 이름이 들지 않은 곳에 둔다. 공개된 지시문만 담는다 */
 export const DESK = WIN ? path.join(process.env.ProgramData ?? "C:\\ProgramData", "neander-judge") : "/tmp/neander-judge";
-/** 한도를 이만큼 쓰면 심사는 쉰다 — 나머지는 주인의 일에 남긴다 */
-export const FULL = 0.9;
+/** 한도를 이만큼 쓰면 심사는 쉰다 — 함께 부른 몇 개가 아직 돌고 있어도 한도를 넘지 않을 만큼만 남긴다 */
+export const FULL = 0.97;
 
 /** @typedef {"claude" | "codex" | "agy"} Tool */
 /** @typedef {"full" | "login" | "none" | "pay" | "late" | "bad"} Why  한도 참 · 로그인 풀림 · 프로그램 없음 · 돈이 나갈 수 있는 계정 · 늦음 · 답이 이상함 */
@@ -147,14 +147,16 @@ function limitOf(/** @type {{ used: number, reset?: number }[]} */ windows) {
 }
 
 // ---- 클로드 ------------------------------------------------------
-function claudeExe() {
+export function claudeExe() {
   const exe = WIN ? "claude.exe" : "claude";
-  const app = MAC ? path.join(HOME, "Library", "Application Support", "Claude", "claude-code") : path.join(APPDATA, "Claude", "claude-code");
+  // 클로드 데스크톱 앱이 받아 둔 것 — 맥은 앱 꾸러미 안에 있고, 윈도 스토어에서 깐 앱은 저만의 폴더에 둔다
+  const apps = MAC ? [path.join(HOME, "Library", "Application Support")]
+    : [APPDATA, ...list(path.join(LOCAL, "Packages")).filter((d) => /^Claude_/.test(d)).map((d) => path.join(LOCAL, "Packages", d, "LocalCache", "Roaming"))];
   const got = list(path.join(HOME, ".local", "share", "claude", "versions")).map((v) => ({ v })).sort(byVersion)[0]?.v ?? "0";
   return newest([
     ...extensions(/^anthropic\.claude-code-([\d.]+)/).map(({ v, dir }) => ({ v, file: path.join(dir, "resources", "native-binary", exe) })),
     ...packages("@anthropic-ai/claude-code").map((d) => ({ v: readJson(path.join(d, "package.json")).version, file: path.join(d, "bin", exe) })),
-    ...list(app).map((v) => ({ v, file: path.join(app, v, exe) })),
+    ...apps.map((d) => path.join(d, "Claude", "claude-code")).flatMap((d) => list(d).flatMap((v) => [path.join(d, v, exe), path.join(d, v, "claude.app", "Contents", "MacOS", exe)].map((file) => ({ v, file })))),
     // 설치 프로그램으로 깐 것 — 판 번호는 받아 둔 파일의 이름이다
     { v: got, file: path.join(HOME, ".local", "bin", exe) },
   ]) ?? inPath("claude");
@@ -310,6 +312,9 @@ export function readCodexLimit(/** @type {any} */ answer) {
   if (!windows.length) throw trouble("bad", "코덱스가 남은 한도를 알려 주지 않았습니다");
   // 막힌 표시가 있으면 비율이 얼마든 다 찬 것으로 본다. 그 밖의 요금제에서 사 둔 크레딧은 한도를 다 쓴 뒤에야 나가므로 그 앞에서 멈춘다
   if (l.rateLimitReachedType || l.spendControlReached === true || answer.ordinaryUsageAllowed === false) windows.push({ used: 1, reset: windows.map((w) => w.reset).find(Boolean) });
+  // 사 둔 크레딧이 있으면 한도를 다 쓴 바로 다음부터 나간다. 심사 한 번이 남은 한도를 넘길 수 있어 조금 일찍 멈춘다
+  const near = l.credits?.hasCredits ? windows.find((w) => w.used >= 0.9) : undefined;
+  if (near) windows.push({ used: 1, reset: near.reset });
   return limitOf(windows);
 }
 async function codexLimit() {
@@ -411,8 +416,8 @@ export function readAgyLimit(/** @type {any} */ answer) {
 async function agyLimit() {
   const exe = agyExe();
   if (!exe) throw trouble("none", "이 PC에 안티그래비티가 없습니다");
-  // 프로그램이 300MB 가 넘어 가끔은 켜지는 데만 1분 가까이 걸린다
-  const r = await run(exe, ["usage", "--json"], { env: AGY_ENV, ms: 75_000 });
+  // 프로그램이 300MB 가 넘어, PC 가 바쁠 때는 켜지는 데만 2분 가까이 걸린다
+  const r = await run(exe, ["usage", "--json"], { env: AGY_ENV, ms: 170_000 });
   if (r.late) throw trouble("late", LATE);
   const got = rowsOf(r.out.replace(/\s*\n\s*/g, " "))[0];
   if (got?.status !== "SUCCESS") throw whyOf(`${got?.error ?? ""} ${r.err}`);

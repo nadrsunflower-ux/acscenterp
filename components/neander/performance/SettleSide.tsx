@@ -10,10 +10,10 @@ import { confirmItems, consentMonth, setTrial } from "@/lib/neander/performance/
 import { rulingOf } from "@/lib/neander/performance/engine";
 import { allConfirmed } from "@/lib/neander/performance/model";
 import type { ItemView } from "@/lib/neander/performance/server/service";
+import { moneyOf } from "@/lib/neander/performance/steps";
 import { askLeft, isGoing, isHere, isIn, toConfirm, toSee, wasDropped } from "@/lib/neander/performance/todo";
 import { BooksNote, useBooks } from "./Books";
 import { inMonth, restsUntil, usePerf } from "./ctx";
-import { moneyOf } from "./ItemScore";
 import type { StateFilter } from "./ItemsTab";
 import { Dot, KEEP, Who, hourText, monthName, useAct, useAsk, when, won } from "./parts";
 import { useGuard } from "./place";

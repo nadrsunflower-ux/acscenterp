@@ -147,6 +147,9 @@ function follow(was: ItemBody, now: ItemBody, later: ItemBody): ItemBody {
   });
 }
 
+/** 덧붙인 일을 한 사람 — 고르지 않았으면 나, 내 이름이 없는데 내가 올린 성과면 적힌 사람 모두. 남의 성과(out)에는 본인이 한 일만 덧붙인다 */
+export const whoAdded = (cur: Pick<ItemBody, "people">, me: string, picked: string[], out: boolean) => (out ? [me] : picked.length ? picked : cur.people.some((p) => p.id === me) ? [me] : cur.people.map((p) => p.id));
+
 /** 합이 100 이 되게 똑같이 */
 const evenly = (n: number) => Array.from({ length: n }, (_, i) => Math.floor(100 / n) + (i < 100 % n ? 1 : 0));
 

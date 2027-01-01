@@ -14,7 +14,7 @@ import { AddDialog } from "@/components/neander/performance/AddDialog";
 import { PerfProvider, inMonth, usePerfCtx, usePerfLive, type AddInit } from "@/components/neander/performance/ctx";
 import { ItemSheet } from "@/components/neander/performance/ItemSheet";
 import { ItemsTab, useItemsView, type StateFilter } from "@/components/neander/performance/ItemsTab";
-import { AddPc } from "@/components/neander/performance/JudgePcs";
+import { AddPc, LinkNotice } from "@/components/neander/performance/JudgePcs";
 import { Beat, LiveStrip, MonthNotice, PreviewBar } from "@/components/neander/performance/LiveStrip";
 import { MapTab } from "@/components/neander/performance/MapTab";
 import { KEEP, monthName } from "@/components/neander/performance/parts";
@@ -33,17 +33,18 @@ export default function PerformancePage() {
   const [state, setState] = useState<StateFilter>("all");
   const [view, setView] = useItemsView();
   const [adding, setAdding] = useState<AddInit | null>(null);
-  const [addingPc, setAddingPc] = useState(false);
+  /** 내 PC 연결 창 — id 가 있으면 그 PC 를 다시 연결한다 */
+  const [pc, setPc] = useState<{ id?: string } | null>(null);
 
   const month = live.data?.month;
-  const { item, open, close, back, turn } = usePlace(month, live.data?.months[0], live.setMonth);
+  const { item, open, close, back, turn } = usePlace(month, live.setMonth);
   // 상세 위에 다른 창이 떠 있으면 Esc 는 그 창만 닫는다
   const closeSheet = useCallback(() => {
     if (document.querySelectorAll('[role="dialog"],[role="alertdialog"]').length > 1) return;
     close();
   }, [close]);
   const add = useCallback((init?: AddInit) => setAdding(init ?? {}), []);
-  const ctx = usePerfCtx(live, useMemo(() => ({ item: open, add, pc: () => setAddingPc(true) }), [open, add]));
+  const ctx = usePerfCtx(live, useMemo(() => ({ item: open, add, pc: (id) => setPc({ id }) }), [open, add]));
   // 달을 옮기면 거르기를 푼다 — 앞 달에는 없는 조건이 남아 목록이 비어 보이지 않게
   useEffect(() => setState("all"), [month]);
   // 받은 주소의 성과가 이 달에 없으면 아무 일도 없는 것처럼 두지 않고 알린다
@@ -94,6 +95,7 @@ export default function PerformancePage() {
               {monthName(data.openBefore)}이 아직 확정되지 않았습니다. {monthName(data.openBefore)} 숫자가 바뀌면 이 달에 새로 센 몫도 따라 바뀝니다.
             </InlineNotice>
           )}
+          <LinkNotice toPcs={() => goTab("record")} />
           <MonthNotice />
           <LiveStrip />
           <Tabs className="mb-4" ariaLabel="성과 관리 보기" value={tab} onChange={goTab} items={[
@@ -116,7 +118,7 @@ export default function PerformancePage() {
       </div>
       <ItemSheet id={item} onClose={closeSheet} onBack={back} turn={turn} />
       {adding && <AddDialog init={adding} onClose={() => setAdding(null)} />}
-      {addingPc && <AddPc onClose={() => setAddingPc(false)} />}
+      {pc && <AddPc link={pc.id} onClose={() => setPc(null)} />}
     </PerfProvider>
   );
 }

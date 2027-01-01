@@ -91,13 +91,13 @@ export interface Turn {
   prev?: () => void;
   next?: () => void;
 }
-/** month 는 화면에 보이는 달(자료를 받기 전에는 비어 있다), latest 는 이번 달 */
-export function usePlace(month: string | undefined, latest: string | undefined, goMonth: (m: string) => void): Place {
+/** month 는 화면에 보이는 달 — 자료를 받기 전에는 비어 있다 */
+export function usePlace(month: string | undefined, goMonth: (m: string) => void): Place {
   const [{ stack, among }, setAt] = useState<{ stack: string[]; among: string[] }>(() => ({ stack: [param("item")].filter((x): x is string => !!x), among: [] }));
   const count = useSyncExternalStore(listen, () => windows.length, () => 0);
   const item = stack[stack.length - 1] ?? null;
-  const now = useRef({ item, any: false, month, latest });
-  now.current = { item, any: !!item || count > 0, month, latest };
+  const now = useRef({ item, any: false, month });
+  now.current = { item, any: !!item || count > 0, month };
   /** 얹은 칸을 걷는 중 — 끝났다는 소식(popstate)이 올 때까지 손대지 않는다 */
   const leaving = useRef(false);
   const home = useRef("");
@@ -109,8 +109,8 @@ export function usePlace(month: string | undefined, latest: string | undefined, 
       const u = new URL(window.location.href);
       if (id) u.searchParams.set("item", id);
       else u.searchParams.delete("item");
-      if (id || m !== now.current.latest) u.searchParams.set("month", m);
-      else u.searchParams.delete("month");
+      // 달이 없는 주소는 서버가 먼저 볼 달을 고른다. 1월 초에는 그것이 12월일 수 있어, 보고 있는 달을 늘 적는다
+      u.searchParams.set("month", m);
       return u;
     };
     const rename = (u: URL) => u.href !== window.location.href && window.history.replaceState({ perf: window.history.state?.perf }, "", u);
@@ -151,7 +151,7 @@ export function usePlace(month: string | undefined, latest: string | undefined, 
     window.addEventListener("popstate", moved);
     return () => window.removeEventListener("popstate", moved);
   }, [follow, goMonth]);
-  useEffect(follow, [follow, item, count, month, latest]);
+  useEffect(follow, [follow, item, count, month]);
   // 상세를 연 채 다른 달로 옮기면 목록의 차례와 거쳐 온 길은 그 달에 맞지 않는다
   const was = useRef(month);
   useEffect(() => {

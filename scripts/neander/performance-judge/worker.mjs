@@ -45,6 +45,8 @@ export const PACE = {
   stale: { claude: 60_000, codex: 60_000, agy: 180_000 },
   /** 읽지 못했을 때 지난 값을 믿는 시간 — 남은 여유 1%에 30초씩. 30%를 썼으면 30분, 85%를 썼으면 2분 30초 */
   trust: 3_000_000,
+  /** 부르려면 물음의 남은 시간이 적어도 이만큼은 있어야 한다 — 늦어서 버려질 답에 구독을 쓰지 않게 */
+  least: 60_000,
   /** 잇달아 답하지 못한 것과, 언제 풀릴지 모르는 채 거절당한 것을 쉬는 시간 */
   sick: 1_800_000,
   /** 풀릴 때를 모르는 채 잇달아 거절당하면 그 몇 배로 늘린다 — 30분 · 2시간 · 하루. 함께 답하는 다른 AI 만 되풀이해 부르고 그 답을 버리지 않게 */
@@ -179,9 +181,15 @@ export function serve({ post, log = () => undefined, tools = { callTool, readLim
       if (!state[t].ok || state[t].mark !== mark) said = { why: state[t].ok ? "sick" : state[t].why ?? "none" };
       else {
         from = Date.now();
-        const r = await tools.callTool({ ...a, ms: Math.max(5_000, a.ms - (from - at)) });
-        said = { json: r.json, model: r.model, ms: Date.now() - at };
-        after(t, { limit: r.limit }, mark, from);
+        const left = a.ms - (from - at);
+        if (left < Math.min(P.least, a.ms / 2)) {
+          said = { why: "sick" };
+          log(`${NAME[t]} ${KIND[a.kind] ?? ""} ${sec(at)} — 남은 한도를 읽는 데 오래 걸려 부르지 않음`);
+        } else {
+          const r = await tools.callTool({ ...a, ms: left });
+          said = { json: r.json, model: r.model, ms: Date.now() - at };
+          after(t, { limit: r.limit }, mark, from);
+        }
       }
     } catch (e) {
       if (!on) return;
@@ -303,8 +311,8 @@ export function serve({ post, log = () => undefined, tools = { callTool, readLim
 /** @type {Record<string, string>} */
 const KIND = { judge: "심사", audit: "감사", record: "글 정리" };
 const sec = (/** @type {number} */ at) => `${((Date.now() - at) / 1000).toFixed(1)}초`;
-const OLD = "심사기가 옛것이라 쉼 — 성과 관리의 「심사 기록」에 있는 설치 명령을 다시 돌려 주세요";
-const TWIN = "같은 열쇠를 다른 PC가 쓰고 있어 쉼 — 성과 관리의 「심사 기록」에서 이 PC를 따로 더하고, 새로 나온 설치 명령을 돌려 주세요";
+const OLD = "심사기가 옛것이라 쉼 — 성과 관리의 「심사 기록」에 있는 명령을 다시 돌려 주세요";
+const TWIN = "같은 열쇠를 다른 PC가 쓰고 있어 쉼 — 성과 관리의 「심사 기록」에서 이 PC를 따로 연결하고, 새로 나온 명령을 돌려 주세요";
 const kst = (at = Date.now()) => new Date(at + 9 * 3600_000).toISOString().slice(0, 19).replace("T", " ");
 
 /** 이 PC 의 표시 — 같은 열쇠를 두 PC 에서 돌리면 서버가 알아보게 한다. 폴더를 통째로 옮긴 새 PC 도 가리되, 네트워크를 옮기면 바뀌는 PC 이름은 쓰지 않는다. 뜻 없는 글자로 바꿔 보낸다 */
@@ -314,7 +322,7 @@ function hereOf() {
   if (!existsSync(file)) writeFileSync(file, randomUUID());
   return createHash("sha256").update([readFileSync(file, "utf8"), os.cpus()[0]?.model, Math.round(os.totalmem() / 2 ** 30)].join(" ")).digest("hex").slice(0, 12);
 }
-/** 서버에 묻는 법 — 열쇠는 이 PC 를 더할 때 화면에 한 번 보인 것이다 */
+/** 서버에 묻는 법 — 열쇠는 이 PC 를 연결할 때 화면에 한 번 보인 것이다 */
 export const poster = (/** @type {string} */ site, /** @type {string} */ key, here = hereOf()) => async (/** @type {object} */ body, ms = 45_000) => {
   const res = await fetch(`${site}/api/neander/performance`, { method: "POST", headers: { "content-type": "application/json", "x-neander-judge": key }, body: JSON.stringify({ ...body, here }), signal: AbortSignal.timeout(ms) });
   const out = await res.json().catch(() => undefined);
@@ -372,7 +380,7 @@ export async function check() {
 async function main() {
   if (process.argv[2] === "check") return void (process.exitCode = (await check()) ? 0 : 1);
   const key = keyIn();
-  if (!key) return void console.error("이 PC의 열쇠가 없습니다. 성과 관리의 「심사 기록」에서 내 PC를 더하고 설치 명령을 돌려 주세요.");
+  if (!key) return void console.error("이 PC의 열쇠가 없습니다. 성과 관리의 「심사 기록」에서 내 PC를 심사도 돕게 연결하고, 나온 명령을 돌려 주세요.");
   /** @type {ReturnType<typeof serve> | undefined} */
   let me;
   const stop = () => { note("심사기를 멈춤"); void me?.stop(); hush(); setTimeout(() => process.exit(0), 300); };

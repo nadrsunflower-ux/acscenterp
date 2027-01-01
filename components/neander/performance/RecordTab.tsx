@@ -258,7 +258,7 @@ function Audit() {
   );
 }
 
-const KIND: Record<string, string> = { add: "올림", edit: "고침", append: "덧붙임", confirm: "확인", object: "이의", void: "뺌", rule: "조정", link: "잇기", consent: "동의", close: "확정", judge: "심사", audit: "감사", open: "열기", setup: "준비", join: "함께 함", seen: "보았음", answer: "물음 답함", trial: "연습 여부", pc: "심사 PC" };
+const KIND: Record<string, string> = { add: "올림", edit: "고침", append: "덧붙임", confirm: "확인", object: "이의", void: "뺌", rule: "조정", link: "잇기", consent: "동의", close: "확정", judge: "심사", audit: "감사", open: "열기", setup: "준비", join: "함께 함", seen: "보았음", answer: "물음 답함", trial: "연습 여부", pc: "PC 연결" };
 function LogCard({ rows }: { rows: LogRow[] | null }) {
   const { openItem, itemOf } = usePerf();
   const [kind, setKind] = useState("all");
@@ -275,7 +275,7 @@ function LogCard({ rows }: { rows: LogRow[] | null }) {
           {list.slice(0, limit).map((r) => (
             <li key={r.seq} className="grid gap-x-4 gap-y-0.5 py-2.5 text-[14px] sm:grid-cols-[56px_150px_minmax(0,1fr)_84px] sm:items-baseline">
               <span className="nd-num text-[13px] text-nd-fg-3 max-sm:hidden">#{r.seq}</span>
-              <span className="text-[13px] text-nd-fg-2">{when(r.at)} · {r.actor}</span>
+              <span className="text-[13px] text-nd-fg-2">{when(r.at)} · {r.actor}{r.data?.via === "cc" && <span className="text-nd-fg-3"> · 클로드 코드</span>}</span>
               {r.itemId && itemOf(r.itemId) ? <button type="button" onClick={() => openItem(r.itemId!)} className="min-w-0 break-words text-left leading-relaxed text-nd-fg hover:underline">{r.text}</button> : <span className="min-w-0 break-words leading-relaxed text-nd-fg">{r.text}</span>}
               <span title={r.hash} className="font-mono text-[12px] text-nd-fg-3 max-sm:hidden sm:text-right">{r.hash.slice(0, 8)}</span>
             </li>
