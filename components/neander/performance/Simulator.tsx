@@ -16,8 +16,8 @@ const man = (n: number) => (n >= 1e8 ? `${(n / 1e8).toLocaleString("ko-KR", { ma
 export function Simulator() {
   const [mode, setMode] = useState<Mode>("split");
   return (
-    <Card>
-      <SectionHeader size="lg" title="직접 해 보기" hint="점수를 매길 때 쓰는 계산식을 그대로 돌립니다" />
+    <Card className="sm:px-7">
+      <SectionHeader title="직접 해 보기" hint="점수를 매길 때 쓰는 계산식을 그대로 돌립니다" />
       <div className="nd-scroll -mx-1 mb-5 overflow-x-auto px-1">
         <SegmentedControl<Mode> ariaLabel="해 볼 경우" value={mode} onChange={setMode} options={[{ value: "split", label: "나눠 올리면" }, { value: "grow", label: "조금씩 더하면" }, { value: "claim", label: "금액만 크게 적으면" }]} />
       </div>
@@ -111,13 +111,13 @@ function Case({ controls, bars, say, note }: { controls: ReactNode; bars: Bar[];
         <ul className="flex flex-col gap-3.5">
           {bars.map((b) => (
             <li key={b.label}>
-              <span className="mb-1 flex items-baseline justify-between gap-3 text-[14px]"><span className="min-w-0 text-nd-fg-2">{b.label}</span><span className="nd-num shrink-0 font-medium text-nd-fg">{pts(b.value)}</span></span>
-              <span className="block h-2 rounded-[4px] bg-nd-fg/[.06]"><span className={cn("block h-full min-w-[2px] rounded-[4px] transition-[width] duration-300 ease-nd motion-reduce:transition-none", b.soft ? "bg-nd-fg/30" : "bg-nd-accent")} style={{ width: `${(b.value / top) * 100}%` }} /></span>
+              <span className="mb-1 flex items-baseline justify-between gap-3 text-[16px]"><span className="min-w-0 text-nd-fg">{b.label}</span><span className="nd-num shrink-0 text-[17px] font-bold text-nd-fg">{pts(b.value)}</span></span>
+              <span className="block h-2.5 rounded-[4px] bg-nd-fg/[.06]"><span className={cn("block h-full min-w-[2px] rounded-[4px] transition-[width] duration-300 ease-nd motion-reduce:transition-none", b.soft ? "bg-nd-fg/30" : "bg-nd-accent")} style={{ width: `${(b.value / top) * 100}%` }} /></span>
             </li>
           ))}
         </ul>
-        <p aria-live="polite" className="mt-5 text-[15px] leading-relaxed text-nd-fg">{say}</p>
-        {note && <p className="mt-1.5 text-[13px] leading-relaxed text-nd-fg-3">{note}</p>}
+        <p aria-live="polite" className="mt-6 text-[17px] font-bold leading-relaxed text-nd-fg">{say}</p>
+        {note && <p className="mt-1.5 text-[15px] leading-relaxed text-nd-fg-2">{note}</p>}
       </div>
     </div>
   );
@@ -127,7 +127,7 @@ function Slide({ label, value, min, max, step, show, onChange }: { label: string
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="mb-2 flex items-baseline justify-between gap-3 text-[14px]"><span className="text-nd-fg-2">{label}</span><span className="nd-num text-[15px] font-semibold text-nd-fg">{show}</span></label>
+      <label htmlFor={id} className="mb-2 flex items-baseline justify-between gap-3 text-[16px]"><span className="text-nd-fg">{label}</span><span className="nd-num text-[17px] font-bold text-nd-fg">{show}</span></label>
       <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={show} onChange={(e) => onChange(Number(e.target.value))} className="h-6 w-full cursor-pointer accent-nd-accent" />
     </div>
   );

@@ -8,7 +8,7 @@
 // ============================================================
 import { useState } from "react";
 import { Check, CircleDashed, Eye, UserPlus } from "lucide-react";
-import { Button, Dialog, Field, Icon, InlineNotice, Textarea, cn } from "@/components/neander/ui";
+import { Button, Dialog, Field, Icon, Textarea, cn } from "@/components/neander/ui";
 import { confirmItems, joinItem, notMine, seeItem } from "@/lib/neander/performance/client";
 import { otherOf, sharesOf } from "@/lib/neander/performance/engine";
 import { allConfirmed } from "@/lib/neander/performance/model";
@@ -16,7 +16,7 @@ import type { ItemView } from "@/lib/neander/performance/server/service";
 import { LONGEST, tooLong } from "@/lib/neander/performance/tidy";
 import { hasSeen, isIn, wasDropped } from "@/lib/neander/performance/todo";
 import { usePerf, writtenIn } from "./ctx";
-import { Dot, KEEP, OUTSIDE, Section, Who, Why, monthName, pct, shutWhy, useAct, when } from "./parts";
+import { Dot, Note, OUTSIDE, Section, WIN, Who, Why, monthName, pct, shutWhy, useAct, when } from "./parts";
 import { useGuard } from "./place";
 
 export function People({ item }: { item: ItemView }) {
@@ -34,38 +34,30 @@ export function People({ item }: { item: ItemView }) {
         : out > item.other ? `심사가 네 사람 밖의 몫을 ${out}%로 보아, 남은 ${100 - out}%를 적어 낸 비율로 나눴습니다.` : "함께 한 사람이 모두 확인해, 적어 낸 비율 그대로 나눴습니다.";
   return (
     <Section title="함께 한 사람과 몫" flush={!!score && !item.void} hint={hint}>
-      <ul className="flex flex-col divide-y divide-nd-line">
+      <ul className="flex flex-col divide-y divide-nd-line border-t border-nd-line">
         {item.people.map((p) => {
           const ok = item.confirms[p.id];
           return (
-            <li key={p.id} className="grid gap-x-4 gap-y-1.5 py-3 first:pt-0 sm:grid-cols-[112px_minmax(0,1fr)_132px]">
-              <Who exec={execOf(p.id)} className="self-start text-[15px] font-medium text-nd-fg" />
-              <span className="text-[14px] leading-relaxed text-nd-fg">
+            <li key={p.id} className={ROW}>
+              <Who exec={execOf(p.id)} className="self-start text-[17px] font-bold text-nd-fg" />
+              <span className="text-[16px] leading-relaxed text-nd-fg max-sm:order-3 max-sm:col-span-2">
                 {p.did || "한 일을 적지 않았습니다"}
-                {p.joined && <span className="mt-1 block text-[13px] text-nd-fg-3">본인이 직접 이름을 적고 들어왔습니다</span>}
-                {lessOf(p.id) && <span className="mt-1 block text-[13px] text-nd-fg-3">{lessOf(p.id)}</span>}
-                <span className={cn("mt-1 flex items-center gap-1 text-[13px]", ok ? "text-nd-success-text" : "text-nd-fg-3")}><Icon icon={ok ? Check : CircleDashed} size={13} />{ok ? `본인이 확인함 · ${when(ok)}` : "본인 확인 전"}</span>
+                {p.joined && <span className="mt-1 block text-[15px] text-nd-fg-2">본인이 직접 이름을 적고 들어왔습니다</span>}
+                {lessOf(p.id) && <span className="mt-1 block text-[15px] text-nd-fg-2">{lessOf(p.id)}</span>}
+                <span className={cn("mt-1 flex items-center gap-1 text-[15px]", ok ? "text-nd-success-text" : "text-nd-fg-2")}><Icon icon={ok ? Check : CircleDashed} size={16} />{ok ? `본인이 확인함 · ${when(ok)}` : "본인 확인 전"}</span>
               </span>
-              <span className="text-[13px] text-nd-fg-2 sm:text-right">
-                {score && <span className="block text-[17px] font-semibold text-nd-fg">{pct(score.shares[p.id] ?? 0, 0)}</span>}
-                <span className="block">적어 낸 몫 {p.claim}%</span>
-                {v && <span className="block">심사가 본 몫 {Math.round(v.shares[p.id] ?? 0)}%</span>}
-              </span>
+              <Share now={score && pct(score.shares[p.id] ?? 0, 0)} told={p.claim} seen={v && Math.round(v.shares[p.id] ?? 0)} />
             </li>
           );
         })}
         {(out > 0 || item.other > 0) && (
-          <li className="grid gap-x-4 gap-y-1.5 py-3 sm:grid-cols-[112px_minmax(0,1fr)_132px]">
-            <span className="inline-flex items-center gap-1.5 self-start text-[15px] font-medium text-nd-fg"><Dot color={OUTSIDE} />네 사람 밖</span>
-            <span className="text-[14px] leading-relaxed text-nd-fg">
+          <li className={ROW}>
+            <span className="inline-flex items-center gap-1.5 self-start text-[17px] font-bold text-nd-fg"><Dot color={OUTSIDE} />네 사람 밖</span>
+            <span className="text-[16px] leading-relaxed text-nd-fg max-sm:order-3 max-sm:col-span-2">
               {item.otherWho || "직원이나 협력사가 한 몫입니다"}
-              <span className="mt-1 block text-[13px] text-nd-fg-3">네 사람에게 나누지 않습니다{v && item.other > out && `. 적어 낸 ${item.other}%는 함께 한 사람이 모두 확인하면 씁니다`}</span>
+              <span className="mt-1 block text-[15px] text-nd-fg-2">네 사람에게 나누지 않습니다{v && item.other > out && `. 적어 낸 ${item.other}%는 함께 한 사람이 모두 확인하면 씁니다`}</span>
             </span>
-            <span className="text-[13px] text-nd-fg-2 sm:text-right">
-              <span className="block text-[17px] font-semibold text-nd-fg">{out}%</span>
-              <span className="block">적어 낸 몫 {item.other}%</span>
-              {v && <span className="block">심사가 본 몫 {Math.round(v.other)}%</span>}
-            </span>
+            <Share now={`${out}%`} told={item.other} seen={v && Math.round(v.other)} />
           </li>
         )}
       </ul>
@@ -73,6 +65,16 @@ export function People({ item }: { item: ItemView }) {
     </Section>
   );
 }
+
+/** 이름 · 한 일 · 몫. 휴대폰에서는 이름과 몫이 한 줄에 서고 한 일이 그 아래로 온다 */
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 py-4 sm:grid-cols-[104px_minmax(0,1fr)_132px]";
+/** 지금 쓰는 몫을 크게, 적어 낸 몫과 심사가 본 몫은 그 아래에 */
+const Share = ({ now, told, seen }: { now?: string; told: number; seen?: number }) => (
+  <span className="text-[15px] leading-relaxed text-nd-fg-2 max-sm:contents sm:text-right">
+    {now && <span className="nd-num block text-[22px] font-extrabold leading-tight text-nd-fg max-sm:order-2">{now}</span>}
+    <span className="block max-sm:order-4 max-sm:col-span-2"><span className="sm:block">적어 낸 몫 {told}%</span>{seen !== undefined && <span className="sm:block"><span className="sm:hidden"> · </span>심사가 본 몫 {seen}%</span>}</span>
+  </span>
+);
 
 /** 적는 창은 단추와 따로 둔다 — 열어 둔 사이에 확정되거나 빠져 단추가 사라져도 적던 글은 남게 */
 function Answer({ item }: { item: ItemView }) {
@@ -92,7 +94,7 @@ function Buttons({ item, onJoin }: { item: ItemView; onJoin: () => void }) {
   const open = !closed && !item.void && writtenIn(item) === data.month;
   const others = data.execs.filter((e) => e.id !== me.id && !isIn(item, e.id) && item.seen?.[e.id]);
   const seen = others.length > 0 && (
-    <p className="text-[13px] leading-relaxed text-nd-fg-3">
+    <p className="text-[15px] leading-relaxed text-nd-fg-2">
       {others.map((e) => `${e.name} 님이 ${when(item.seen![e.id].at)}에 ${hasSeen(item, e.id) ? "내용과 근거를 보았습니다" : "보았습니다 (그 뒤에 내용이 바뀜)"}`).join(" · ")}
     </p>
   );
@@ -104,7 +106,7 @@ function Buttons({ item, onJoin }: { item: ItemView; onJoin: () => void }) {
     return (
       <div className="mt-4 flex flex-col gap-2 rounded-nd-md bg-nd-sunken px-4 py-3.5">
         {ok ? (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-nd-success-text">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] text-nd-success-text">
             <span className="inline-flex items-center gap-1.5"><Icon icon={Check} size={15} />{many ? "내용과 적어 낸 몫을 확인했습니다" : "내용을 확인했습니다"}</span>
             <Button size="sm" variant="ghost" loading={busy === "off"} disabled={!!busy} onClick={() => act("off", () => confirmItems(data.month, [item], false), "확인을 거뒀습니다.")}>거두기</Button>
           </p>
@@ -114,7 +116,7 @@ function Buttons({ item, onJoin }: { item: ItemView; onJoin: () => void }) {
           </Button></div>
         )}
         {!allConfirmed(item) && <WhenAll item={item} />}
-        {!ok && <p className="text-[13px] leading-relaxed text-nd-fg-3">다르면 「고치기」로 바로잡거나 「이의 남기기」로 까닭을 적어 주세요.</p>}
+        {!ok && <p className="text-[15px] leading-relaxed text-nd-fg-2">다르면 「고치기」로 바로잡거나 「이의 남기기」로 까닭을 적어 주세요.</p>}
         {seen}
       </div>
     );
@@ -124,18 +126,18 @@ function Buttons({ item, onJoin }: { item: ItemView; onJoin: () => void }) {
   return (
     <div className="mt-4 flex flex-col gap-2.5 rounded-nd-md bg-nd-sunken px-4 py-3.5">
       {out && (
-        <InlineNotice tone="warning">
+        <Note tone="warning">
           {execOf(out.by)?.name ?? "다른 사람"} 님이 {when(out.at)}에 이 성과에서 {me.name} 님의 이름을 뺐습니다.{out.did && ` 적혀 있던 일은 「${out.did}」입니다.`}
-        </InlineNotice>
+        </Note>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!out && (saw
-          ? <span className="inline-flex items-center gap-1.5 text-[14px] text-nd-success-text"><Icon icon={Check} size={15} />내용과 근거를 보았습니다<Button size="sm" variant="ghost" loading={busy === "unsee"} disabled={!!busy} onClick={() => act("unsee", () => seeItem(data.month, item, false), "보았다는 표시를 거뒀습니다.")}>거두기</Button></span>
+          ? <span className="inline-flex items-center gap-1.5 text-[16px] text-nd-success-text"><Icon icon={Check} size={15} />내용과 근거를 보았습니다<Button size="sm" variant="ghost" loading={busy === "unsee"} disabled={!!busy} onClick={() => act("unsee", () => seeItem(data.month, item, false), "보았다는 표시를 거뒀습니다.")}>거두기</Button></span>
           : <Button variant="secondary" icon={Eye} loading={busy === "see"} disabled={!!busy} onClick={() => act("see", () => seeItem(data.month, item, true), "보았다고 남겼습니다.")}>내용과 근거를 보았습니다</Button>)}
         <Button variant={out ? "primary" : "ghost"} icon={UserPlus} disabled={!!busy} onClick={onJoin}>나도 함께 했습니다</Button>
         {out && <Button variant="secondary" loading={busy === "out"} disabled={!!busy} onClick={() => act("out", () => notMine(data.month, item.id), "이름이 빠진 것이 맞다고 남겼습니다.")}>빠진 것이 맞습니다</Button>}
       </div>
-      {!out && !saw && <p className="text-[13px] leading-relaxed text-nd-fg-3">보았다는 표시는 점수를 바꾸지 않습니다. 사실과 다르면 「이의 남기기」를 눌러 주세요.</p>}
+      {!out && !saw && <p className="text-[15px] leading-relaxed text-nd-fg-2">보았다는 표시는 점수를 바꾸지 않습니다. 사실과 다르면 「이의 남기기」를 눌러 주세요.</p>}
       {seen}
     </div>
   );
@@ -150,7 +152,7 @@ function WhenAll({ item }: { item: ItemView }) {
   const then = sharesOf({ ...item, confirms: Object.fromEntries(item.people.map((p) => [p.id, 1])) }, v);
   if (item.people.every((p) => Math.round((then[p.id] ?? 0) * 100) === Math.round((now[p.id] ?? 0) * 100))) return null;
   const say = (s: Record<string, number>) => item.people.map((p) => `${execOf(p.id)?.name} ${pct(s[p.id] ?? 0, 0)}`).join(" · ");
-  return <p className="text-[13px] leading-relaxed text-nd-fg-2">{item.people.length > 1 ? "모두 확인하면" : "확인하면"} {say(then)}로 나눕니다. 지금은 심사가 본 {say(now)}입니다.</p>;
+  return <p className="text-[15px] leading-relaxed text-nd-fg-2">{item.people.length > 1 ? "모두 확인하면" : "확인하면"} {say(then)}로 나눕니다. 지금은 심사가 본 {say(now)}입니다.</p>;
 }
 
 function JoinDialog({ item, onClose }: { item: ItemView; onClose: () => void }) {
@@ -162,7 +164,7 @@ function JoinDialog({ item, onClose }: { item: ItemView; onClose: () => void }) 
   const short = did.trim().length < 10;
   const why = shut ?? tooLong("한 일", did, LONGEST.did) ?? (short && did.length > 0 ? "한 일을 10자 이상 적어 주세요." : null);
   return (
-    <Dialog open className={KEEP} onClose={close} closeOnOverlay={false} title="나도 함께 했습니다"
+    <Dialog open text="large" className={WIN} onClose={close} closeOnOverlay={false} title="나도 함께 했습니다"
       description="몫은 0%로 들어갑니다. 심사 셋이 적은 일을 읽고 몫을 다시 보고, 함께 한 사람들이 비율을 고쳐 정할 수도 있습니다. 한 번 들어오면 본인만 뺄 수 있습니다."
       footer={<>{why && <Why>{why}</Why>}<Button variant="secondary" disabled={!!busy} onClick={close}>{shut ? "닫기" : "취소"}</Button><Button loading={!!busy} disabled={short || !!why} onClick={() => act("join", () => joinItem(data.month, item.id, did), "함께 한 사람으로 들어갔습니다. 심사 줄에 세웠습니다.", onClose)}>들어가고 다시 심사받기</Button></>}>
       <Field label="무엇을 함께 했나요" required hint="날짜 · 숫자 · 한 일로 적어 주세요."><Textarea rows={4} data-autofocus value={did} onChange={(e) => setDid(e.target.value)} /></Field>

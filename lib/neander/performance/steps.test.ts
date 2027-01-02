@@ -43,13 +43,13 @@ test("도운 일로 보낸 점수와 이어받은 점수가 양쪽 설명에 같
   assert.ok(sent && got, "보낸 칸과 받은 칸이 모두 있다");
   assert.equal(sent.op!.slice(2), got.op!.slice(2));
 });
-test("성과를 거쳐 나뉜 돈을 모두 더하면 네 사람이 받는 돈과 같다 — 나누는 단위가 100원이라 그만큼만 다르다", () => {
+test("성과를 거쳐 나뉜 돈을 모두 더하면 네 사람이 받는 돈과 1원도 다르지 않다", () => {
   const items = [make({ id: "가", who: { a: 60, b: 40 } }), make({ id: "나", biz: "edu", say: { biz: "edu" }, who: { c: 100 } }), make({ id: "다", biz: "etc", say: { biz: "etc", size: 2 }, who: { a: 10, d: 90 } })];
   const s = run(items);
   const all = items.reduce((n, i) => n + moneyThrough(i.id, s).total, 0);
-  near(all, EXECS.reduce((n, e) => n + s.people[e].won, 0), 300);
-  near(moneyOf(s, items, "a"), s.people.a.won, 300);
-  near(moneyThrough("가", s).by.a + moneyThrough("가", s).by.b, moneyOf(s, [items[0]]), 1e-6);
+  assert.equal(all, EXECS.reduce((n, e) => n + s.people[e].won, 0));
+  EXECS.forEach((e) => assert.equal(moneyOf(s, items, e), s.people[e].won));
+  assert.equal(moneyThrough("가", s).by.a + moneyThrough("가", s).by.b, moneyOf(s, [items[0]]));
 });
 test("작은 점수가 0으로 보이지 않는다", () => {
   assert.deepEqual([num(0), num(0.05), num(0.5), num(12.345), won(1234.5)], ["0.00", "0.050", "0.50", "12.35", "1,235원"]);

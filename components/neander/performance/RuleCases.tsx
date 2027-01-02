@@ -3,12 +3,15 @@
 // ============================================================
 //  이런 경우는 이렇게 됩니다 — 네 사람이 물을 만한 것을 다섯 묶음으로
 // ------------------------------------------------------------
+//  물음만 먼저 늘어놓고, 누른 것만 답을 펼친다. 답을 모두 펼쳐 두면 찾는 물음이 글에 묻힌다.
 //  규칙을 바꾸면 여기 적은 말도 함께 고친다. 숫자는 rules.ts 에서 읽는다.
 // ============================================================
-import { Disclosure, DisclosureGroup } from "@/components/neander/ui";
+import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Collapse, Disclosure, DisclosureGroup, Icon, cn } from "@/components/neander/ui";
 import { alreadyOfQty } from "@/lib/neander/performance/engine";
 import { AUDIT_MAX_CUT, CRITERION_LABEL, FULL_POINTS, LINK_SHARE, NO_AMOUNT_CAP, NO_MONEY_CAP, OPS_MONTH, REJUDGE_LIMIT, RETRY_LIMIT, RULING_MAX, SALES_PARTS, SIZE_POINTS, TYPE_RULE, type PerfType } from "@/lib/neander/performance/rules";
-import { pct } from "./parts";
+import { FOLD, pct } from "./parts";
 
 const pctOf = (t: PerfType, key: string) => `${TYPE_RULE[t].stages.find((s) => s.key === key)!.pct}%`;
 
@@ -97,16 +100,34 @@ const GROUPS: { title: string; hint: string; rows: [string, string][] }[] = [
   },
 ];
 
+function Question({ q, a }: { q: string; a: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <li>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="group flex w-full items-start justify-between gap-4 py-3 text-left text-[16px] font-semibold leading-relaxed text-nd-fg">
+        <span className="group-hover:underline">{q}</span>
+        <Icon icon={ChevronDown} size={18} className={cn("mt-1 shrink-0 text-nd-fg-3 transition-transform duration-nd", open && "rotate-180")} />
+      </button>
+      <Collapse id={id} open={open} className="pb-4 pr-9 text-[16px] leading-relaxed text-nd-fg-2">{a}</Collapse>
+    </li>
+  );
+}
+
 export function RuleCases() {
   return (
     <section>
-      <h2 className="mb-3 mt-2 text-[17px] font-semibold text-nd-fg">이런 경우는 이렇게 됩니다</h2>
+      <h2 className="mt-3 text-[22px] font-extrabold leading-snug text-nd-fg">이런 경우는 이렇게 됩니다</h2>
+      <p className="mb-3 mt-1 text-[16px] text-nd-fg-2">물음을 누르면 답이 펼쳐집니다.</p>
       <DisclosureGroup>
         {GROUPS.map((g, i) => (
-          <Disclosure key={g.title} title={g.title} description={g.hint} meta={`${g.rows.length}가지`} defaultOpen={i === 0}>
-            <dl className="grid gap-x-10 gap-y-5 py-1 lg:grid-cols-2">
-              {g.rows.map(([q, a]) => <div key={q}><dt className="text-[15px] font-medium text-nd-fg">{q}</dt><dd className="mt-0.5 text-[14px] leading-relaxed text-nd-fg-2">{a}</dd></div>)}
-            </dl>
+          <Disclosure key={g.title} className={FOLD} bodyClassName="!py-1" title={g.title} description={g.hint} meta={`${g.rows.length}가지`} defaultOpen={i === 0}>
+            {/* 반으로 나눠 두 줄로 세운다 — 한쪽을 펼쳐도 다른 쪽이 밀리지 않는다 */}
+            <div className="grid gap-x-12 max-lg:divide-y max-lg:divide-nd-line lg:grid-cols-2">
+              {[g.rows.slice(0, Math.ceil(g.rows.length / 2)), g.rows.slice(Math.ceil(g.rows.length / 2))].map((half, k) => (
+                <ul key={k} className="divide-y divide-nd-line">{half.map(([q, a]) => <Question key={q} q={q} a={a} />)}</ul>
+              ))}
+            </div>
           </Disclosure>
         ))}
       </DisclosureGroup>

@@ -6,9 +6,9 @@
 //  탭은 주소 끝 해시, 보고 있는 달과 열어 둔 성과는 ?month= ?item= 으로 남고, 뒤로 가기는 떠 있는 창부터 닫는다 (place.ts).
 //  숫자와 낱말은 lib/neander/performance/rules.ts, 계산은 engine.ts, 권한과 저장은 app/api/neander/performance.
 // ============================================================
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import { Button, ErrorState, InlineNotice, LoadingState, MonthStepper, PageHeader, PageShell, Tabs, useToast } from "@/components/neander/ui";
+import { Button, ErrorState, LoadingState, MonthStepper, PageHeader, PageShell, Tabs, useToast } from "@/components/neander/ui";
 import { useHashTab } from "@/components/neander/clients/parts";
 import { AddDialog } from "@/components/neander/performance/AddDialog";
 import { PerfProvider, inMonth, usePerfCtx, usePerfLive, type AddInit } from "@/components/neander/performance/ctx";
@@ -17,7 +17,7 @@ import { ItemsTab, useItemsView, type StateFilter } from "@/components/neander/p
 import { AddPc, LinkNotice } from "@/components/neander/performance/JudgePcs";
 import { Beat, LiveStrip, MonthNotice, PreviewBar } from "@/components/neander/performance/LiveStrip";
 import { MapTab } from "@/components/neander/performance/MapTab";
-import { KEEP, monthName } from "@/components/neander/performance/parts";
+import { KEEP, Note, monthName } from "@/components/neander/performance/parts";
 import { monthInUrl, usePlace } from "@/components/neander/performance/place";
 import { RecordTab } from "@/components/neander/performance/RecordTab";
 import { RulesTab } from "@/components/neander/performance/RulesTab";
@@ -55,6 +55,18 @@ export default function PerformancePage() {
     close();
   }, [lost, month, toast, close]);
 
+  // 휴대폰에서는 탭 줄이 화면보다 길다 — 고른 탭이 잘려 있으면 보이는 곳으로 민다
+  const tabs = useRef<HTMLDivElement>(null);
+  const ready = !!ctx;
+  useEffect(() => {
+    const on = tabs.current?.querySelector('[aria-selected="true"]');
+    const row = on?.parentElement;
+    if (!on || !row) return;
+    const a = on.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }, [tab, ready]);
+
   if (!ctx) {
     if (!live.error) return <LoadingState label="성과와 심사 결과를 모으는 중…" />;
     return (
@@ -74,7 +86,7 @@ export default function PerformancePage() {
 
   return (
     <PerfProvider value={ctx}>
-      <div data-nd-text="comfortable" className={KEEP}>
+      <div data-nd-text="large" className={`${KEEP} [&_.text-nd-caption]:!text-[15px]`}>
         <PageShell width="wide">
           <PageHeader
             title="성과 관리"
@@ -88,23 +100,25 @@ export default function PerformancePage() {
               </>
             }
           />
-          {live.error && <InlineNotice tone="danger" className="mb-4">{live.error.message}</InlineNotice>}
+          {live.error && <Note tone="danger" className="mb-4">{live.error.message}</Note>}
           <PreviewBar />
           {data.openBefore && !closed && (
-            <InlineNotice tone="info" className="mb-4" action={<Button size="sm" variant="secondary" onClick={() => live.setMonth(data.openBefore!)}>{monthName(data.openBefore)} 보기</Button>}>
+            <Note tone="info" className="mb-4" action={<Button size="sm" variant="secondary" onClick={() => live.setMonth(data.openBefore!)}>{monthName(data.openBefore)} 보기</Button>}>
               {monthName(data.openBefore)}이 아직 확정되지 않았습니다. {monthName(data.openBefore)} 숫자가 바뀌면 이 달에 새로 센 몫도 따라 바뀝니다.
-            </InlineNotice>
+            </Note>
           )}
           <LinkNotice toPcs={() => goTab("record")} />
           <MonthNotice />
           <LiveStrip />
-          <Tabs className="mb-4" ariaLabel="성과 관리 보기" value={tab} onChange={goTab} items={[
-            { key: "settle", label: "정산" },
-            { key: "items", label: "성과", badge: data.items.filter((i) => inMonth(i, data.month)).length },
-            { key: "map", label: "이어진 일" },
-            { key: "record", label: "심사 기록" },
-            { key: "rules", label: "채점 기준" },
-          ]} />
+          <div ref={tabs}>
+            <Tabs className="mb-4" ariaLabel="성과 관리 보기" value={tab} onChange={goTab} items={[
+              { key: "settle", label: "정산" },
+              { key: "items", label: "성과", badge: data.items.filter((i) => inMonth(i, data.month)).length },
+              { key: "map", label: "이어진 일" },
+              { key: "record", label: "심사 기록" },
+              { key: "rules", label: "채점 기준" },
+            ]} />
+          </div>
           {live.moving ? <LoadingState label="그 달의 성과를 불러오는 중…" /> : (
             <>
               {tab === "settle" && <SettleTab goItems={goItems} goRecord={() => goTab("record")} />}

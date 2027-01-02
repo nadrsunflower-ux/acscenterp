@@ -54,14 +54,14 @@ export function MoreFields({ item, value: v, onChange }: { item?: ItemView; valu
   const order = data.execs.map((e) => e.id);
   const toggle = (id: string) => set({ who: order.filter((x) => (x === id ? !v.who.includes(x) : v.who.includes(x))) });
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <Field label="무엇을 더 했나요" required><Textarea rows={4} data-autofocus value={v.text} onChange={(e) => set({ text: e.target.value })} /></Field>
       <fieldset>
-        <legend className="mb-2 text-[13px] font-medium text-nd-fg-2">누가 했나요 {!out && <span className="text-nd-danger" aria-hidden>*</span>}</legend>
-        {out ? <Who exec={me} className="text-[14px] text-nd-fg" /> : <div className="flex flex-wrap gap-x-5 gap-y-2.5">
+        <legend className="mb-2 text-[15px] font-bold text-nd-fg">누가 했나요 {!out && <span className="text-nd-danger" aria-hidden>*</span>}</legend>
+        {out ? <Who exec={me} className="text-[16px] text-nd-fg" /> : <div className="flex flex-wrap gap-x-5 gap-y-2.5">
           {data.execs.map((e) => <Checkbox key={e.id} checked={v.who.includes(e.id)} onChange={() => toggle(e.id)} label={<span className="inline-flex items-center gap-1.5"><Dot color={e.color} />{e.name}</span>} />)}
         </div>}
-        <p className="mt-2 text-[13px] leading-relaxed text-nd-fg-3">
+        <p className="mt-2 text-[15px] leading-relaxed text-nd-fg-2">
           {out && `덧붙이면 ${me.name} 님이 함께 한 사람으로 들어갑니다. 본인이 한 일만 적어 주세요. ${first ? `${monthName(data.month)} 몫은 우선 본인 것으로 두고, 심사 셋이 적은 일을 읽고 정합니다. ` : "몫은 0%로 들어가고, 심사 셋이 적은 일을 읽고 다시 봅니다. "}`}
           {!out && first && `${monthName(data.month)} 몫은 고른 사람끼리 똑같이 나눠 둡니다. 다르면 덧붙인 뒤 「고치기」에서 바꿔 주세요. `}
           {!out && (joined ? "새로 고른 사람의 몫은 0%로 들어갑니다. 덧붙인 뒤 「고치기」에서 정해 주세요. " : zero && "고른 사람 가운데 지금 몫이 0%인 사람이 있습니다. 덧붙인 뒤 「고치기」에서 정해 주세요. ")}
@@ -74,7 +74,7 @@ export function MoreFields({ item, value: v, onChange }: { item?: ItemView; valu
           <Field label="근거 이름"><Input value={v.label} placeholder="무엇이 확인되는지" onChange={(e) => set({ label: e.target.value })} /></Field>
           <Field label="근거 주소 (있으면)"><Input value={v.url} placeholder="https://" onChange={(e) => set({ url: e.target.value })} /></Field>
         </div>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-nd-fg-3">{PROOF_TIP}</p>
+        <p className="mt-1.5 text-[15px] leading-relaxed text-nd-fg-2">{PROOF_TIP}</p>
       </div>
     </div>
   );

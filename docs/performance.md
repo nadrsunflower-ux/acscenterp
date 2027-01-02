@@ -265,7 +265,7 @@ ERP 장부에는 지금 상태만 있고 언제 바뀌었는지는 남지 않습
 | `lib/neander/performance/blind.ts` | 이름을 P1~P4로 가리기. 순서는 심사마다 섞고, 주소에 든 이름과 받침이 드러나는 조사도 가린다 |
 | `lib/neander/performance/panel.ts` | 어느 AI가 심사하고 감사하나 |
 | `lib/neander/performance/pcs.ts` | 네 사람의 PC에서 지금 무엇을 부를 수 있나, 왜 기다리나 |
-| `lib/neander/performance/todo.ts` · `flow.ts` · `graph.ts` · `dots.ts` | 할 일 목록, 점수가 흘러간 그림, 이어진 일 그림, 심사 셋을 견준 점 그림의 자리 잡기 |
+| `lib/neander/performance/todo.ts` · `money.ts` · `linked.ts` · `agree.ts` | 할 일 목록, 정산표를 펼쳤을 때의 성과별 금액, 결과마다 모은 이어진 일, 심사 셋이 얼마나 달랐나 |
 | `lib/neander/performance/server/prompts.ts` | AI에게 주는 지시문 (화면에서 전문 공개) |
 | `lib/neander/performance/server/judge.ts` · `audit.ts` · `record.ts` | 심사 · 감사 · 글 정리 |
 | `lib/neander/performance/server/ballot.ts` | 감사 셋의 답에서 둘 이상이 함께 짚은 것만 남기기 |
