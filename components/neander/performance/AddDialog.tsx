@@ -9,7 +9,7 @@
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, FileText, PenLine, X } from "lucide-react";
-import { Button, Dialog, Disclosure, InlineNotice, LoadingState, SegmentedControl, Textarea, useToast } from "@/components/neander/ui";
+import { Button, Dialog, Disclosure, LoadingState, SegmentedControl, Textarea, useToast } from "@/components/neander/ui";
 import { fitJosa } from "@/lib/neander/performance/blind";
 import { canonical } from "@/lib/neander/performance/chain";
 import { appendItem, draftItems, saveItem } from "@/lib/neander/performance/client";
@@ -23,7 +23,7 @@ import { usePerf, type AddInit } from "./ctx";
 import { SAY } from "./JudgePcs";
 import { ItemForm, blankForm, formOfProject, linkRow, problemOf, type FormValue } from "./ItemForm";
 import { MoreFields, moreInput, moreProblem, type More } from "./MoreFields";
-import { KEEP, Why, Working, monthName, shutWhy, useAsk, won } from "./parts";
+import { FOLD, Note, WIN, Why, Working, monthName, shutWhy, useAsk, won } from "./parts";
 import { useGuard } from "./place";
 
 interface Card {
@@ -198,8 +198,9 @@ export function AddDialog({ init, onClose }: { init: AddInit; onClose: () => voi
 
   return (
     <Dialog
+      text="large"
       open
-      className={KEEP}
+      className={WIN}
       onClose={close}
       closeOnOverlay={false}
       size="lg"
@@ -219,27 +220,27 @@ export function AddDialog({ init, onClose }: { init: AddInit; onClose: () => voi
         </>
       )}
     >
-      {kept && <InlineNotice tone="neutral" className="mb-4" action={<Button size="sm" variant="secondary" disabled={!!busy} onClick={clear}>비우고 새로 적기</Button>}>앞서 적던 것을 이어서 엽니다.</InlineNotice>}
+      {kept && <Note tone="neutral" className="mb-4" action={<Button size="sm" variant="secondary" disabled={!!busy} onClick={clear}>비우고 새로 적기</Button>}>앞서 적던 것을 이어서 엽니다.</Note>}
       {!cards ? (
         <div className="flex flex-col gap-5">
           {init.projectId && !wanted && (books.found
-            ? <InlineNotice tone="info">그 계약은 이미 성과로 올라왔거나 장부에서 바뀌었습니다. 아래에 직접 적어 올릴 수 있습니다.</InlineNotice>
+            ? <Note tone="info">그 계약은 이미 성과로 올라왔거나 장부에서 바뀌었습니다. 아래에 직접 적어 올릴 수 있습니다.</Note>
             : !books.bad && <LoadingState size="inline" label="장부에서 계약을 불러오는 중" />)}
-          <Textarea aria-label="한 일" rows={9} data-autofocus value={text} onChange={(e) => setText(e.target.value)} disabled={busy === "draft"} className="text-[15px]"
+          <Textarea aria-label="한 일" rows={9} data-autofocus value={text} onChange={(e) => setText(e.target.value)} disabled={busy === "draft"} className="text-[17px]"
             placeholder={"예: 이번 주에 ○○ 고객 부스를 설치하고 이틀 동안 현장을 봤어요. 제작은 △△가 했고 견적과 연락은 내가 했어요.\n문제은행에 1,000문항을 더 넣었고 지금은 모두 16만 1,000문항이에요."} />
           {busy === "draft" ? <Working>글을 읽고 성과별로 나누는 중입니다. 보통 30초쯤 걸립니다.</Working>
-            : stuck ? <InlineNotice tone="warning" action={<Button size="sm" variant="secondary" onClick={byHand}>적은 글로 직접 채우기</Button>}>{stuck}</InlineNotice>
-              : <p className="text-[13px] leading-relaxed text-nd-fg-3">함께 한 사람, 숫자(전에 있던 수와 지금 전체 수), 확인할 수 있는 주소를 같이 적으면 심사가 덜 되묻습니다. 이미 올린 일을 더 했으면 그 성과에 덧붙입니다. {noHelp}{linked && ` 여기에 적는 대신 클로드 코드에 「${SAY}」라고 해도 됩니다.`}</p>}
+            : stuck ? <Note tone="warning" action={<Button size="sm" variant="secondary" onClick={byHand}>적은 글로 직접 채우기</Button>}>{stuck}</Note>
+              : <p className="text-[15px] leading-relaxed text-nd-fg-2">함께 한 사람, 숫자(전에 있던 수와 지금 전체 수), 확인할 수 있는 주소를 같이 적으면 심사가 덜 되묻습니다. 이미 올린 일을 더 했으면 그 성과에 덧붙입니다. {noHelp}{linked && ` 여기에 적는 대신 클로드 코드에 「${SAY}」라고 해도 됩니다.`}</p>}
           {!!found?.length && (
             <div>
-              <p className="mb-2 text-[14px] font-medium text-nd-fg">장부에는 있는데 아직 올리지 않은 계약 {found.length}건</p>
+              <p className="mb-2 text-[16px] font-bold text-nd-fg">장부에는 있는데 아직 올리지 않은 계약 {found.length}건</p>
               <ul className="nd-scroll flex max-h-[220px] flex-col divide-y divide-nd-line overflow-y-auto rounded-nd-md border border-nd-border">
                 {found.map((c) => (
                   <li key={c.projectId}>
                     <button type="button" disabled={!!busy} onClick={() => start([cardOf(formOfProject(c, me.id))])} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-nd-sunken">
                       <FileText size={16} className="shrink-0 text-nd-fg-3" aria-hidden />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-[14px] text-nd-fg">{c.name}</span><span className="block text-[13px] text-nd-fg-3">{c.code} · {c.status}</span></span>
-                      <span className="nd-num shrink-0 text-[13px] text-nd-fg-2">{won(c.supply)}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[16px] text-nd-fg">{c.name}</span><span className="block text-[15px] text-nd-fg-2">{c.code} · {c.status}</span></span>
+                      <span className="nd-num shrink-0 text-[16px] font-semibold text-nd-fg">{won(c.supply)}</span>
                     </button>
                   </li>
                 ))}
@@ -250,15 +251,15 @@ export function AddDialog({ init, onClose }: { init: AddInit; onClose: () => voi
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {skipped.length > 0 && <InlineNotice tone="neutral">성과에 넣지 않은 것: {skipped.join(" / ")}</InlineNotice>}
+          {skipped.length > 0 && <Note tone="neutral">성과에 넣지 않은 것: {skipped.join(" / ")}</Note>}
           {cards.map((c, i) => {
             const body = (
               <div className="flex flex-col gap-4">
-                {c.bad && <InlineNotice tone="danger">올리지 못했습니다. {c.bad}</InlineNotice>}
-                {c.ask && <InlineNotice tone="info">{c.ask}</InlineNotice>}
+                {c.bad && <Note tone="danger">올리지 못했습니다. {c.bad}</Note>}
+                {c.ask && <Note tone="info">{c.ask}</Note>}
                 {c.attach && (
                   <div>
-                    <p className="mb-2 text-[14px] leading-relaxed text-nd-fg">이미 있는 「{c.attach.title}」{fitJosa(c.attach.title, "과")} 같은 일로 보입니다. 덧붙이면 한 성과로 이어서 재고, 새로 만들어도 묶음 이름이 같으면 합쳐서 잽니다.</p>
+                    <p className="mb-2 text-[16px] leading-relaxed text-nd-fg">이미 있는 「{c.attach.title}」{fitJosa(c.attach.title, "과")} 같은 일로 보입니다. 덧붙이면 한 성과로 이어서 재고, 새로 만들어도 묶음 이름이 같으면 합쳐서 잽니다.</p>
                     <SegmentedControl ariaLabel="올리는 방법" value={c.mode} onChange={(mode) => put(c.key, { mode })} options={[{ value: "attach", label: "그 성과에 덧붙이기" }, { value: "new", label: "새 성과로 올리기" }]} />
                   </div>
                 )}
@@ -269,7 +270,7 @@ export function AddDialog({ init, onClose }: { init: AddInit; onClose: () => voi
               </div>
             );
             return cards.length === 1 ? <div key={c.key}>{body}</div> : (
-              <Disclosure key={c.key} title={c.form.title || `${i + 1}번째 성과`} description={c.bad ? "올리지 못함" : problems[i] ?? (c.mode === "attach" ? "있는 성과에 덧붙임" : undefined)} defaultOpen={i === 0 || !!c.bad}>{body}</Disclosure>
+              <Disclosure key={c.key} className={FOLD} title={c.form.title || `${i + 1}번째 성과`} description={c.bad ? "올리지 못함" : problems[i] ?? (c.mode === "attach" ? "있는 성과에 덧붙임" : undefined)} defaultOpen={i === 0 || !!c.bad}>{body}</Disclosure>
             );
           })}
         </div>

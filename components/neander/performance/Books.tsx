@@ -25,8 +25,8 @@ export function useBooks(month: string, key: unknown = 0, off = false) {
 
 /** 받는 중 · 받지 못함 · 보낸 견적 수 */
 export function BooksNote({ books, month }: { books: ReturnType<typeof useBooks>; month: string }) {
-  if (books.bad) return <p className="flex flex-wrap items-center gap-x-1 text-[13px] text-nd-warning-text">장부를 불러오지 못했습니다.<Button size="sm" variant="ghost" onClick={books.again}>다시</Button></p>;
+  if (books.bad) return <p className="flex flex-wrap items-center gap-x-1 text-[15px] text-nd-warning-text">장부를 불러오지 못했습니다.<Button size="sm" variant="ghost" onClick={books.again}>다시</Button></p>;
   if (!books.found) return <LoadingState size="inline" label="장부와 맞춰 보는 중" />;
   if (!books.quotes?.sent) return null;
-  return <p className="text-[13px] leading-relaxed text-nd-fg-3">ERP에 {monthName(month)}에 보낸 견적이 {books.quotes.sent}건({books.quotes.clients}곳) 있습니다. 계약이 되지 않은 응대도 한 사람에 한 건으로 모아 올려 주세요.</p>;
+  return <p className="text-[15px] leading-relaxed text-nd-fg-2">ERP에 {monthName(month)}에 보낸 견적이 {books.quotes.sent}건({books.quotes.clients}곳) 있습니다. 계약이 되지 않은 응대도 한 사람에 한 건으로 모아 올려 주세요.</p>;
 }

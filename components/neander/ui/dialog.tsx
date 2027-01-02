@@ -37,6 +37,8 @@ const sizeCls: Record<Size, string> = {
   full: "sm:max-w-[calc(100vw-3rem)]",
 };
 
+export type TextScope = "comfortable" | "large";
+
 export interface DialogProps {
   open: boolean;
   onClose: () => void;
@@ -54,6 +56,8 @@ export interface DialogProps {
   bodyClassName?: string;
   /** 헤더 없이 본문만 그릴 때 aria-label 로 이름을 준다 */
   ariaLabel?: string;
+  /** 글씨 범위(data-nd-text) — 창은 body 로 올라가 페이지의 범위가 닿지 않으므로, 큰 글씨 화면에서 여는 창은 여기서 켠다 */
+  text?: TextScope;
 }
 
 export function Dialog({
@@ -70,6 +74,7 @@ export function Dialog({
   className,
   bodyClassName,
   ariaLabel,
+  text,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useRef(`nd-dlg-${Math.random().toString(36).slice(2, 8)}`).current;
@@ -101,6 +106,7 @@ export function Dialog({
           aria-modal="true"
           aria-labelledby={v.title ? titleId : undefined}
           aria-label={!v.title ? ariaLabel : undefined}
+          data-nd-text={text}
           tabIndex={-1}
           className={cn(
             "nd-surface flex max-h-[92vh] w-full flex-col rounded-t-nd-xl shadow-nd-dialog outline-none sm:max-h-[88vh] sm:rounded-nd-xl",
@@ -150,6 +156,7 @@ export function Sheet({
   width = 420,
   initialFocus,
   hideClose = false,
+  text,
 }: {
   open: boolean;
   onClose: () => void;
@@ -161,6 +168,7 @@ export function Sheet({
   width?: number;
   initialFocus?: RefObject<HTMLElement>;
   hideClose?: boolean;
+  text?: TextScope;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useRef(`nd-sheet-${Math.random().toString(36).slice(2, 8)}`).current;
@@ -208,6 +216,7 @@ export function Sheet({
           aria-modal="true"
           aria-labelledby={v.title ? titleId : undefined}
           aria-label={!v.title ? ariaLabel : undefined}
+          data-nd-text={text}
           tabIndex={-1}
           style={side !== "bottom" ? { width: `min(100vw, ${width}px)` } : undefined}
           className={cn("nd-surface absolute flex flex-col shadow-nd-dialog outline-none", pos, motion, className)}
@@ -239,6 +248,8 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** 파괴적 동작이면 danger */
   tone?: "primary" | "danger";
+  /** 큰 글씨 화면에서 물을 때 */
+  text?: TextScope;
 }
 
 export function ConfirmDialog({
@@ -251,6 +262,7 @@ export function ConfirmDialog({
   confirmLabel = "확인",
   cancelLabel = "취소",
   tone = "primary",
+  text,
 }: ConfirmOptions & {
   open: boolean;
   onConfirm: () => void;
@@ -265,6 +277,7 @@ export function ConfirmDialog({
       open={open}
       onClose={onCancel}
       size="sm"
+      text={text}
       title={title}
       hideClose
       initialFocus={cancelRef}
@@ -313,6 +326,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         confirmLabel={shown?.confirmLabel}
         cancelLabel={shown?.cancelLabel}
         tone={shown?.tone}
+        text={shown?.text}
         onConfirm={() => finish(true)}
         onCancel={() => finish(false)}
       />

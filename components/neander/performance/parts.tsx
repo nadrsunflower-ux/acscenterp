@@ -6,9 +6,9 @@
 //  사람 순서는 어디서나 명단 순서(가나다)다. 금액이 큰 순서로 다시 세우지 않는다.
 //  색은 사람만 갖는다. 글자는 늘 글자색이고, 색은 옆의 점과 막대가 맡는다.
 // ============================================================
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { BookOpen, Clapperboard, GraduationCap, Layers, RotateCcw, Tent } from "lucide-react";
-import { Badge, Button, Icon, Spinner, cn, useConfirm, type ConfirmOptions, type LucideIcon, type Tone } from "@/components/neander/ui";
+import { Badge, Button, Icon, InlineNotice, Spinner, cn, useConfirm, type ConfirmOptions, type LucideIcon, type Tone } from "@/components/neander/ui";
 import { prevMonth, type Exec, type Job, type PerfItem } from "@/lib/neander/performance/model";
 import type { ItemView, PerfData } from "@/lib/neander/performance/server/service";
 import { JUDGES, judgeOf } from "@/lib/neander/performance/panel";
@@ -18,11 +18,13 @@ import { isActive, isResting, isShort, restsUntil, usePerf } from "./ctx";
 
 /** 우리말은 낱말 중간에서 줄을 바꾸지 않는다. 띄어쓰기 없는 긴 주소만 끊는다 */
 export const KEEP = "break-keep [overflow-wrap:break-word]";
+/** 창 — 칸 이름은 진하게, 안내 글은 휴대폰에서도 15px 아래로 줄지 않게 */
+export const WIN = `${KEEP} [&_.nd-field-label]:text-nd-fg [&_.nd-field-label]:!text-[15px] [&_.nd-field-hint]:text-nd-fg-2 [&_.nd-field-hint]:!text-[15px] [&_.nd-field-hint]:leading-relaxed`;
 /** 되묻는 창 */
 export function useAsk() {
   const confirm = useConfirm();
   const keep = (x: ReactNode) => x && <span className={cn("block", KEEP)}>{x}</span>;
-  return (o: ConfirmOptions) => confirm({ ...o, title: keep(o.title), message: keep(o.message) });
+  return (o: ConfirmOptions) => confirm({ text: "large", ...o, title: keep(o.title), message: keep(o.message) });
 }
 
 // ---- 표기 ------------------------------------------------------
@@ -127,21 +129,21 @@ export function JobState({ item, compact = false }: { item: Pick<ItemView, "id" 
   const j = item.job;
   if (isActive(j)) {
     // 부를 PC 가 없으면 도는 것처럼 보이지 않게 까닭을 적는다
-    if (j!.step === "queued" && stop) return <span className="text-[13px] leading-relaxed text-nd-fg-3" role="status">{compact ? "줄에서 기다림" : `심사 줄에 서 있습니다. ${stop}`}</span>;
+    if (j!.step === "queued" && stop) return <span className="text-[15px] leading-relaxed text-nd-fg-2" role="status">{compact ? "줄에서 기다림" : `심사 줄에 서 있습니다. ${stop}`}</span>;
     return (
-      <span className="inline-flex items-center gap-2 text-[13px] text-nd-accent-strong" role="status">
+      <span className="inline-flex items-center gap-2 text-[15px] text-nd-accent-strong" role="status">
         <Lamps job={j!} />
         {compact ? (j!.step === "queued" ? "차례 기다림" : "심사 중") : jobText(j!)}
       </span>
     );
   }
   if (closed) return null;
-  if (isShort(j)) return <span className="text-[13px] leading-relaxed text-nd-fg-3">{compact ? "심사 하나 기다림" : `${j!.need!.map((k) => judgeOf(k)?.label ?? k).join(" · ")}의 답을 지금 받을 수 없어 둘의 답으로 먼저 쟀습니다. 받을 수 있게 되면 그 심사만 다시 부릅니다.`}</span>;
+  if (isShort(j)) return <span className="text-[15px] leading-relaxed text-nd-fg-2">{compact ? "심사 하나 기다림" : `${j!.need!.map((k) => judgeOf(k)?.label ?? k).join(" · ")}의 답을 지금 받을 수 없어 둘의 답으로 먼저 쟀습니다. 받을 수 있게 되면 그 심사만 다시 부릅니다.`}</span>;
   const until = restsUntil(item);
   if (until) {
     const lost = isResting(j) && !item.dirty;
     return (
-      <span className="text-[13px] leading-relaxed text-nd-fg-3">
+      <span className="text-[15px] leading-relaxed text-nd-fg-2">
         {compact ? `${hourText(until)} 다시 심사` : lost ? "심사 하나가 답하지 못해 둘의 답으로 먼저 쟀습니다. 잠시 뒤 그 심사만 다시 부릅니다." : `내용이 바뀌었습니다. ${monthName(data.month)}에 바로 심사하는 ${REJUDGE_LIMIT}번을 다 써서 ${hourText(until)}에 다시 심사합니다. 그때까지는 지금 점수로 갑니다.`}
       </span>
     );
@@ -151,21 +153,25 @@ export function JobState({ item, compact = false }: { item: Pick<ItemView, "id" 
   const again = failed || !!item.months[data.month];
   const lack = !failed && item.lack;
   return (
-    <span className="inline-flex flex-wrap items-center gap-2 text-[13px] text-nd-warning-text">
+    <span className="inline-flex flex-wrap items-center gap-2 text-[15px] text-nd-warning-text">
       {failed ? "심사가 끊겼습니다" : lack ? "심사 하나가 답하지 못함" : item.moved ? "장부가 바뀜" : again ? "내용이 바뀜" : "심사 전"}
-      {!compact && failed && j?.error && <span className="text-nd-fg-3">{j.error}</span>}
+      {!compact && failed && j?.error && <span className="text-nd-fg-2">{j.error}</span>}
       <Button size="sm" variant="secondary" icon={failed ? RotateCcw : undefined} onClick={(e) => { e.stopPropagation(); void judge([item.id]); }}>{lack ? "다시 부르기" : again ? "다시 심사" : "심사하기"}</Button>
     </span>
   );
 }
 
 // ---- 구역과 단추 --------------------------------------------------
+/** 안내 상자 — 바탕만 물들이고 글은 글자색으로 적는다. 색 글씨로는 긴 글이 잘 읽히지 않는다 */
+export const Note = ({ children, className, ...p }: ComponentProps<typeof InlineNotice>) => <InlineNotice {...p} className={cn("max-sm:flex-col", className)}><div className="text-nd-fg">{children}</div></InlineNotice>;
+/** 카드 안에 접어 두는 상자 — 카드 제목보다 커 보이지 않게 제목을 본문만 하게 줄인다 */
+export const FOLD = "[&_h3_.text-nd-section]:!text-[17px] [&_h3_.text-nd-section]:!font-bold [&_h3_.text-nd-section]:!leading-snug [&_h3_.text-nd-caption]:!text-[15px] [&_h3_.text-nd-caption]:text-nd-fg-2";
 /** 상세의 한 구역 */
 export function Section({ title, hint, flush, children }: { title: string; hint?: ReactNode; flush?: boolean; children: ReactNode }) {
   return (
     <section className={cn("border-t border-nd-line py-6 first:border-t-0", flush && "border-t-0")}>
-      <h3 className="text-[17px] font-semibold leading-snug text-nd-fg">{title}</h3>
-      {hint && <p className="mt-1 text-[14px] leading-relaxed text-nd-fg-2">{hint}</p>}
+      <h3 className="text-[20px] font-semibold leading-snug text-nd-fg">{title}</h3>
+      {hint && <p className="mt-1 text-[16px] leading-relaxed text-nd-fg-2">{hint}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -185,6 +191,20 @@ export function useAct() {
     if (got) then?.();
   };
   return { busy, act };
+}
+
+/** 상자 너비를 따라간다 — 화면을 열어 둔 채 첫 점수가 들어와 상자가 나중에 생겨도 그때부터 잰다 */
+export function useWidth<T extends HTMLElement>() {
+  const [el, ref] = useState<T | null>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    setWidth(Math.round(el.clientWidth));
+    return () => ro.disconnect();
+  }, [el]);
+  return [ref, width] as const;
 }
 
 // ---- 움직이는 숫자 -------------------------------------------------
@@ -235,15 +255,15 @@ export function useDelta(value: number, key: string, ms = 12_000): number {
 }
 export const DeltaText = ({ value, unit = "원" }: { value: number; unit?: string }) =>
   Math.abs(value) < 1 ? null : (
-    <span className="animate-in fade-in slide-in-from-bottom-1 text-[13px] font-medium text-nd-fg-2 duration-nd">
+    <span className="animate-in fade-in slide-in-from-bottom-1 text-[15px] font-medium text-nd-fg-2 duration-nd">
       방금 {value > 0 ? "+" : "−"}{Math.abs(Math.round(value)).toLocaleString("ko-KR")}{unit}
     </span>
   );
 
 /** 창 아래 단추 옆에 적는 까닭 — 휴대폰에서는 단추 위에 한 줄을 다 쓴다 */
-export const Why = ({ children }: { children: ReactNode }) => <span className="basis-full text-[13px] text-nd-danger-text sm:min-w-0 sm:flex-1 sm:basis-0" role="status">{children}</span>;
+export const Why = ({ children }: { children: ReactNode }) => <span className="basis-full text-[15px] text-nd-danger-text sm:min-w-0 sm:flex-1 sm:basis-0" role="status">{children}</span>;
 
 /** 기다리는 자리 */
 export const Working = ({ children }: { children: ReactNode }) => (
-  <span className="inline-flex items-center gap-2 text-[13px] text-nd-fg-2" role="status"><Spinner size={14} />{children}</span>
+  <span className="inline-flex items-center gap-2 text-[15px] text-nd-fg-2" role="status"><Spinner size={14} />{children}</span>
 );

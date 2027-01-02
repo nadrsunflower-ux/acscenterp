@@ -20,19 +20,19 @@ export function ScoreSteps({ item, score }: { item: ItemView; score: Score }) {
         const prev = i ? steps[i - 1].after : s.after;
         const lost = Math.max(0, prev - s.after);
         return (
-          <li key={s.label} className={cn("grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-x-3 py-2 sm:grid-cols-[128px_minmax(0,1fr)_72px]", s.strong && "my-1 rounded-nd-sm bg-nd-sunken px-2 max-sm:-mx-2 sm:-mx-2")}>
-            <span className="text-[14px]">
-              <span className={cn("block text-nd-fg", s.strong && "font-semibold")}>{s.label}</span>
-              {s.op && <span className="nd-num block text-[13px] text-nd-fg-3">{s.op}</span>}
+          <li key={s.label} className={cn("grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-x-3 py-2.5 sm:grid-cols-[128px_minmax(0,1fr)_72px]", s.strong && "my-1 rounded-nd-sm bg-nd-sunken px-2 max-sm:-mx-2 sm:-mx-2")}>
+            <span className="text-[16px]">
+              <span className={cn("block text-nd-fg", s.strong ? "font-extrabold" : "font-semibold")}>{s.label}</span>
+              {s.op && <span className="nd-num block text-[15px] text-nd-fg-2">{s.op}</span>}
             </span>
             <span className="min-w-0">
               <span aria-hidden className="flex h-2 gap-[2px]">
                 <span className={cn("h-full rounded-[3px]", s.strong ? "bg-nd-accent" : "bg-nd-fg-2")} style={{ width: `${(s.after / max) * 100}%` }} />
                 {lost > 0 && <span className="h-full rounded-[3px] bg-nd-fg/[.1]" style={{ width: `calc(${(lost / max) * 100}% - 2px)` }} />}
               </span>
-              {s.note && <span className="mt-1.5 block text-[13px] leading-snug text-nd-fg-2">{s.note}</span>}
+              {s.note && <span className="mt-1.5 block text-[15px] leading-snug text-nd-fg-2">{s.note}</span>}
             </span>
-            <span className={cn("nd-num text-right text-[14px]", s.strong ? "font-semibold text-nd-fg" : "text-nd-fg-2")}>{num(s.after)}</span>
+            <span className={cn("nd-num text-right text-[17px] text-nd-fg", s.strong ? "font-extrabold" : "font-semibold")}>{num(s.after)}</span>
           </li>
         );
       })}

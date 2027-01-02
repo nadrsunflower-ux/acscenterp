@@ -4,9 +4,10 @@
 //  숫자는 모두 engine.ts 가 낸 값이다. 여기서는 크기에서 시작해 한 칸씩 늘어놓기만 한다.
 // ============================================================
 import { fitJosa } from "./blind";
-import { wonOf, type ItemScore as Score, type Settlement } from "./engine";
+import type { ItemScore as Score, Settlement } from "./engine";
 import type { PerfItem, Verdict } from "./model";
-import { BIZ_LABEL, CRITERIA, CRITERION_LABEL, GRADE_FACTOR, GRADE_LABEL, NO_MONEY_CAP, OPS_MONTH, SIZE_POINTS, SIZE_STEPS, TYPE_RULE, stageText } from "./rules";
+import { moneyRows } from "./money";
+import { BIZ, BIZ_LABEL, CRITERIA, CRITERION_LABEL, GRADE_FACTOR, GRADE_LABEL, NO_MONEY_CAP, OPS_MONTH, SIZE_POINTS, SIZE_STEPS, TYPE_RULE, stageText } from "./rules";
 
 // ---- 표기 ------------------------------------------------------
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -94,21 +95,17 @@ export function stepsOf(v: Verdict, s: Score, { m, nameOf, whoOf, booked, counte
 }
 
 // ---- 돈으로 ------------------------------------------------------
+// 정산표(money.ts)와 같은 셈을 쓴다. 같은 성과의 금액이 화면마다 몇십 원씩 다르면 무엇이 맞는지 알 수 없다
 /** 이 성과들을 거쳐 나뉜 돈 — who 를 주면 그 사람이 받은 것만 */
 export const moneyOf = (s: Settlement, items: Pick<PerfItem, "id">[], who?: string) => {
   const ids = new Set(items.map((i) => i.id));
-  return s.lines.filter((l) => ids.has(l.item) && l.who in s.biz[l.biz].points && (!who || l.who === who)).reduce((n, l) => n + wonOf(s.biz[l.biz], l.points), 0);
+  return BIZ.flatMap((b) => moneyRows(s, b)).filter((r) => ids.has(r.id)).reduce((n, r) => n + (who ? r.won[who] ?? 0 : r.total), 0);
 };
 
 /** 이 성과를 거쳐 나뉜 돈 — 이어받은 것까지 */
 export function moneyThrough(item: string, s: Settlement) {
+  const rows = BIZ.flatMap((b) => moneyRows(s, b).filter((r) => r.id === item).map((r) => ({ ...r, label: BIZ_LABEL[b] })));
   const by: Record<string, number> = {};
-  const biz = new Map<string, number>();
-  s.lines.filter((l) => l.item === item && l.points > 0).forEach((l) => {
-    const r = s.biz[l.biz];
-    const w = l.who in r.points ? wonOf(r, l.points) : 0;
-    by[l.who] = (by[l.who] ?? 0) + w;
-    biz.set(l.biz, (biz.get(l.biz) ?? 0) + w);
-  });
-  return { by, total: Object.values(by).reduce((a, b) => a + b, 0), biz: [...biz].filter(([, w]) => w >= 1).map(([b, w]) => ({ label: BIZ_LABEL[b as keyof typeof BIZ_LABEL], won: w })) };
+  rows.forEach((r) => Object.entries(r.won).forEach(([who, n]) => (by[who] = (by[who] ?? 0) + n)));
+  return { by, total: rows.reduce((n, r) => n + r.total, 0), biz: rows.filter((r) => r.total > 0).map((r) => ({ label: r.label, won: r.total })) };
 }
